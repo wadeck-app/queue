@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type { HistoryEntry } from '@wadeck-app/queue-core';
-import { collectRuns, evaluateRuns, shaMatches, WORKFLOW_RUN_EVENT, type CiWaitOptions } from './ciWait.js';
+import { ciRecordReducer, collectRuns, evaluateRuns, repositoriesSeen, shaMatches, WORKFLOW_RUN_EVENT, type CiWaitOptions } from './ciWait.js';
 
 const SHA = '9d9c4f7a36576a2c268e42d0c7b372e64b30ea19';
 
@@ -151,5 +151,76 @@ describe('collectRuns: workflow_job entries (a run whose workflow_run was never 
   it('ignores the jobs of another commit or another repository', () => {
     expect(collectRuns([jobEntry('2026-10-17T10:00:00Z', 'queued', { head_sha: 'f'.repeat(40) })], options)).toEqual([]);
     expect(collectRuns([jobEntry('2026-10-17T10:00:00Z', 'queued')], { ...options, repo: 'wadeck-app/other' })).toEqual([]);
+  });
+});
+
+describe('ciRecordReducer: what a wait keeps of the webhook payloads it reads', () => {
+  const BIG = 'x'.repeat(30_000);
+  const runRecord = (sha: string, over: Record<string, unknown> = {}): Record<string, unknown> => ({
+    ts: '2026-10-17T10:00:00Z',
+    type: 'trigger',
+    eventId: `run-${sha.slice(0, 4)}`,
+    event: WORKFLOW_RUN_EVENT,
+    payload: {
+      action: 'completed',
+      workflow_run: { id: 7, name: 'CI', head_sha: sha, run_attempt: 1, status: 'completed', conclusion: 'success', html_url: 'https://github.com/o/r/actions/runs/7', run_started_at: '2026-10-17T09:55:00Z', head_commit: { message: BIG }, pull_requests: [BIG] },
+      repository: { full_name: 'o/r', description: BIG },
+      sender: { login: BIG },
+      ...over,
+    },
+  });
+  const jobRecord = (sha: string): Record<string, unknown> => ({
+    ts: '2026-10-17T10:00:00Z',
+    type: 'trigger',
+    eventId: `job-${sha.slice(0, 4)}`,
+    event: 'on.github.workflow_job',
+    payload: { action: 'queued', workflow_job: { run_id: 7, workflow_name: 'CI', head_sha: sha, run_attempt: 1, status: 'queued', steps: [BIG], labels: [BIG] }, repository: { full_name: 'o/r' } },
+  });
+  const asEntry = (record: Record<string, unknown>): HistoryEntry => ({ subscribers: [], orphan: false, ...record }) as unknown as HistoryEntry;
+  const mine = SHA;
+  const other = 'f'.repeat(40);
+
+  it('keeps the fields of this commit and drops the rest of the payload: a 30 KB record becomes a few hundred bytes', () => {
+    const reduce = ciRecordReducer(SHA.slice(0, 7));
+    const run = reduce(runRecord(mine));
+    expect(JSON.stringify(run).length).toBeLessThan(700);
+    expect(run['payload']).toEqual({
+      action: 'completed',
+      workflow_run: { id: 7, name: 'CI', head_sha: mine, run_attempt: 1, status: 'completed', conclusion: 'success', html_url: 'https://github.com/o/r/actions/runs/7', run_started_at: '2026-10-17T09:55:00Z' },
+      repository: { full_name: 'o/r' },
+    });
+    const job = reduce(jobRecord(mine));
+    expect(JSON.stringify(job).length).toBeLessThan(500);
+  });
+
+  it('another commit keeps the name of its repository alone (the hint of exit 3 says who delivered), no run data', () => {
+    const reduced = ciRecordReducer(SHA.slice(0, 7))(runRecord(other));
+    expect(reduced['payload']).toEqual({ repository: { full_name: 'o/r' } });
+    expect(JSON.stringify(reduced).length).toBeLessThan(300);
+    expect(repositoriesSeen([asEntry(reduced)])).toEqual(['o/r']);
+  });
+
+  it('the verdict is the same on the reduced records as on the full ones, runs and jobs, mine and the others', () => {
+    const records = [
+      { ...runRecord(mine), ts: '2026-10-17T10:00:00Z' },
+      { ...jobRecord(mine), ts: '2026-10-17T10:00:05Z' },
+      { ...runRecord(other), ts: '2026-10-17T10:00:06Z' },
+      { ...jobRecord(other), ts: '2026-10-17T10:00:07Z' },
+    ];
+    const reduce = ciRecordReducer(SHA.slice(0, 7));
+    const full = records.map(asEntry);
+    const reduced = records.map((record) => asEntry(reduce(record)));
+    const wait = { ...options, repo: 'o/r' };
+    expect(collectRuns(reduced, wait)).toEqual(collectRuns(full, wait));
+    expect(evaluateRuns(collectRuns(reduced, wait), wait, at('2026-10-17T11:00:00Z'))).toEqual(evaluateRuns(collectRuns(full, wait), wait, at('2026-10-17T11:00:00Z')));
+    expect(repositoriesSeen(reduced)).toEqual(repositoriesSeen(full));
+  });
+
+  it('leaves a record that is not a run or a job, or has no payload, as it is', () => {
+    const reduce = ciRecordReducer(SHA.slice(0, 7));
+    const outcome = { ts: 'x', type: 'outcome', eventId: 'e', event: WORKFLOW_RUN_EVENT, subscriberId: 's', status: 'success' };
+    expect(reduce(outcome)).toBe(outcome);
+    const push = { ts: 'x', type: 'trigger', eventId: 'e', event: 'on.github.push', payload: { big: BIG } };
+    expect(reduce(push)).toBe(push);
   });
 });

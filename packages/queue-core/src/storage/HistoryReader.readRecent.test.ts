@@ -162,3 +162,42 @@ describe('HistoryReader.eventActivity (streamed)', () => {
     expect(activity.get('onB')?.count).toBe(300);
   });
 });
+
+describe('HistoryReader.readRecent: reduce (what the reader keeps between two reads)', () => {
+  it('hands each record of the wanted name to reduce right after it is parsed, and returns and keeps the reduced one: the payload the caller does not read is not held', () => {
+    writeDay('2026-01-05', [
+      trigger('2026-01-05', 'a-1', 'onA', { payload: { keep: 1, big: 'x'.repeat(50_000) } }),
+      trigger('2026-01-05', 'b-1', 'onB', { payload: { keep: 2, big: 'y'.repeat(50_000) } }),
+    ]);
+    const seen: unknown[] = [];
+    const reader = new HistoryReader(historyDir);
+    const reduce = (record: Record<string, unknown>): Record<string, unknown> => {
+      seen.push(record['eventId']);
+      return { ...record, payload: { keep: (record['payload'] as { keep: number }).keep } };
+    };
+
+    const first = reader.readRecent({ event: 'onA', sinceMs: SINCE, reduce });
+    expect(first.map((e) => e.payload)).toEqual([{ keep: 1 }]);
+    // Only the wanted name was reduced, and an unchanged file is not read or reduced again: the cache holds the reduced record
+    expect(seen).toEqual(['a-1']);
+    expect(reader.readRecent({ event: 'onA', sinceMs: SINCE, reduce }).map((e) => e.payload)).toEqual([{ keep: 1 }]);
+    expect(seen).toEqual(['a-1']);
+  });
+
+  it('a record the file gains later is reduced too, and the earlier ones are not reduced again', () => {
+    writeDay('2026-01-05', [trigger('2026-01-05', 'a-1', 'onA', { payload: { keep: 1, big: 'x' } })]);
+    const seen: unknown[] = [];
+    const reduce = (record: Record<string, unknown>): Record<string, unknown> => {
+      seen.push(record['eventId']);
+      return { ...record, payload: { keep: (record['payload'] as { keep: number }).keep } };
+    };
+    const reader = new HistoryReader(historyDir);
+    reader.readRecent({ event: 'onA', sinceMs: SINCE, reduce });
+    appendFileSync(join(historyDir, '2026-01-05.ndjson'), JSON.stringify(trigger('2026-01-05', 'a-2', 'onA', { payload: { keep: 2, big: 'y' } })) + '\n');
+
+    const later = reader.readRecent({ event: 'onA', sinceMs: SINCE, reduce });
+
+    expect(later.map((e) => [e.eventId, e.payload]).sort()).toEqual([['a-1', { keep: 1 }], ['a-2', { keep: 2 }]]);
+    expect(seen).toEqual(['a-1', 'a-2']);
+  });
+});

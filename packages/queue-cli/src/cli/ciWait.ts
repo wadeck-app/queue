@@ -81,6 +81,46 @@ interface WorkflowJobPayload {
   repository?: { full_name?: string };
 }
 
+/**
+ * What a wait for `sha` keeps of a record of the history: the few fields `collectRuns` and `repositoriesSeen` read, and only for the commit it waits for. A webhook payload
+ * is 10 to 30 KB and a day holds thousands of them (every run and every job of every repository of the relay), which a wait polling for minutes would otherwise keep in
+ * memory: the other commits keep the name of their repository alone, which is all the "who delivered" hint of exit 3 needs.
+ */
+export function ciRecordReducer(sha: string): (record: Record<string, unknown>) => Record<string, unknown> {
+  return (record) => {
+    const payload = record['payload'];
+    if (!isPlainRecord(payload) || (record['event'] !== WORKFLOW_RUN_EVENT && record['event'] !== WORKFLOW_JOB_EVENT)) {
+      return record;
+    }
+    const repository = isPlainRecord(payload['repository']) && typeof payload['repository']['full_name'] === 'string' ? { full_name: payload['repository']['full_name'] } : undefined;
+    const mine = (fields: Record<string, unknown> | undefined): fields is Record<string, unknown> =>
+      fields !== undefined && typeof fields['head_sha'] === 'string' && shaMatches(sha, fields['head_sha']);
+    const reduced: Record<string, unknown> = { ...(repository !== undefined && { repository }) };
+    if (record['event'] === WORKFLOW_RUN_EVENT) {
+      const run = isPlainRecord(payload['workflow_run']) ? payload['workflow_run'] : undefined;
+      if (mine(run)) {
+        reduced['action'] = payload['action'];
+        reduced['workflow_run'] = pick(run, ['id', 'name', 'head_sha', 'run_attempt', 'status', 'conclusion', 'html_url', 'run_started_at']);
+      }
+    } else {
+      const job = isPlainRecord(payload['workflow_job']) ? payload['workflow_job'] : undefined;
+      if (mine(job)) {
+        reduced['action'] = payload['action'];
+        reduced['workflow_job'] = pick(job, ['run_id', 'workflow_name', 'head_sha', 'run_attempt', 'status']);
+      }
+    }
+    return { ...record, payload: reduced };
+  };
+}
+
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function pick(source: Record<string, unknown>, keys: string[]): Record<string, unknown> {
+  return Object.fromEntries(keys.filter((key) => source[key] !== undefined).map((key) => [key, source[key]]));
+}
+
 /** The repositories (`owner/name`) that delivered a workflow_run event to the relay, in the entries given. */
 export function repositoriesSeen(entries: HistoryEntry[]): string[] {
   const seen = new Set<string>();

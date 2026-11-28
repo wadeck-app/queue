@@ -5,7 +5,7 @@ import { join as pathJoin } from 'node:path';
 import { EventMatcher, HistoryReader, getErrorMessage, isEventPattern, type HistoryEntry } from '@wadeck-app/queue-core';
 import { parseDuration } from '@wadeck-app/shared-cli/Duration';
 import { createRelayClient, relayStateDir } from '@wadeck-app/queue-relay-client/dist/relayClient.js';
-import { CI_EXIT, WORKFLOW_JOB_EVENT, collectRuns } from './ciWait.js';
+import { CI_EXIT, WORKFLOW_JOB_EVENT, ciRecordReducer, collectRuns } from './ciWait.js';
 import { readRelayHistoryEntries } from './ciWaitRelayHistory.js';
 import { loadRelayConfig } from '@wadeck-app/queue-relay-client/dist/config.js';
 import { createRelayApiClient } from '@wadeck-app/queue-relay-client/dist/relayApi.js';
@@ -95,7 +95,8 @@ const ORPHAN_EVENT_NAME = '(unknown)';
 
 /** What a wait reads of the history: the entries of one name, or (`pattern`) of every name matching it, recorded at or after `sinceMs`. */
 export interface HistoryRead {
-  read: (options: { event?: string; pattern?: string; sinceMs: number }) => HistoryEntry[];
+  /** `reduce`: what the reader keeps of each record it parsed (see RecentHistoryFilter.reduce): the CI wait keeps a few fields, not the webhook payload. */
+  read: (options: { event?: string; pattern?: string; sinceMs: number; reduce?: (record: Record<string, unknown>) => Record<string, unknown> }) => HistoryEntry[];
 }
 
 /**
@@ -105,10 +106,10 @@ export interface HistoryRead {
 function recentHistoryOf(configDir: string): HistoryRead {
   const reader = new HistoryReader(pathJoin(configDir, 'history'));
   return {
-    read: ({ event, pattern, sinceMs }) =>
+    read: ({ event, pattern, sinceMs, reduce }) =>
       event !== undefined || pattern === undefined
-        ? reader.readRecent({ ...(event !== undefined && { event }), sinceMs })
-        : reader.readRecent({ match: { key: pattern, test: (name) => name !== ORPHAN_EVENT_NAME && EventMatcher.matches(pattern, name) }, sinceMs }),
+        ? reader.readRecent({ ...(event !== undefined && { event }), sinceMs, ...(reduce !== undefined && { reduce }) })
+        : reader.readRecent({ match: { key: pattern, test: (name) => name !== ORPHAN_EVENT_NAME && EventMatcher.matches(pattern, name) }, sinceMs, ...(reduce !== undefined && { reduce }) }),
   };
 }
 
@@ -368,6 +369,8 @@ export async function queueWaitCommand(configDir: string, args: string[], startR
     input: { name, events: [CI_EVENT], whens: [], label: sha, since: new Date(now() - options.lookbackMs).toISOString(), cwd: process.cwd() },
     run: async (report) => {
       const onDemand = relayOnDemandFor(configDir, startRelay);
+      // What a wait keeps of the history it reads: the few fields of the runs and jobs of this commit (a webhook payload is tens of KB, a day holds thousands)
+      const keepOfCommit = ciRecordReducer(sha);
       let jobEntries: HistoryEntry[] = [];
       let jobsReadAtMs = Number.NEGATIVE_INFINITY;
       onDemand.begin();
@@ -376,12 +379,12 @@ export async function queueWaitCommand(configDir: string, args: string[], startR
         // The jobs of a run say it exists when its workflow_run was never received (GitHub sends `requested` once and nothing else until the run starts): they are read
         // only while no run of this commit is known from workflow_run entries, and at most every 5 s, so a wait that has its run reads the history once per poll as before
         readEntries: (sinceMs) => {
-          const runEntries = reader.read({ event: CI_EVENT, sinceMs });
+          const runEntries = reader.read({ event: CI_EVENT, sinceMs, reduce: keepOfCommit });
           if (collectRuns(runEntries, options).length > 0) {
             return runEntries;
           }
           if (now() - jobsReadAtMs >= JOB_READ_EVERY_MS) {
-            jobEntries = reader.read({ event: WORKFLOW_JOB_EVENT, sinceMs });
+            jobEntries = reader.read({ event: WORKFLOW_JOB_EVENT, sinceMs, reduce: keepOfCommit });
             jobsReadAtMs = now();
           }
           return [...runEntries, ...jobEntries];
@@ -394,7 +397,7 @@ export async function queueWaitCommand(configDir: string, args: string[], startR
           // Nothing about a commit can have been delivered before it existed: its committer date (when git is read and knows it) bounds the read, else the --since window
           const committedMs = parsedArgs.noInfer ? Number.NaN : Date.parse(git.read(['show', '-s', '--format=%cI', sha]) ?? '');
           const sinceMs = Math.max(now() - options.lookbackMs, Number.isFinite(committedMs) ? committedMs : Number.NEGATIVE_INFINITY);
-          return readRelayHistoryEntries(createRelayApiClient({ relayUrl: config.relayUrl, token: config.token }), sinceMs, options.repo);
+          return (await readRelayHistoryEntries(createRelayApiClient({ relayUrl: config.relayUrl, token: config.token }), sinceMs, options.repo)).map((entry) => keepOfCommit(entry as unknown as Record<string, unknown>) as unknown as HistoryEntry);
         }),
         // Local, no network: the relay client says whether it is connected and how many times it connected, so the relay's history is read at each connection, not on a timer
         relayConnection: async () => {

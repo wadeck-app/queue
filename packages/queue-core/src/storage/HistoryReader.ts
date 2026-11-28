@@ -85,6 +85,13 @@ export interface RecentHistoryFilter {
   /** Instead of `event`: every name `test` accepts (a subscribers.yml pattern); `key` identifies the predicate for the reader's cache (use the pattern text). */
   match?: { key: string; test: (eventName: string) => boolean };
   sinceMs: number;
+  /**
+   * Applied to each record of a wanted name right after it is parsed, before the reader keeps it for its next reads: return the record with only what the caller uses
+   * (typically a smaller `payload`). A reader that lives across polls keeps every wanted record of the days it opened, so a webhook payload of 20 KB times a few thousand
+   * events is what a wait weighs; the reduction makes the memory follow what is read, not what the senders wrote. One reduction per reader and name: the cache is keyed
+   * by day file and name, so do not read the same name with a different `reduce` from the same reader.
+   */
+  reduce?: (record: Record<string, unknown>) => Record<string, unknown>;
 }
 
 export interface HistoryPage {
@@ -343,7 +350,7 @@ export class HistoryReader {
     const acc = new Map<string, Accumulator>();
     const withTrigger = new Set<string>();
     for (const file of opened) {
-      for (const record of this.recentRecords(file, key, wanted)) {
+      for (const record of this.recentRecords(file, key, wanted, filter.reduce)) {
         this.applyRecord(acc, record);
         if (record['type'] === 'trigger' && typeof record['eventId'] === 'string') {
           withTrigger.add(record['eventId']);
@@ -375,7 +382,7 @@ export class HistoryReader {
   }
 
   /** The records of the wanted names in a day file: those kept from the earlier reads, plus what the file gained since. */
-  private recentRecords(file: string, key: string, wanted: (name: string) => boolean): Record<string, unknown>[] {
+  private recentRecords(file: string, key: string, wanted: (name: string) => boolean, reduce?: RecentHistoryFilter['reduce']): Record<string, unknown>[] {
     const path = join(this.historyDir, file);
     const cacheKey = `${file}\0${key}`;
     let mtimeMs: number;
@@ -409,7 +416,8 @@ export class HistoryReader {
       }
       const record = parseRecordLine(tally, file, line);
       if (record !== undefined) {
-        gained.push(record);
+        // What is kept for the next polls is the reduced record: a webhook payload is tens of KB and is not needed once the caller has taken what it reads from it
+        gained.push(reduce === undefined ? record : reduce(record));
       }
     };
     let result: { consumed: number; tail: string | undefined };
