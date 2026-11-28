@@ -128,6 +128,15 @@ describe('listHistory', () => {
       expect(detailsOf('e3')['subscribers']).toEqual(['a: success', 'b: dlq', 'c: filtered (when: payload.x=2, actual: 1)']);
     });
 
+    it('says a subscriber that is switched off was skipped, with its reason when it has one', () => {
+      writeDay('2026-01-01', [
+        { type: 'trigger', ts: '2026-01-01T00:00:00.000Z', eventId: 'e4', event: 'onFoo', matchedCount: 0, totalCount: 2, payload: {} },
+        { type: 'filtered', ts: '2026-01-01T00:00:01.000Z', eventId: 'e4', event: 'onFoo', subscriberId: 'a', disabled: true, disabledReason: 'live tests' },
+        { type: 'filtered', ts: '2026-01-01T00:00:02.000Z', eventId: 'e4', event: 'onFoo', subscriberId: 'b', disabled: true },
+      ]);
+      expect(detailsOf('e4')['subscribers']).toEqual(['a: skipped, subscriber disabled (live tests)', 'b: skipped, subscriber disabled']);
+    });
+
     it('is absent when there is nothing to say, and the row is expandable only when it has a payload or details', () => {
       writeDay('2026-01-01', [
         { type: 'trigger', ts: '2026-01-01T00:00:00.000Z', eventId: 'plain', event: 'onFoo', matchedCount: 0, totalCount: 0 },

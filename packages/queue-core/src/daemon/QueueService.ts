@@ -672,6 +672,18 @@ export function createQueueService(configDir: string, options: QueueServiceOptio
       };
 
       const filtered = subscribers.filter(sub => {
+        // Switched off in subscribers.yml: nothing is dispatched, retried or dead-lettered, and the history says so (never a silent loss)
+        if (sub.disabled === true) {
+          pushLogs.safely('history', () => historyLog.logFiltered({
+            eventId: envelope.id,
+            event: req.event,
+            subscriberId: sub.subscriberId,
+            disabled: true,
+            ...(sub.disabledReason !== undefined && { disabledReason: sub.disabledReason }),
+            ...projectRefsOf(envelopeFor(sub).meta),
+          }));
+          return false;
+        }
         if (!sub.when) {
           return true;
         }

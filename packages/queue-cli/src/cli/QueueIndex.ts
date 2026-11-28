@@ -36,7 +36,7 @@ import { isReleaseVersion, devBuildRefusalMessage } from '@wadeck-app/shared-cli
 import { runSubCommand } from './subCommand.js';
 import { readFlagValue } from './flagScan.js';
 import { checkCommandFlags } from './commandFlags.js';
-import { subscriberTarget } from './subscriberEntry.js';
+import { disabledMarker, subscriberTarget } from './subscriberEntry.js';
 import { createBuiltinActionRegistry } from '../actions/builtinActions.js';
 import { parseProjectFlag, parseDirectionFlag, resolvePushProject, resolveProjectId, onlyProject } from './pushProject.js';
 import { readDaemonPort, readDaemonVersion, versionMismatchWarning } from './daemonVersion.js';
@@ -115,6 +115,8 @@ Usage:
   queue sub add <event> --name <name> --type action --action <name> [--set key=value ...] [options]
   queue sub remove <event> --index <N>|--name <name> [--scope global|project] [--rewrite]
   queue sub edit <event> --index <N>|--name <name> [options] [--unset <field>]... [--rewrite]   Changes only what the options say; --type changes the type
+  queue sub disable <event> --name <name>|--index <N> [--reason "<why>"]   Switch a subscriber off: the daemon skips it and the history says so (no dispatch, no retry, no dead letter)
+  queue sub enable <event> --name <name>|--index <N>                       Switch it on again (removes disabled and its reason)
 
 Options:
   --scope global|project   File target: global=$QUEUE_CONFIG_DIR/subscribers.yml (default)
@@ -1225,7 +1227,7 @@ async function main(): Promise<void> {
         process.stdout.write('[ok] no subscribers\n');
       } else {
         for (const sub of response.subscribers) {
-          process.stdout.write(`[ok] ${sub.subscriberId}  ${sub.type}  ${subscriberTarget(sub) ?? '?'}\n`);
+          process.stdout.write(`[ok] ${sub.subscriberId}  ${sub.type}  ${subscriberTarget(sub) ?? '?'}${disabledMarker(sub)}\n`);
         }
       }
       // The waits that are running (`queue wait`) are not subscribers, so not in the JSON array: the terminal form shows them

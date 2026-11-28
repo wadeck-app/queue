@@ -28,6 +28,9 @@ export class HistoryFormatter {
     if (sub.status === 'dlq') {
       return `[warn] dlq ${sub.subscriberId}${tgt}`;
     }
+    if (sub.disabled === true) {
+      return `[miss] skipped: subscriber ${sub.subscriberId} disabled${sub.disabledReason !== undefined ? ` (${sub.disabledReason})` : ''}`;
+    }
     return `[miss] filtered ${sub.subscriberId}${HistoryFormatter.formatFilterDetail(sub)}`;
   }
 

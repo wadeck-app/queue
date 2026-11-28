@@ -45,3 +45,16 @@ describe('HistoryFormatter.format', () => {
     expect(line).toContain('[warn] dlq bad -> action:nope');
   });
 });
+
+describe('HistoryFormatter.format: a subscriber that is switched off', () => {
+  it('says skipped and why, not a filter miss', () => {
+    const line = HistoryFormatter.format(makeEntry({ subscribers: [{ subscriberId: 'glue', status: 'filtered', disabled: true, disabledReason: 'live tests' }] }));
+    expect(line).toContain('[miss] skipped: subscriber glue disabled (live tests)');
+    expect(line).not.toContain('when');
+  });
+
+  it('without a reason it says skipped and nothing more', () => {
+    const line = HistoryFormatter.format(makeEntry({ subscribers: [{ subscriberId: 'glue', status: 'filtered', disabled: true }] }));
+    expect(line.split('\n').find((one) => one.includes('skipped'))?.trim()).toBe('[miss] skipped: subscriber glue disabled');
+  });
+});

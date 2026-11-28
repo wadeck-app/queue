@@ -54,8 +54,12 @@ export interface FilteredHistoryEntry {
   eventId: string;
   event: string;
   subscriberId: string;
-  /** The raw `when:` expression from subscribers.yml, so a filtered entry says why it was skipped. */
-  filter: string;
+  /** The raw `when:` expression from subscribers.yml, so a filtered entry says why it was skipped. Absent when the subscriber is disabled. */
+  filter?: string;
+  /** True when the subscriber was skipped because subscribers.yml says `disabled: true` (no `when` was evaluated). */
+  disabled?: true;
+  /** Why it is disabled (disabledReason in subscribers.yml), when one was given. */
+  disabledReason?: string;
   /** Value actually found at the filter's path, when one was found. path/expected are already in `filter`, so they aren't duplicated here. */
   actual?: string;
   /** Same as on an outcome: the project the dispatch would have been filed under. */

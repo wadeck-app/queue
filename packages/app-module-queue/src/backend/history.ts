@@ -86,6 +86,9 @@ function detailsOf(entry: HistoryEntry): string | undefined {
   }
   if (entry.subscribers.length > 0) {
     details['subscribers'] = entry.subscribers.map((outcome) => {
+      if (outcome.status === 'filtered' && outcome.disabled === true) {
+        return `${outcome.subscriberId}: skipped, subscriber disabled${outcome.disabledReason !== undefined ? ` (${outcome.disabledReason})` : ''}`;
+      }
       const reason = outcome.status === 'filtered' && outcome.filter !== undefined ? ` (when: ${outcome.filter}${outcome.actual !== undefined ? `, actual: ${outcome.actual}` : ''})` : '';
       return `${outcome.subscriberId}: ${outcome.status}${reason}`;
     });

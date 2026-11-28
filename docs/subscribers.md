@@ -159,6 +159,27 @@ The filter is evaluated on the whole envelope (`event`, `payload`, `meta`, ...).
 
 A filter such as `$.payload[?(@.projectId=='x')]` filters the children of `payload`, not the payload itself: it does not do what it looks like. A filter that does not match is logged with why (`queue logs`). A `when:` filter never loads a `queue.dlq.*` base event: it sees the reference (see below).
 
+## Switching a subscriber off (`disabled:`)
+
+```yaml
+- name: factory-glue
+  type: cli
+  command: ./glue.sh
+  disabled: true
+  disabledReason: live tests of task-owner, remove after
+```
+
+`disabled: true` (default false) makes the daemon skip the subscriber: nothing is dispatched, retried or dead-lettered for it, and the history records the event as `skipped: subscriber <id> disabled (<reason>)` (a `filtered` outcome with `disabled: true`, so `--status filtered` and the dashboard still show it): never a silent loss. `disabledReason` is optional text for whoever reads the file; it is an error without `disabled: true` (the file is not loaded, the message names the file and the key). Entries already waiting in the WAL are not touched; `queue retry` and `queue dlq replay` stay explicit and still run a disabled subscriber.
+
+| Command | Does |
+|---|---|
+| `queue sub disable <event> --name <n>\|--index <N> [--reason <text>] [--scope ...]` | writes `disabled: true` and `disabledReason`; says so when it already is |
+| `queue sub enable <event> --name <n>\|--index <N> [--scope ...]` | removes both |
+| `queue sub edit ... --disabled [--reason <text>]` / `--unset disabled` / `--unset reason` | the same through `edit`; `--unset disabled` also removes the reason; `--reason` alone changes the reason of a disabled subscriber |
+| `queue sub add ... --disabled [--reason <text>]` | adds it switched off |
+
+`queue sub list` and `queue list-subscribers` print `[disabled] <reason>` (`(no reason)` when none) after the target, and `--json` carries `"disabled": true` and `"disabledReason"`. `--reason` is one line, at most 200 characters.
+
 ## Retries, timeout and backoff
 
 | Field | Default | Meaning |

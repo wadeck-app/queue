@@ -23,6 +23,10 @@ const SubscriberConfigSchema = z.object({
   retries: z.number().int().nonnegative().optional(),
   backoff: z.enum(['exponential', 'linear']).optional(),
   when: z.string().optional(),
+  // true: the daemon skips this subscriber (no dispatch, no retry, no dead letter) and says so in the history; absent = false. Written by `queue sub disable`
+  disabled: z.boolean().optional(),
+  // Why it is switched off, for whoever reads the file, queue sub list and the history; only with disabled: true
+  disabledReason: z.string().optional(),
   cwd: z.string().optional(),
   env: z.record(z.string()).optional(),
 });
@@ -118,6 +122,8 @@ export interface SubscriberConfig {
   retries?: number;
   backoff?: 'exponential' | 'linear';
   when?: string;
+  disabled?: boolean;
+  disabledReason?: string;
   cwd?: string;
   env?: Record<string, string>;
 }
@@ -240,6 +246,12 @@ function assertValidName(event: string, index: number, name: string, filePath: s
 
 function toResolved(event: string, index: number, raw: SubscriberConfig, ctx: ResolveContext): ResolvedSubscriber {
   assertDispatchable(event, index, raw, ctx.filePath);
+  if (raw.disabledReason !== undefined && raw.disabled !== true) {
+    throw new Error(
+      `[queue] Subscriber '${event}' index ${index} in ${ctx.filePath} has 'disabledReason' but is not disabled: a reason only goes with 'disabled: true'.\n` +
+      `Fix: add 'disabled: true' to switch the subscriber off, or remove 'disabledReason'.`
+    );
+  }
   const actionProblem = raw.type === 'action' && ctx.actions !== undefined ? checkAction(event, index, raw, ctx.filePath, ctx.actions) : undefined;
   const name = raw.name;
   if (name === undefined) {
@@ -296,6 +308,7 @@ function toResolved(event: string, index: number, raw: SubscriberConfig, ctx: Re
       : { command: raw.command, url: raw.url, method: raw.method ?? 'POST', headers: raw.headers }),
     retries: raw.retries ?? 5,
     when: raw.when,
+    ...(raw.disabled === true && { disabled: true as const, ...(raw.disabledReason !== undefined && { disabledReason: raw.disabledReason }) }),
     timeoutMs: raw.timeout ? parseDurationMs(raw.timeout) : 30_000,
     backoff: raw.backoff ?? 'exponential',
     // An action has no working directory: the project of its event is what places it

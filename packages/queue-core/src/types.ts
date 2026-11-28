@@ -63,6 +63,10 @@ export interface ResolvedSubscriber {
   headers?: Record<string, string>;
   retries: number;
   when?: string;
+  /** True when subscribers.yml says `disabled: true`: the daemon records the event as skipped for it and dispatches nothing. Absent otherwise. */
+  disabled?: true;
+  /** Why it is switched off (disabledReason in subscribers.yml), when one is given. */
+  disabledReason?: string;
   timeoutMs: number;
   backoff: 'exponential' | 'linear';
   cwd?: string;

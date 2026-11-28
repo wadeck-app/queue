@@ -3,7 +3,7 @@ import { dirname } from 'node:path';
 import { findProjectForPath, loadRegistry } from '@wadeck-app/project-sdk';
 import { eventPatternProblem, getErrorMessage, type ActionRegistry, type SubscriberConfig, type SubscriberListResponse } from '@wadeck-app/queue-core';
 import { scanFlags } from './flagScan.js';
-import { buildSubscriberEntry, entryProblems, locateSubscriber, mergeSubscriberEntry, parseScopeFlag, parseSubFlags, renameSubscriber, subscriberTarget, unnamedLine, type SubCommand } from './subscriberEntry.js';
+import { buildSubscriberEntry, entryProblems, locateSubscriber, mergeSubscriberEntry, parseScopeFlag, parseSubFlags, renameSubscriber, disabledMarker, subscriberTarget, unnamedLine, type SubCommand } from './subscriberEntry.js';
 import { actionEntryProblems, checkActionLoops, undeclaredEventWarning } from './subscriberChecks.js';
 import { eventEntries, loadSubsDoc, saveSubsDoc, setEventEntries, type SaveResult, type SubsDoc } from './subscribersEdit.js';
 import { subscribersFileFor } from './subscribersFile.js';
@@ -33,6 +33,8 @@ interface ListedEntry {
   action?: string;
   with?: Record<string, unknown>;
   problem?: string;
+  disabled?: true;
+  disabledReason?: string;
 }
 
 type Scope = 'global' | 'project';
@@ -175,7 +177,7 @@ async function listCommand(args: string[], scope: { scope: Scope; given: boolean
         deps.io.stdout.write('[ok] no subscribers\n');
       } else {
         for (const sub of subscribers) {
-          deps.io.stdout.write(`[ok] ${sub.subscriberId}  ${sub.type}  ${subscriberTarget(sub) ?? '?'}\n`);
+          deps.io.stdout.write(`[ok] ${sub.subscriberId}  ${sub.type}  ${subscriberTarget(sub) ?? '?'}${disabledMarker(sub)}\n`);
         }
       }
       // The waits that are running (`queue wait`) are not subscribers, so not in the JSON array: the terminal form shows them
@@ -233,6 +235,7 @@ async function listCommand(args: string[], scope: { scope: Scope; given: boolean
         ...(s.action !== undefined && { action: s.action }),
         ...(s.with !== undefined && { with: s.with }),
         ...(problem !== undefined && { problem }),
+        ...(s.disabled === true && { disabled: true as const, ...(s.disabledReason !== undefined && { disabledReason: s.disabledReason }) }),
       });
       if (s.name === undefined) {
         deps.io.stderr.write(`${unnamedLine(event, i, scope.scope)}\n`);
@@ -247,7 +250,7 @@ async function listCommand(args: string[], scope: { scope: Scope; given: boolean
       deps.io.stdout.write('[ok] no subscribers\n');
     } else {
       for (const e of entries) {
-        deps.io.stdout.write(`[ok] ${e.subscriberId}  ${e.type}  ${subscriberTarget(e) ?? '?'}\n`);
+        deps.io.stdout.write(`[ok] ${e.subscriberId}  ${e.type}  ${subscriberTarget(e) ?? '?'}${disabledMarker(e)}\n`);
       }
     }
   } else {
@@ -348,7 +351,8 @@ async function removeCommand(event: string, args: string[], scope: Scope, deps: 
   return 0;
 }
 
-async function editCommand(event: string, args: string[], scope: Scope, deps: SubDeps): Promise<number> {
+/** `mode`: the sub-command that came as `queue sub disable` or `queue sub enable`, which are `edit` with the one change they name and their own wording. */
+async function editCommand(event: string, args: string[], scope: Scope, deps: SubDeps, mode?: 'disable' | 'enable'): Promise<number> {
   const { config, errors, unset, rewrite, given } = parseSubFlags(args, 'edit');
   if (errors.length > 0) {
     errors.forEach((e) => fail(deps, e));
@@ -374,6 +378,17 @@ async function editCommand(event: string, args: string[], scope: Scope, deps: Su
   }
   const index = located.index;
   const previous = subs[index]!;
+  const label = previous.name === undefined ? `index ${index} of '${event}'` : `'${previous.name}' of '${event}'`;
+
+  // Said, not repeated: switching off what is off (same reason) and switching on what is on change nothing in the file
+  if (mode === 'disable' && previous.disabled === true && (config.disabledReason === undefined || config.disabledReason === previous.disabledReason)) {
+    deps.io.stdout.write(`[ok] Subscriber ${label} is already disabled${previous.disabledReason === undefined ? ' (no reason given: add one with --reason)' : ` (${previous.disabledReason})`}; nothing changed in ${doc.filePath}\n`);
+    return 0;
+  }
+  if (mode === 'enable' && previous.disabled !== true && previous.disabledReason === undefined) {
+    deps.io.stdout.write(`[ok] Subscriber ${label} is already enabled; nothing changed in ${doc.filePath}\n`);
+    return 0;
+  }
 
   // The locating flags (--index, --name) are not changes: nothing else given means there is nothing to do
   const changes = Object.keys(config).filter((key) => !(key === 'name' && config.name === previous.name));
@@ -416,7 +431,11 @@ async function editCommand(event: string, args: string[], scope: Scope, deps: Su
     }
     newEntry = merged.entry;
     newSubs = subs.map((s, i) => (i === index ? newEntry : s));
-    message = `[ok] Updated subscriber at index ${index} for '${event}' in ${doc.filePath}\n`;
+    message = mode === 'disable'
+      ? `[ok] Disabled subscriber ${label} in ${doc.filePath}: the daemon skips it and the history says so (queue sub enable ${event} to switch it on)\n`
+      : mode === 'enable'
+        ? `[ok] Enabled subscriber ${label} in ${doc.filePath}\n`
+        : `[ok] Updated subscriber at index ${index} for '${event}' in ${doc.filePath}\n`;
   }
   setEventEntries(doc, event, newSubs);
   const refused = checkActionEntry(newEntry, event, doc, scope, deps);
@@ -445,8 +464,8 @@ export async function runSubCommand(args: string[], deps: SubDeps): Promise<numb
   if (sub === 'list') {
     return listCommand(args.slice(1), scope, deps);
   }
-  if (sub !== 'add' && sub !== 'remove' && sub !== 'edit') {
-    deps.io.stderr.write(`Unknown sub subcommand: ${sub}\nUse: queue sub list|add|remove|edit\n`);
+  if (sub !== 'add' && sub !== 'remove' && sub !== 'edit' && sub !== 'disable' && sub !== 'enable') {
+    deps.io.stderr.write(`Unknown sub subcommand: ${sub}\nUse: queue sub list|add|remove|edit|disable|enable\n`);
     return 1;
   }
   const event = args[1];
@@ -454,8 +473,15 @@ export async function runSubCommand(args: string[], deps: SubDeps): Promise<numb
     deps.io.stderr.write(`Usage: queue sub ${sub} <event> [...]\n`);
     return 1;
   }
-  const command: SubCommand = sub;
   const flags = args.slice(2);
+  // disable / enable are edit with the one change they name: the daemon skips the subscriber (and says so in the history) until it is enabled again
+  if (sub === 'disable') {
+    return editCommand(event, [...flags, '--disabled'], scope.scope, deps, 'disable');
+  }
+  if (sub === 'enable') {
+    return editCommand(event, [...flags, '--unset', 'disabled'], scope.scope, deps, 'enable');
+  }
+  const command: SubCommand = sub;
   if (command === 'add') {
     return addCommand(event, flags, scope.scope, deps);
   }

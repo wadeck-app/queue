@@ -45,8 +45,8 @@ function setSetting(target: Record<string, unknown>, text: string): string | und
 /** The sub-commands that write a subscribers.yml. */
 export type SubCommand = 'add' | 'edit' | 'remove';
 
-const SUB_VALUE_FLAGS = ['--name', '--type', '--action', '--set', '--command', '--url', '--method', '--header', '--timeout', '--retries', '--backoff', '--when', '--unset', '--index', '--scope'] as const;
-const SUB_SWITCHES = ['--rewrite'] as const;
+const SUB_VALUE_FLAGS = ['--name', '--type', '--action', '--set', '--command', '--url', '--method', '--header', '--timeout', '--retries', '--backoff', '--when', '--unset', '--index', '--scope', '--reason'] as const;
+const SUB_SWITCHES = ['--rewrite', '--disabled'] as const;
 const SUB_REPEATABLE = ['--set', '--header', '--unset'] as const;
 /** The flags each sub-command takes; with no command named, every flag is accepted. */
 const FLAGS_OF: Record<SubCommand, ReadonlySet<string>> = {
@@ -68,6 +68,7 @@ const SUB_NEEDS: Readonly<Record<string, string>> = {
   '--retries': 'a value, e.g. --retries 3 (a whole number, 0 or more)',
   '--backoff': 'a value: exponential or linear, e.g. --backoff linear',
   '--when': 'a value, e.g. --when payload.status=done',
+  '--reason': 'a text, e.g. --reason "live tests of task-owner, remove after"',
   '--unset': 'a field name, e.g. --unset timeout',
   '--index': 'a value, e.g. --index 0 (a whole number, 0 or more)',
   '--scope': 'a value, e.g. --scope project (global or project)',
@@ -76,7 +77,7 @@ const SUB_NEEDS: Readonly<Record<string, string>> = {
 /** The verbs of an http subscriber: the event travels as a JSON body, which GET and HEAD cannot carry. */
 export const HTTP_METHODS = ['POST', 'PUT', 'PATCH', 'DELETE'] as const;
 
-const UNSET_FIELDS = ['timeout', 'retries', 'backoff', 'when', 'method', 'command', 'url', 'action', 'cwd', 'headers', 'env', 'with'] as const;
+const UNSET_FIELDS = ['timeout', 'retries', 'backoff', 'when', 'disabled', 'disabledReason', 'reason', 'method', 'command', 'url', 'action', 'cwd', 'headers', 'env', 'with'] as const;
 const UNSET_NESTED = ['headers', 'env', 'with'] as const;
 
 /** Why `--unset <path>` is not usable, undefined when it is. */
@@ -104,6 +105,27 @@ function unsetProblem(path: string): string | undefined {
   }
   const forbidden = segments.find((segment) => FORBIDDEN_KEY_SEGMENTS.has(segment));
   return forbidden === undefined ? undefined : `--unset '${path}': the key part '${forbidden}' is not allowed`;
+}
+
+/** The longest `--reason`: one readable line. */
+export const REASON_MAX_LENGTH = 200;
+
+/** What a reason without a switched-off subscriber is told. */
+export const REASON_NEEDS_DISABLED = '--reason says why a subscriber is switched off (it is written as disabledReason next to disabled: true), so it goes with --disabled, or with a subscriber that is already disabled. Fix: add --disabled, or remove --reason';
+
+/** Why `--reason <text>` cannot be written as the one-line disabledReason, undefined when it can. */
+export function reasonProblem(reason: string): string | undefined {
+  // eslint-disable-next-line no-control-regex
+  if (/[\u0000-\u001f\u007f]/.test(reason)) {
+    return '--reason must be one line of plain text (no line break or control character): it is written as disabledReason in subscribers.yml';
+  }
+  if (reason.trim() === '') {
+    return '--reason is empty: say why the subscriber is switched off, e.g. --reason "live tests of task-owner, remove after"';
+  }
+  if (reason.length > REASON_MAX_LENGTH) {
+    return `--reason is ${reason.length} characters long, the longest is ${REASON_MAX_LENGTH}: keep it to one short line`;
+  }
+  return undefined;
 }
 
 export interface SubFlags {
@@ -251,6 +273,24 @@ export function parseSubFlags(args: string[], command?: SubCommand): SubFlags {
     config.when = whenVal;
   }
 
+  // --disabled switches the subscriber off (the daemon skips it and says so in the history); --reason is written next to it as disabledReason
+  if (scan.switches.has('--disabled')) {
+    config.disabled = true;
+  }
+  const reason = first('--reason');
+  if (reason !== undefined) {
+    const problem = reasonProblem(reason);
+    if (problem !== undefined) {
+      errors.push(problem);
+    } else {
+      config.disabledReason = reason;
+    }
+    // `edit` may give a reason to a subscriber that is already off: it checks the merged entry. `add` has no entry yet
+    if (command === 'add' && !scan.switches.has('--disabled')) {
+      errors.push(REASON_NEEDS_DISABLED);
+    }
+  }
+
   const indexVal = first('--index');
   if (indexVal !== undefined && !/^\d+$/.test(indexVal)) {
     errors.push(`--index must be a non-negative integer, got: ${indexVal}`);
@@ -318,7 +358,7 @@ function mergeInto(target: Record<string, unknown>, source: Record<string, unkno
 /** The paths a set of flags writes (`timeout`, `headers.X`, `with.payload.text`), to tell a contradicting --unset. */
 function writtenPaths(config: Partial<SubscriberConfig>): string[] {
   const paths: string[] = [];
-  for (const field of ['command', 'url', 'method', 'timeout', 'retries', 'backoff', 'when', 'action'] as const) {
+  for (const field of ['command', 'url', 'method', 'timeout', 'retries', 'backoff', 'when', 'disabled', 'disabledReason', 'action'] as const) {
     if (config[field] !== undefined) {
       paths.push(field);
     }
@@ -359,7 +399,9 @@ export type MergeResult = { entry: SubscriberConfig; cleared: string[]; notes: s
  * clears the fields of the old type (listed in `cleared`, so the user is told), and the companions of the new type are checked by `entryProblems`.
  */
 export function mergeSubscriberEntry(previous: SubscriberConfig, input: MergeInput): MergeResult {
-  const { config, unset, given } = input;
+  const { config, given } = input;
+  // `--unset reason` is `--unset disabledReason`: the flag that writes it is --reason
+  const unset = input.unset.map((path) => (path === 'reason' ? 'disabledReason' : path));
   const errors: string[] = [];
   const notes: string[] = [];
   const entry = structuredClone(previous) as unknown as Record<string, unknown>;
@@ -420,7 +462,7 @@ export function mergeSubscriberEntry(previous: SubscriberConfig, input: MergeInp
     }
   }
 
-  for (const field of ['name', 'command', 'url', 'method', 'timeout', 'retries', 'backoff', 'when', 'action'] as const) {
+  for (const field of ['name', 'command', 'url', 'method', 'timeout', 'retries', 'backoff', 'when', 'disabled', 'disabledReason', 'action'] as const) {
     if (config[field] !== undefined) {
       entry[field] = config[field];
     }
@@ -434,6 +476,14 @@ export function mergeSubscriberEntry(previous: SubscriberConfig, input: MergeInp
     const settings = isPlainObject(entry['with']) ? entry['with'] : {};
     mergeInto(settings, config.with);
     entry['with'] = settings;
+  }
+  // A reason belongs to a switched-off subscriber: switching it on (--unset disabled) takes its reason away, a reason given to a subscriber that is on is refused
+  if (entry['disabled'] !== true && entry['disabledReason'] !== undefined) {
+    if (given.has('--reason')) {
+      return { errors: [REASON_NEEDS_DISABLED] };
+    }
+    delete entry['disabledReason'];
+    notes.push('removed disabledReason with disabled: a reason only goes with a disabled subscriber');
   }
   // An action without settings still has a (empty) with, so the plugin says what is missing
   if (toType === 'action' && entry['with'] === undefined) {
@@ -511,6 +561,12 @@ export function buildSubscriberEntry(config: Partial<SubscriberConfig>, previous
   if (config.when) {
     entry.when = config.when;
   }
+  if (config.disabled === true) {
+    entry.disabled = true;
+    if (config.disabledReason !== undefined) {
+      entry.disabledReason = config.disabledReason;
+    }
+  }
   return entry;
 }
 
@@ -566,6 +622,11 @@ export function unnamedLine(event: string, index: number, scope: 'global' | 'pro
     `[warn] subscriber ${event}[${index}] has no name: a name is required, so the daemon refuses to load this file. ` +
     `Fix: queue sub edit ${event} --index ${index} --name <name>${scope === 'project' ? ' --scope project' : ''}`
   );
+}
+
+/** What a listing adds to the line of a switched-off subscriber: `  [disabled] <why>` (`(no reason)` when the file gives none); nothing for one that is on. */
+export function disabledMarker(sub: { disabled?: boolean; disabledReason?: string }): string {
+  return sub.disabled === true ? `  [disabled] ${sub.disabledReason ?? '(no reason)'}` : '';
 }
 
 /** What a listing prints as the target of a subscriber: its command, its URL or `action:<name>`. */

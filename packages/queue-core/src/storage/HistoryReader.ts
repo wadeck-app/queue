@@ -9,6 +9,10 @@ export interface HistorySubscriberOutcome {
   target?: string;
   /** The raw `when:` expression, for filtered outcomes. */
   filter?: string;
+  /** True for a filtered outcome whose subscriber is disabled in subscribers.yml (no `when` was evaluated). */
+  disabled?: true;
+  /** Why it is disabled, when the file says. */
+  disabledReason?: string;
   actual?: string;
   /** The project the dispatch was filed under; with `to-children` the descendant's. Absent before this field existed and for events of no registered project. */
   projectId?: string;
@@ -885,6 +889,7 @@ export class HistoryReader {
         subscriberId: record['subscriberId'] as string,
         status: 'filtered',
         filter: record['filter'] as string | undefined,
+        ...(record['disabled'] === true && { disabled: true as const, ...(typeof record['disabledReason'] === 'string' && { disabledReason: record['disabledReason'] }) }),
         actual: record['actual'] as string | undefined,
         ...projectRefsOfRecord(record),
       });
