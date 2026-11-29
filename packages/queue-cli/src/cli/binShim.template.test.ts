@@ -1,5 +1,5 @@
 /**
- * Unit tests for bin-launcher.js.tmpl resolveStdio function.
+ * Unit tests for bin-shim.js.tmpl resolveStdio function.
  * Tests the stdio mode detection and user notification logic.
  */
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
@@ -9,7 +9,7 @@ import * as fs from 'node:fs';
 import { createRequire } from 'node:module';
 import { spawn, spawnSync } from 'node:child_process';
 
-describe('launcherTemplate resolveStdio', () => {
+describe('binShimTemplate resolveStdio', () => {
   let tempDir: string;
   let resolveStdio: any;
 
@@ -26,7 +26,7 @@ describe('launcherTemplate resolveStdio', () => {
   function renderTemplate(cliName: string, pkgPrefix: string): string {
     const templatePath = path.join(
       __dirname,
-      '../../ci/templates/bin-launcher.js.tmpl'
+      '../../ci/templates/bin-shim.js.tmpl'
     );
     let content = fs.readFileSync(templatePath, 'utf8');
     content = content.replace(/\{\{CLI_NAME\}\}/g, cliName);
@@ -260,7 +260,7 @@ describe('launcherTemplate resolveStdio', () => {
       expect(result.args).toEqual([]);
     });
 
-    // Truth table: original stdio decision logic from bin-launcher.js.tmpl
+    // Truth table: original stdio decision logic from bin-shim.js.tmpl
     // Documents equivalence between original and refactored resolveStdio function.
     // Original: var _stdio = process.stdin.isTTY ? 'inherit' : 'ignore'
     // + explicit flag handling: last flag wins, default 'ignore'
@@ -294,7 +294,7 @@ describe('launcherTemplate resolveStdio', () => {
     it('should have guard check that prevents side effects on require', () => {
       const templatePath = path.join(
         __dirname,
-        '../../ci/templates/bin-launcher.js.tmpl'
+        '../../ci/templates/bin-shim.js.tmpl'
       );
       const content = fs.readFileSync(templatePath, 'utf8');
       expect(content).toContain('require.main === module');
@@ -342,43 +342,8 @@ describe('launcherTemplate resolveStdio', () => {
   });
 });
 
-describe('launcherTemplate buildInstallCommand', () => {
-  const tpl = fs.readFileSync(path.join(__dirname, '../../ci/templates/bin-launcher.js.tmpl'), 'utf8')
-    .replace(/{{CLI_NAME}}/g, 'queue')
-    .replace(/{{PKG_PREFIX}}/g, 'queue-cli');
-  const load = () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'launcher-install-'));
-    const file = path.join(dir, 'launcher.js');
-    fs.writeFileSync(file, tpl, 'utf8');
-    try {
-      return createRequire(file)(file) as { buildInstallCommand: (p: string, v: unknown) => string };
-    } finally {
-      fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
-    }
-  };
-
-  it('pins the platform package to the exact bundle version', () => {
-    expect(load().buildInstallCommand('@wadeck-app/queue-cli-win32-x64', '2026.10.31-244-cb188647'))
-      .toBe('npm install -g @wadeck-app/queue-cli-win32-x64@2026.10.31-244-cb188647');
-  });
-
-  it.each([undefined, '', 42, '1.0 && calc', 'latest; x'])('refuses an invalid version %j instead of installing latest', (v) => {
-    expect(() => load().buildInstallCommand('@wadeck-app/queue-cli-win32-x64', v)).toThrow(/valid version/);
-  });
-
-  it('builds the install command in one place, version-pinned, and runs only that command', () => {
-    // The one string literal that starts an install is followed by the package name AND the version
-    expect(tpl.match(/'npm install -g '/g)).toHaveLength(1);
-    expect(tpl).toContain("'npm install -g ' + pkgName + '@' + version");
-    // The only thing handed to execSync is the command built by buildInstallCommand (an unversioned literal at the call site is refused)
-    const execCalls = tpl.split(/\r?\n/).filter((l) => l.includes('execSync(')).map((l) => l.slice(l.indexOf('execSync(')));
-    expect(execCalls.filter((c) => !c.startsWith('execSync(installCmd,'))).toEqual([]);
-    expect(execCalls.filter((c) => c.startsWith('execSync(installCmd,'))).toHaveLength(1);
-  });
-});
-
-describe('launcherTemplate spawn failures and launcher bypass', () => {
-  const tpl = fs.readFileSync(path.join(__dirname, '../../ci/templates/bin-launcher.js.tmpl'), 'utf8')
+describe('binShimTemplate spawn failures and running the bundle with node (no native launcher)', () => {
+  const tpl = fs.readFileSync(path.join(__dirname, '../../ci/templates/bin-shim.js.tmpl'), 'utf8')
     .replace(/{{CLI_NAME}}/g, 'queue')
     .replace(/{{PKG_PREFIX}}/g, 'queue-cli');
   const arch = os.arch() === 'arm64' ? 'arm64' : 'x64';
@@ -390,8 +355,7 @@ describe('launcherTemplate spawn failures and launcher bypass', () => {
     for (const d of dirs.splice(0)) fs.rmSync(d, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   });
 
-  // Renders the shim as <root>/bin/queue.js with a fake platform package whose "launcher" is a plain, non-executable file
-  // and a fake bundle <root>/queue.cjs that prints its arguments
+  // Renders the shim as <root>/bin/queue.js with a fake bundle <root>/queue.cjs that prints its arguments (the package holds no other file)
   function installFakePackage(bundleSource = 'console.log("BUNDLE:" + process.argv.slice(2).join(" "));'): string {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'launcher-run-'));
     dirs.push(root);
@@ -400,9 +364,6 @@ describe('launcherTemplate spawn failures and launcher bypass', () => {
     const shim = path.join(root, 'bin', 'queue.js');
     fs.writeFileSync(shim, tpl, 'utf8');
     fs.writeFileSync(path.join(root, 'queue.cjs'), bundleSource, 'utf8');
-    const pkgDir = path.join(root, 'node_modules', '@wadeck-app', `queue-cli-${platformKey}`);
-    fs.mkdirSync(pkgDir, { recursive: true });
-    fs.writeFileSync(path.join(pkgDir, `queue${process.platform === 'win32' ? '.exe' : ''}`), 'not an executable', { mode: 0o644 });
     return shim;
   }
 
@@ -415,19 +376,13 @@ describe('launcherTemplate spawn failures and launcher bypass', () => {
   }
 
   describe('describeSpawnFailure', () => {
-    it('EACCES: names the file, the code and the exec-bit fix', () => {
-      const err = Object.assign(new Error('spawnSync /x/queue EACCES'), { code: 'EACCES', status: null });
-      const msg = loadShim().describeSpawnFailure('queue', '/x/queue', err)!;
-      expect(msg).toContain('queue: cannot start /x/queue');
-      expect(msg).toContain('EACCES');
-      expect(msg).toContain('spawnSync /x/queue EACCES');
-      expect(msg).toContain('chmod +x /x/queue');
-    });
-
-    it('ENOENT: names the file and the reinstall command, no exec-bit hint', () => {
-      const err = Object.assign(new Error('spawnSync /x/queue ENOENT'), { code: 'ENOENT' });
-      const msg = loadShim().describeSpawnFailure('queue', '/x/queue', err)!;
+    it('ENOENT: names the file, the code, the node check and the reinstall command', () => {
+      const err = Object.assign(new Error('spawnSync /x/node ENOENT'), { code: 'ENOENT' });
+      const msg = loadShim().describeSpawnFailure('queue', '/x/node', err)!;
+      expect(msg).toContain('queue: cannot start /x/node');
       expect(msg).toContain('ENOENT');
+      expect(msg).toContain('spawnSync /x/node ENOENT');
+      expect(msg).toContain('node is installed and on PATH');
       expect(msg).toContain('npm install -g @wadeck-app/queue-cli');
       expect(msg).not.toContain('chmod');
     });
@@ -444,18 +399,25 @@ describe('launcherTemplate spawn failures and launcher bypass', () => {
   describe('running the rendered shim', () => {
     const run = (shim: string, args: string[]) => spawnSync(process.execPath, [shim, '--cli-foreground', ...args], { encoding: 'utf8', env: { ...process.env } });
 
-    it.runIf(supportedPlatforms.includes(platformKey))('a command other than start runs the bundle with node, whatever the launcher is (every platform)', () => {
+    it.runIf(supportedPlatforms.includes(platformKey))('a command runs the bundle with node (every platform)', () => {
       const r = run(installFakePackage(), ['history', '--limit', '3']);
       expect(r.stderr).toBe('');
       expect(r.stdout.trim()).toBe('BUNDLE:history --limit 3');
       expect(r.status).toBe(0);
     });
 
-    it.runIf(supportedPlatforms.includes(platformKey))('start goes through the launcher: a launcher that cannot be executed fails loudly with the file', () => {
+    it.runIf(supportedPlatforms.includes(platformKey))('start runs the bundle with node too (no native launcher: the bundle spawns the daemon itself)', () => {
       const r = run(installFakePackage(), ['start']);
-      expect(r.status).toBe(1);
-      expect(r.stdout).not.toContain('BUNDLE:');
-      expect(r.stderr).toContain('queue: cannot start');
+      expect(r.stderr).toBe('');
+      expect(r.stdout.trim()).toBe('BUNDLE:start');
+      expect(r.status).toBe(0);
+    });
+
+    it('the package ships no native launcher: the template resolves no platform package and installs nothing at run time', () => {
+      expect(tpl).not.toMatch(/require\.resolve\(/);
+      expect(tpl).not.toContain('execSync');
+      expect(tpl).not.toContain('npm install -g @wadeck-app/queue-cli-');
+      expect(tpl).not.toContain('launcherPath');
     });
 
     // A bundle that reports who runs it: its pid, its argv and the bundle path the shim announces
@@ -509,10 +471,11 @@ describe('launcherTemplate spawn failures and launcher bypass', () => {
       expect(r.stderr).toContain(`supported: ${supportedPlatforms.join(', ')}`);
     });
 
-    it('the platform table lists exactly the supported platforms (no darwin-x64, no linux-arm64) and the unsupported message is built from it', () => {
-      const table = [...tpl.matchAll(/^\s+'([a-z0-9]+-[a-z0-9]+)':\s+'@wadeck-app\/queue-cli-/gm)].map((m) => m[1]);
-      expect(table).toEqual(supportedPlatforms);
-      expect(tpl).toContain("(supported: ${Object.keys(PLATFORM_PKG).join(', ')})");
+    it('the platform list is exactly the supported platforms (no darwin-x64, no linux-arm64) and the unsupported message is built from it', () => {
+      const list = /const SUPPORTED_PLATFORMS = \[([^\]]*)\]/.exec(tpl)?.[1];
+      expect(list, 'SUPPORTED_PLATFORMS is not declared in the template').toBeDefined();
+      expect([...list!.matchAll(/'([a-z0-9]+-[a-z0-9]+)'/g)].map((m) => m[1])).toEqual(supportedPlatforms);
+      expect(tpl).toContain("(supported: ${SUPPORTED_PLATFORMS.join(', ')})");
     });
   });
 });

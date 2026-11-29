@@ -3,7 +3,6 @@ node_modules/
 dist/
 dist-bundle/
 dist-types/
-launcher-go/dist/
 packages/queue-cli-dist/
 packages/queue-cli-win32-x64/
 packages/queue-cli-darwin-*/

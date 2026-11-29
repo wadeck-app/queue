@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 'use strict';
-const { execFileSync, execSync } = require('child_process');
+// Shim of the `{{CLI_NAME}}` command (bin/{{CLI_NAME}}.js of @wadeck-app/{{PKG_PREFIX}}). NO native file and NO platform package: the CLI is the JavaScript
+// bundle, run by the Node that runs this shim (the Go launcher was removed: a company MDM flags an unsigned executable).
+const { execFileSync } = require('child_process');
 const os = require('os');
 
 // Determine the stdio mode and whether to print a notice to the user.
@@ -53,21 +55,8 @@ function resolveStdio(rawArgs, stdinIsTTY) {
   return { stdio: stdio, args: args, auto: auto, notice: notice };
 }
 
-// Build the command that installs the platform package at the bundle's OWN exact version.
-// Never 'latest': an unversioned install leaves a top-level copy that drifts from this bundle.
-// @param {string} pkgName - platform package name
-// @param {unknown} version - version field of this package's package.json
-// @returns {string} the npm install command
-// @throws {Error} when the version is missing or not a plain version string
-function buildInstallCommand(pkgName, version) {
-  if (typeof version !== 'string' || !/^[0-9A-Za-z][0-9A-Za-z.+-]*$/.test(version)) {
-    throw new Error('cannot read a valid version from this package\'s package.json (got ' + JSON.stringify(version) + ')');
-  }
-  return 'npm install -g ' + pkgName + '@' + version;
-}
-
-// Explain why a child could not even be started (missing exec bit, missing file...). Without it the shim would exit
-// with no output at all, which is what hid a platform package whose binary had lost its exec bit.
+// Explain why a child could not even be started (node missing or not executable...). Without it the shim would exit
+// with no output at all.
 // @param {string} cliName - CLI name for the message prefix
 // @param {string} bin - the file that could not be started
 // @param {unknown} err - the error thrown by execFileSync
@@ -76,9 +65,7 @@ function describeSpawnFailure(cliName, bin, err) {
   if (err == null || typeof err !== 'object') return null;
   if (typeof err.status === 'number' || err.signal) return null;
   if (typeof err.code !== 'string') return null;
-  var fix = err.code === 'EACCES'
-    ? 'chmod +x ' + bin + ' (or reinstall: npm install -g @wadeck-app/{{PKG_PREFIX}})'
-    : 'npm install -g @wadeck-app/{{PKG_PREFIX}}';
+  var fix = 'check that node is installed and on PATH, or reinstall: npm install -g @wadeck-app/{{PKG_PREFIX}}';
   return cliName + ': cannot start ' + bin + ': ' + err.code + ': ' + err.message + '. Fix: ' + fix;
 }
 
@@ -86,68 +73,22 @@ function describeSpawnFailure(cliName, bin, err) {
 if (typeof module !== 'undefined' && module.exports) {
   module.exports.describeSpawnFailure = describeSpawnFailure;
   module.exports.resolveStdio = resolveStdio;
-  module.exports.buildInstallCommand = buildInstallCommand;
 }
 
 // Execute only when run as a script, not when required
 if (require.main === module) {
-  const PLATFORM_PKG = {
-    'win32-x64':    '@wadeck-app/{{PKG_PREFIX}}-win32-x64',
-    'darwin-arm64': '@wadeck-app/{{PKG_PREFIX}}-darwin-arm64',
-    'linux-x64':    '@wadeck-app/{{PKG_PREFIX}}-linux-x64',
-  };
+  // Exactly the hosts the CLI is published and tested for: any other host is refused first thing, for every command
+  const SUPPORTED_PLATFORMS = ['win32-x64', 'darwin-arm64', 'linux-x64'];
 
   const arch = os.arch() === 'arm64' ? 'arm64' : 'x64';
   const key = `${process.platform}-${arch}`;
-  const pkgName = PLATFORM_PKG[key];
-  if (!pkgName) {
-    process.stderr.write(`{{CLI_NAME}}: unsupported platform ${key} (supported: ${Object.keys(PLATFORM_PKG).join(', ')})\n`);
+  if (!SUPPORTED_PLATFORMS.includes(key)) {
+    process.stderr.write(`{{CLI_NAME}}: unsupported platform ${key} (supported: ${SUPPORTED_PLATFORMS.join(', ')})\n`);
     process.exit(1);
-  }
-
-  const ext = process.platform === 'win32' ? '.exe' : '';
-
-  let launcherPath;
-  try {
-    launcherPath = require.resolve(`${pkgName}/{{CLI_NAME}}${ext}`);
-  } catch {
-    let installCmd;
-    try {
-      installCmd = buildInstallCommand(pkgName, require('../package.json').version);
-    } catch (verErr) {
-      process.stderr.write(
-        `{{CLI_NAME}}: platform package ${pkgName} missing and it cannot be installed automatically: ${verErr.message}. ` +
-        `Fix: reinstall with npm install -g @wadeck-app/{{PKG_PREFIX}}\n`
-      );
-      process.exit(1);
-    }
-    process.stderr.write(`{{CLI_NAME}}: platform package ${pkgName} missing -- running: ${installCmd}\n`);
-    try {
-      const out = execSync(installCmd, { encoding: 'utf8', windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
-      if (out) process.stdout.write(out);
-    } catch (installErr) {
-      if (installErr.stdout) process.stdout.write(installErr.stdout);
-      if (installErr.stderr) process.stderr.write(installErr.stderr);
-      process.stderr.write(`{{CLI_NAME}}: install failed (exit ${installErr.status}). Run it yourself: ${installCmd}\n`);
-      process.exit(1);
-    }
-    try {
-      launcherPath = require.resolve(`${pkgName}/{{CLI_NAME}}${ext}`);
-    } catch {
-      process.stderr.write(
-        `{{CLI_NAME}}: ran ${installCmd} but cannot resolve the binary. Fix: npm install -g @wadeck-app/{{PKG_PREFIX}}\n`
-      );
-      process.exit(1);
-    }
   }
 
   const bundlePath = require('path').join(__dirname, '..', '{{CLI_NAME}}.cjs');
 
-  // On Windows the Go launcher binary is compiled as SUBSYSTEM:WINDOWS (GUI application).
-  // Its hasConsole() check fails when spawned from a terminal, causing node's stdio to be
-  // redirected to NUL and swallowing all output. Bypass the launcher for short-lived
-  // read-only commands so their output reaches the terminal.
-  const PASSTHROUGH_FLAGS = ['--version', '-v', '--pid', '--help', '-h'];
   const _rawArgs = process.argv.slice(2);
 
   // Resolve stdio and get user notice if needed
@@ -174,14 +115,6 @@ if (require.main === module) {
       process.exit(err != null && typeof err === 'object' && 'status' in err && typeof err.status === 'number' ? err.status : 1);
     }
   }
-
-  // Bypass the Go launcher for ALL commands except 'start', on every platform.
-  // Only 'start' needs the launcher (it spawns the daemon background process).
-  // Every other command is short-lived and its stdout/stderr must reach the terminal.
-  // On Windows the GUI launcher (hasConsole=false) swallows stdout/stderr of child node processes.
-  // Elsewhere the launcher adds nothing for these commands (queue sets no update/restart sentinel) and costs a process
-  // plus a rewrite of config.launcher-pid, and running node directly keeps a non-executable launcher from breaking them.
-  var _bypassLauncher = _args[0] !== 'start';
 
   // A wait lives as long as the event it waits for, and every agent that waits pays for it: run it inside this very process
   // (one node instead of two) when its output is kept. With the output discarded a child keeps doing the muting, so that case stays a child.
@@ -210,9 +143,8 @@ if (require.main === module) {
 
   if ('{{CLI_NAME}}' === 'queue' && _args[0] === 'wait' && _stdio === 'inherit') {
     _runInProcess();
-  } else if (_bypassLauncher) {
-    _runWithExit(process.execPath, [bundlePath].concat(_args));
   } else {
-    _runWithExit(launcherPath, _args);
+    // Every other command (start included: the bundle spawns the daemon detached itself) runs the bundle with the Node that runs this shim
+    _runWithExit(process.execPath, [bundlePath].concat(_args));
   }
 }

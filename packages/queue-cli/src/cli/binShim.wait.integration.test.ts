@@ -23,7 +23,7 @@ describe.runIf(SUPPORTED.includes(platformKey))('bin shim: queue wait in the shi
     root = mkdtempSync(join(tmpdir(), 'queue-shim-wait-'));
     mkdirSync(join(root, 'bin'));
     writeFileSync(join(root, 'package.json'), JSON.stringify({ name: 'fake', version: '0.0.0-test-shim' }));
-    const template = join(__dirname, '../../ci/templates/bin-launcher.js.tmpl');
+    const template = join(__dirname, '../../ci/templates/bin-shim.js.tmpl');
     shim = join(root, 'bin', 'queue.js');
     writeFileSync(shim, readFileSync(template, 'utf8').replace(/{{CLI_NAME}}/g, 'queue').replace(/{{PKG_PREFIX}}/g, 'queue-cli'));
     copyFileSync(testBundleFile('queue.cjs'), join(root, 'queue.cjs'));

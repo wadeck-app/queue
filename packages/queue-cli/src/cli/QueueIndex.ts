@@ -2,9 +2,8 @@
 
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
-import { checkLauncherPackage } from './launcherPackage.js';
 import { mkdirSync, writeFileSync, unlinkSync, existsSync, readFileSync, openSync, readSync, closeSync, statSync } from 'node:fs';
-import { join as pathJoin, dirname as pathDirname } from 'node:path';
+import { join as pathJoin } from 'node:path';
 import { ConfigDir } from '@wadeck-app/shared-cli/ConfigDir';
 import { UpdateManager } from '@wadeck-app/shared-cli/UpdateManager';
 import { parseDuration } from '@wadeck-app/shared-cli/Duration';
@@ -1424,18 +1423,6 @@ async function main(): Promise<void> {
           name: `version: ${VERSION}`,
           ok: VERSION !== 'undefined' && !VERSION.startsWith('0.0.0-dev'),
         }),
-        async () => {
-          const launcher = checkLauncherPackage({
-            version: VERSION,
-            platform: process.platform,
-            arch: process.arch,
-            resolve: (r) => require.resolve(r),
-            packageDir: pathDirname(fileURLToPath(import.meta.url)),
-          });
-          // The shared runner has no warn level: print warnings here, the check keeps its exit code
-          for (const w of launcher.warnings ?? []) process.stderr.write(`[warn] ${launcher.name} — ${w}\n`);
-          return launcher;
-        },
         async () => ({
           name: 'config-dir',
           ok: isConfigDirWritable(configDir),

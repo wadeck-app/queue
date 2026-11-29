@@ -28,9 +28,9 @@ Queue records what happened (status, exit code, output tails) and never interpre
 
 The deployment contract is: `git commit` + `git push` → CI publishes → `queue cli update`. Never validate behavior by editing `node_modules` or running `node dist-bundle/queue.cjs` directly. Test with the globally installed `queue` binary after `npm install -g`.
 
-## The config directory resolves in one order, shared by the launcher and Node
+## The config directory resolves in one order
 
-`--config <dir>` (launcher only, wins), then `QUEUE_CONFIG_DIR`, then `$XDG_CONFIG_HOME/queue`, then `~/.config/queue` (`getQueueConfigDir`, `launcher-main.go.tmpl`). Do not add another mechanism. `QUEUE_CONFIG_DIR` is the one documented in `--help`; tests set it (and `XDG_CONFIG_HOME`/`HOME`) through `createIsolatedCliEnv()`.
+`QUEUE_CONFIG_DIR`, then `$XDG_CONFIG_HOME/queue`, then `~/.config/queue` (`getQueueConfigDir`; the `--config <dir>` flag of the removed Go launcher, which only `queue start` ever accepted, is gone). Do not add another mechanism. `QUEUE_CONFIG_DIR` is the one documented in `--help`; tests set it (and `XDG_CONFIG_HOME`/`HOME`) through `createIsolatedCliEnv()`.
 
 ## Retry defaults: 5 retries, exponential backoff, 30s timeout
 
@@ -83,6 +83,6 @@ A retry is an `orch add` job: a test that lets it run schedules a REAL job in th
 
 ## From lessons learned
 
-- Never validate behavior with `node dist-bundle/queue.cjs` directly — the correct workflow is `git commit && git push` → CI passes → `npm install -g @wadeck-app/queue-cli` → test with `queue <cmd>`; the Go launcher, file resolution paths, and published package content all diverge from the local bundle.
+- Never validate behavior with `node dist-bundle/queue.cjs` directly — the correct workflow is `git commit && git push` → CI passes → `npm install -g @wadeck-app/queue-cli` → test with `queue <cmd>`; file resolution paths and published package content diverge from the local bundle.
 - Never edit `node_modules` manually to simulate a deployment — changes made there are not representative of what CI publishes.
-- `generate-platform-packages.sh` controls the `files` field of each platform package — a binary present in `dist-bundle/` but absent from that script will not be distributed even after `copy-binaries.sh` runs.
+- `generate-dist-package.sh` controls the `files` field of the one published package — a bundle present in `dist-bundle/` but absent from that script will not be distributed even after `copy-bundles.sh` runs. The package is plain JavaScript (no Go launcher, no platform package: a company MDM flagged the unsigned executable); the publish job refuses a tarball that carries a native file.

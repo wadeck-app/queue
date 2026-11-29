@@ -42,11 +42,6 @@ jobs:
                   scope: '@wadeck-app'
                   cache: npm
 
-            # The launcher regression test (launcherConfigDir.integration.test.ts) builds the Go launcher
-            - uses: actions/setup-go@v5
-              with:
-                  go-version: '1.26'
-
             - name: Install dependencies
               run: npm ci --prefer-offline
               env:
@@ -97,11 +92,6 @@ jobs:
                   registry-url: 'https://npm.pkg.github.com'
                   scope: '@wadeck-app'
                   cache: npm
-
-            # queue-cli's globalSetup builds the bundle, and the launcher regression test builds the Go launcher
-            - uses: actions/setup-go@v5
-              with:
-                  go-version: '1.26'
 
             - name: Install dependencies
               run: npm ci --prefer-offline
@@ -158,9 +148,8 @@ jobs:
             - name: Test app-module-queue
               run: npm test --workspace=packages/app-module-queue
 
-    # The bin shim is the first thing every command runs, and it is only exercised for real on a platform that has a platform package:
-    # Linux x64 (build-and-test) and Windows have a platform package; macOS (Apple silicon, the only Mac published) runs them here: loud failure of a launcher that cannot be
-    # executed, node run directly for every command but start, `queue wait` inside the shim process, -V, against the real bundle.
+    # The bin shim is the first thing every command runs: Linux x64 (build-and-test) and Windows run its tests there; macOS (Apple silicon, the only Mac published)
+    # runs them here: node runs the bundle for every command, `queue wait` inside the shim process, -V, against the real bundle.
     shim-macos:
         runs-on: macos-latest
         steps:
@@ -185,7 +174,7 @@ jobs:
             - name: Test the bin shim on macOS
               run: |
                   test "$(uname -s)-$(uname -m)" = "Darwin-arm64" || { echo "expected an Apple silicon runner, got $(uname -s)-$(uname -m): the shim run tests would be skipped" >&2; exit 1; }
-                  npm test --workspace=packages/queue-cli -- src/cli/launcherTemplate.test.ts src/cli/binShim.wait.integration.test.ts
+                  npm test --workspace=packages/queue-cli -- src/cli/binShim.template.test.ts src/cli/binShim.wait.integration.test.ts
 
     publish:
         needs: [build-and-test, sdk-cross-platform, core-cli-windows, packages-cross-platform, shim-macos]
@@ -204,10 +193,6 @@ jobs:
                   scope: '@wadeck-app'
                   cache: npm
 
-            - uses: actions/setup-go@v5
-              with:
-                  go-version: '1.26'
-
             - name: Install dependencies
               run: npm ci --prefer-offline
               env:
@@ -215,9 +200,6 @@ jobs:
 
             - name: Build TypeScript
               run: npm run build
-
-            - name: Build Go launchers
-              run: npm run build-launcher
 
             # Unpinned on purpose, for now: wadeck-app/ci-templates has no tag (checked: the tag list is empty) and no release,
             # so there is no ref other than a commit sha to pin to. Its breaking-input handling needed two fixes (see .claude/lessons-learned.md). Pin to a sha or a tag once ci-templates publishes one.
@@ -233,46 +215,33 @@ jobs:
               env:
                   BUNDLE_VERSION: ${{ steps.version.outputs.version }}
 
-            - name: Generate platform package directories
-              run: bash packages/queue-cli/ci/scripts/generate-platform-packages.sh
+            - name: Generate the package directory
+              run: bash packages/queue-cli/ci/scripts/generate-dist-package.sh
 
-            - name: Copy artifacts to platform packages
-              run: bash packages/queue-cli/ci/scripts/copy-binaries.sh
+            - name: Copy the bundles into the package
+              run: bash packages/queue-cli/ci/scripts/copy-bundles.sh
 
-            # A launcher packed without its exec bit makes every command fail on macOS and Linux (it happened to the task CLI on macOS): refuse to publish it
-            - name: Check the exec bit of the packed macOS and Linux launchers and shim
+            - name: Set the version
+              run: (cd packages/queue-cli-dist && npm pkg set version="${{ steps.version.outputs.version }}")
+
+            # The package is plain JavaScript (a company MDM flags an unsigned executable): refuse to publish a tarball that holds a native file, by name or by magic bytes
+            # (PE "MZ", ELF, Mach-O), or that declares a dependency on a platform package
+            - name: Check that the package carries no native file
               run: |
                   out="$(mktemp -d)"
-                  (cd packages/queue-cli-darwin-arm64 && npm pack --silent --pack-destination "$out" >/dev/null)
-                  (cd packages/queue-cli-linux-x64 && npm pack --silent --pack-destination "$out" >/dev/null)
                   (cd packages/queue-cli-dist && npm pack --silent --pack-destination "$out" >/dev/null)
+                  tgz="$(ls "$out"/*.tgz)"
+                  tar -tvzf "$tgz"
+                  mkdir "$out/unpacked"
+                  tar -xzf "$tgz" -C "$out/unpacked"
                   fail=0
-                  for t in "$out"/*.tgz; do
-                    for line in $(tar -tvzf "$t" | grep -E 'package/(queue|bin/queue\.js)$' | awk '{print $1 "@" $NF}'); do
-                      mode="${line%%@*}"
-                      case "$mode" in *x*x*x*) echo "ok   $mode ${line#*@} ($(basename "$t"))" ;; *) echo "FAIL $mode ${line#*@} ($(basename "$t")): no exec bit" >&2; fail=1 ;; esac
-                    done
-                  done
+                  if tar -tzf "$tgz" | grep -E '\.(exe|node|dll|dylib|so|a|lib)$'; then echo "FAIL the tarball carries a native file (by name)" >&2; fail=1; fi
+                  while IFS= read -r -d '' f; do
+                    magic="$(head -c 4 "$f" | od -An -tx1 | tr -d ' \n')"
+                    case "$magic" in 4d5a??00|7f454c46|feedface|feedfacf|cefaedfe|cffaedfe|cafebabe|bebafeca) echo "FAIL native file (magic $magic): $f" >&2; fail=1 ;; esac
+                  done < <(find "$out/unpacked" -type f -print0)
+                  if grep -q 'optionalDependencies' "$out/unpacked/package/package.json"; then echo "FAIL package.json declares optionalDependencies (a platform package)" >&2; fail=1; fi
                   test "$fail" = 0
-
-            - name: Set version in all packages
-              run: |
-                  for pkg in queue-cli-dist queue-cli-win32-x64 queue-cli-darwin-arm64 queue-cli-linux-x64; do
-                    (cd "packages/$pkg" && npm pkg set version="${{ steps.version.outputs.version }}")
-                  done
-
-            # The placeholder generated for the main package ("latest", before it the range ">=0.0.0-0") never refreshes an installed platform package (the Go launcher):
-            # every optionalDependency must name exactly the version published here
-            - name: Pin platform package versions in the main package
-              run: node packages/queue-cli/ci/scripts/pin-platform-versions.mjs packages/queue-cli-dist/package.json "${{ steps.version.outputs.version }}"
-
-            - name: Publish platform packages
-              run: |
-                  for pkg in queue-cli-win32-x64 queue-cli-darwin-arm64 queue-cli-linux-x64; do
-                    (cd "packages/$pkg" && npm publish --tag ${{ steps.version.outputs.dist_tag }})
-                  done
-              env:
-                  NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
             - name: Publish main package
               working-directory: packages/queue-cli-dist

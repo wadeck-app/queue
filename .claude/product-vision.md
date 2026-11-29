@@ -35,7 +35,7 @@ queue push / queue-sdk (push protocol 1.5.0)      queue-relay-client (own daemon
 - Storage: WAL and DLQ are locked, rewritten files. `history/` (terse audit trail, replayable) keeps the last 91 calendar days and 200 MB; `logs/` (verbose per-dispatch trail) the last 91 days and 100 MB. See `threat-model.md`.
 - Subscribers: `cli`, `http` or `action`, from `<config dir>/subscribers.yml` plus the `subscribers.yml` of the registered project and its parents; they accumulate. Defaults: 5 retries, exponential backoff, 30 s timeout. See `docs/subscribers.md`.
 - The daemon starts on demand and stops after 60 s without pending work; the relay starts on demand for `queue wait ci`. See `guiding-principles.md`.
-- Config dir: `--config` (launcher), `QUEUE_CONFIG_DIR`, `$XDG_CONFIG_HOME/queue`, `~/.config/queue`.
+- Config dir: `QUEUE_CONFIG_DIR`, `$XDG_CONFIG_HOME/queue`, `~/.config/queue`.
 - Events are declared in a catalog and observed (`queue events`); `queue wait <event|pattern>` blocks until one is recorded (`docs/wait.md`).
 
 ## Known gaps
