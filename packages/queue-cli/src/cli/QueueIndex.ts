@@ -3,7 +3,7 @@
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { mkdirSync, writeFileSync, unlinkSync, existsSync, readFileSync, openSync, readSync, closeSync, statSync } from 'node:fs';
-import { join as pathJoin } from 'node:path';
+import { join as pathJoin, dirname as pathDirname } from 'node:path';
 import { ConfigDir } from '@wadeck-app/shared-cli/ConfigDir';
 import { UpdateManager } from '@wadeck-app/shared-cli/UpdateManager';
 import { parseDuration } from '@wadeck-app/shared-cli/Duration';
@@ -36,6 +36,7 @@ import { runSubCommand } from './subCommand.js';
 import { readFlagValue } from './flagScan.js';
 import { checkCommandFlags } from './commandFlags.js';
 import { readStdinPayload } from './stdinPayload.js';
+import { findLeftoverLaunchers, leftoverLauncherWarnings } from './leftoverLauncher.js';
 import { disabledMarker, subscriberTarget } from './subscriberEntry.js';
 import { createBuiltinActionRegistry } from '../actions/builtinActions.js';
 import { parseProjectFlag, parseDirectionFlag, resolvePushProject, resolveProjectId, onlyProject } from './pushProject.js';
@@ -1440,6 +1441,13 @@ async function main(): Promise<void> {
           name: `version: ${VERSION}`,
           ok: VERSION !== 'undefined' && !VERSION.startsWith('0.0.0-dev'),
         }),
+        async () => {
+          // An old platform package (the unsigned Go executable) installed on its own survives the update: the check stays ok, the warning names the command that removes it
+          // (this file runs from the bundle, which sits in <node_modules>/@wadeck-app/queue-cli)
+          const leftovers = findLeftoverLaunchers(pathDirname(pathDirname(fileURLToPath(import.meta.url))));
+          for (const line of leftoverLauncherWarnings(leftovers)) process.stderr.write(`[warn] launcher — ${line}\n`);
+          return { name: 'launcher', ok: true, detail: leftovers.length === 0 ? 'no native launcher installed' : `${leftovers.length} old native launcher package(s) found (see the warning)` };
+        },
         async () => ({
           name: 'config-dir',
           ok: isConfigDirWritable(configDir),
