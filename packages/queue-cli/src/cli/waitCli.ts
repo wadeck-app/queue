@@ -12,6 +12,8 @@ import { createRelayApiClient } from '@wadeck-app/queue-relay-client/dist/relayA
 import { ciWaitCommand, parseGithubRepo, type CiWaitCommandOptions } from './ciWaitCommand.js';
 import { createGitPort, inspectRepository, type GitPort } from './ciGit.js';
 import { eventWaitCommand, type EventWaitTarget } from './eventWaitCommand.js';
+import { followRemote, createNodeMachineRunner, type MachineRunner } from '@wadeck-app/plugin-remote';
+import { remoteWaitCommand } from './remoteWaitCommand.js';
 import { anonymousNameWarning, anonymousWaitName, ciOutcomeOf, defaultWaitSessionDeps, eventOutcomeOf, runRegisteredWait, type WaitSessionDeps } from './waitSession.js';
 import { RelayOnDemand, isRelayPattern, isRelaySourcedEvent, targetNeedsRelay } from './relayOnDemand.js';
 import { checkDeclaration, lastSeenAtOf, lastSeenEventOf, patternMatchesKnownEvent, patternWarning, refuseUndeclared, undeclaredWarning, type DeclarationCheck } from './eventWaitCatalog.js';
@@ -22,7 +24,7 @@ const CI_DEFAULT_LOOKBACK_MS = 24 * 3600_000;
 
 export const WAIT_HELP = `queue wait - Block until something happens, so an agent does not have to poll
 Usage:
-  queue wait <event> [--when <expr>]... [<event> [--when <expr>]...]... [--all] [--since <duration|time>] [--after-id <eventId>] [--timeout <duration>] [--name <who>.<what>] [--json] [--strict]
+  queue wait <event> [--when <expr>]... [<event> [--when <expr>]...]... [--all] [--since <duration|time>] [--after-id <eventId>] [--remote <peer>] [--timeout <duration>] [--name <who>.<what>] [--json] [--strict]
   queue wait ci [<sha>] [--repo <owner/name>] [--workflow <name>]... [--since <duration|time>] [--timeout <duration>] [--settle <duration>] [--name <who>.<what>] [--no-infer] [--json]
 
 queue wait <event>: blocks until a queue event of that name (or matching that pattern) is recorded (any "queue push" is, even with no subscriber).
@@ -35,6 +37,10 @@ queue wait <event>: blocks until a queue event of that name (or matching that pa
                      match), so a loop of short waits never gets the same event twice. Needs --since to reach back past that
                      event: when it is not found in the window one [warn] says so and every event of the window counts. Events
                      of the same millisecond as the cursor still count (a repeat is possible, a loss is not).
+  --remote <peer>    Wait for the event on ANOTHER machine (a name, alias or uuid of machine peer list): queue wait runs there, in
+                     slices of 50 s through machine run, and the matching event comes back here. One exact event name only (no pattern,
+                     no --all, no --strict). The peer's admin signs the allow entries once (the first run prints the exact lines).
+                     --since is read as a duration back from now (a time is converted); events of the 10 s before the command count too.
   --timeout <d>      Give up after this long (default 30m)
   --name <who>.<what>  Who waits, for what: "queue push" says "1 waiting: <name>" instead of warning that nobody listens, and
                      "queue waiters" lists it. Lower case, at least one dot, [a-z0-9][a-z0-9._-]*, at most 64 characters, e.g.
@@ -130,6 +136,12 @@ async function eventWait(configDir: string, args: string[], startRelay: StartRel
   }
 
   const { options } = parsed;
+
+  // --remote: the wait runs on another machine through `machine run`; nothing of this machine's history, catalog or relay is read
+  if (options.remote !== undefined) {
+    const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+    return remoteWaitCommand(options, { follow: followRemote, runner: deps.machineRunner ?? createNodeMachineRunner(), now: deps.now ?? (() => Date.now()), sleep, io: { stdout: process.stdout, stderr: process.stderr }, pid: deps.pid ?? process.pid });
+  }
 
   // A --when binds to the event written before it: `a b --when X` filters b only, and a wakes the wait on any payload
   const unfiltered = options.targets.filter((target) => target.whens.length === 0).map((target) => target.event);
@@ -261,6 +273,8 @@ export interface QueueWaitDeps {
   sleep?: (ms: number) => Promise<void>;
   /** The relay's own webhook history for `queue wait ci` (in memory, nothing is pushed); default: the relay named in relay.yml, over its HTTP API. */
   fetchRelayEntries?: () => Promise<HistoryEntry[]>;
+  /** The runner of `machine run` for `--remote`; tests pass a fake, the CLI spawns the real machine CLI. */
+  machineRunner?: MachineRunner;
   /** The pid an unnamed wait is called after (`anon.<pid>`). */
   pid?: number;
 }

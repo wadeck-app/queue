@@ -145,6 +145,9 @@ jobs:
             - name: Test plugin-agent-wake
               run: npm test --workspace=packages/plugin-agent-wake
 
+            - name: Test plugin-remote
+              run: npm test --workspace=packages/plugin-remote
+
             - name: Test app-module-queue
               run: npm test --workspace=packages/app-module-queue
 

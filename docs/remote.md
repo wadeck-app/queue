@@ -1,0 +1,60 @@
+# Events between machines
+
+Two features, both through the `machine` CLI (`machine run`, mutual TLS, an allow-list signed by the admin of the target). The daemon opens no port and receives nothing from the network: a peer's `queue` is only ever run BY `machine`, as a command the peer's admin allowed.
+
+| Need | Feature | Runs on the peer |
+|---|---|---|
+| Send an event to another machine | `type: action`, `action: remote` | `queue push <event> --stdin` |
+| Wait for an event on another machine | `queue wait <event> --remote <peer>` | `queue wait <event> ... --json` in slices |
+
+The peer is a name, alias or uuid of `machine peer list`. Package: `packages/plugin-remote`.
+
+## Send: the `remote` action
+
+```yaml
+subscribers:
+  task.status.changed:
+    - type: action
+      name: to-box
+      action: remote
+      with:
+        to: thinkcentre
+        event: todo.task.updated      # literal, at most 64 characters, not in the queue.* namespace
+        payload:                      # templates, like the emit action
+          taskId: "{{ payload.taskId }}"
+          status: "{{ payload.status }}"
+```
+
+- The payload travels on machine's stdin channel (JSON, at most 64 KiB), never in the command text.
+- `to` and `event` are literals: a payload cannot choose the machine or the event.
+- Delivery is at-least-once. machine has no idempotence: a retry after a lost answer is a new request and can push the event twice on the peer. The consumer there dedupes on a payload field (the task id plus its status, for example).
+- Failures: peer unreachable and a non-zero exit of `queue push` are retried, then dead-lettered; a peer that does not allow the command yet fails with the exact `machine admin allow` line (retried, so it succeeds once signed); unknown peer, usage, a peer too old and a refused input are permanent.
+
+## Wait: `queue wait <event> --remote <peer>`
+
+Same output and exit codes as a local wait (0 matched, 2 timeout, 4 usage; 1 for a machine failure), plus `"remote": "<peer>"` in `--json`.
+
+- One exact event name, any number of `--when payload.<field>=<value>`. No pattern, no `--all`, no `--strict`: they are refused, never run here instead.
+- `machine run` kills a command at 60 s, so the wait is a loop of slices of `queue wait ... --timeout 50s --json` on the peer; the whole `--timeout` is respected.
+- Each slice asks for a window that grows with the time already spent (`--since`), so an event recorded between two slices, or while the peer slept, is found. `--since` is read as a duration back from now (a time is converted), plus 10 s for the first slice to reach the peer.
+- `--after-id <eventId>` is passed on: only events after that one count (see `wait.md`).
+- A peer that cannot be reached (asleep: machine wakes it by Wake-on-LAN when configured) is retried with a delay of 5 s growing to 30 s, one `[warn]` per state; a wait that ends while it was unreachable says so (exit 2).
+- Not listed by `queue waiters` here, and a push on this machine does not wake it. On the peer each slice is a wait called `--name` (default `remote.<pid>`).
+
+## What the admin of the peer signs, once
+
+The first run is refused (`refused:not-allowed`) and prints the lines. Values are typed placeholders, so one entry covers every event and value; the path of each `--when` is part of the entry.
+
+```
+machine admin allow <peer> --stdin json --stdin-max 64k -- queue push <e:name(dot)> --stdin --cli-foreground
+machine admin allow <peer> -- queue wait <e:name(dot)> --when payload.taskId=<v:name(dot)> --since <d:duration> --timeout <t:duration> --name <n:name(dot)> --json --cli-foreground
+machine admin allow <peer> -- queue wait <e:name(dot)> --when payload.taskId=<v:name(dot)> --since <d:duration> --after-id <a:uuid> --timeout <t:duration> --name <n:name(dot)> --json --cli-foreground
+```
+
+The peer needs queue 2026.11.29-325 or later for `--after-id`, and one later still for `queue push --stdin`; an older queue answers an unknown option, and the message says to update it.
+
+## Limits
+
+- No store-and-forward in machine: nothing is sent while the peer is unreachable except by the retry of the action and the window of the wait.
+- A command text is 2048 printable ASCII characters at most, so a `--when` value is letters, digits, `_`, `-` and inner dots.
+- Not checked against a real peer in this repository's tests (a fake `machine` stands in); the allow-entry grammar comes from machine's documentation.

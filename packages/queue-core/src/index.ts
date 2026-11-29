@@ -7,7 +7,7 @@ export { getQueueConfigDir } from './configDir.js';
 export { getQueueProtocolInfo } from './protocolInfo.js';
 export { PROTOCOL_VERSION } from '@wadeck-app/queue-sdk/protocol';
 export { EventMatcher, isEventPattern, eventPatternProblem, doubleStarProblem } from './dispatch/EventMatcher.js';
-export { validateSourceDeclaration, writeSourceDeclaration, readCatalog, MAX_EVENTS_PER_SOURCE, EVENT_OUTCOMES } from './catalog/EventCatalog.js';
+export { validateSourceDeclaration, writeSourceDeclaration, readCatalog, MAX_EVENTS_PER_SOURCE, EVENT_OUTCOMES, MAX_NAME_LENGTH, NAME_PATTERN } from './catalog/EventCatalog.js';
 export type { EventDeclaration, SourceDeclaration, CatalogProblem, Validation, StoredSource, Catalog, EventOutcome } from './catalog/EventCatalog.js';
 export { listEvents, listEventDetails, getEventDetail, nearestEventNames, OBSERVED_WINDOW_DAYS } from './catalog/EventListing.js';
 export type { CatalogEntry, SourceSummary, EventListing, ListEventsOptions, FilterableField, EventDetail } from './catalog/EventListing.js';
@@ -50,7 +50,7 @@ export type { LogTail, LogTailOptions, DispatchDurations } from './storage/LogRe
 export type { ActionPlugin, ActionContext, ActionConfig, ActionResult, ActionPushRequest, ActionPushResult, ActionValidationContext } from './actions/ActionPlugin.js';
 export { ActionRegistry } from './actions/ActionRegistry.js';
 export { createActionRegistry } from './actions/createActionRegistry.js';
-export { emitAction } from './actions/emit.js';
+export { emitAction, payloadTemplateProblem, renderPayload } from './actions/emit.js';
 export { renderActionTemplate, findActionTemplateProblem, ActionTemplateError, MAX_RENDERED_FIELD_BYTES } from './actions/renderActionTemplate.js';
 export type { RenderOptions } from './actions/renderActionTemplate.js';
 export type { DispatchResult } from './dispatch/DispatchResult.js';

@@ -221,7 +221,7 @@ Each dispatch record in `~/.config/queue/logs/<day>.ndjson` (shown by `queue log
 
 ## Action subscribers
 
-`type: action` runs a plugin inside the daemon instead of a command or an HTTP call. Available actions: `emit` (pushes any event) and `agent-wake` (wakes a Claude Code session). An unknown name lists the available ones.
+`type: action` runs a plugin inside the daemon instead of a command or an HTTP call. Available actions: `emit` (pushes any event), `agent-wake` (wakes a Claude Code session) and `remote` (pushes an event into the queue of another machine through `machine run`, see `remote.md`). An unknown name lists the available ones.
 
 ```yaml
 subscribers:

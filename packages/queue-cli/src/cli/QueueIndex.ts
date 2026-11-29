@@ -35,6 +35,7 @@ import { isReleaseVersion, devBuildRefusalMessage } from '@wadeck-app/shared-cli
 import { runSubCommand } from './subCommand.js';
 import { readFlagValue } from './flagScan.js';
 import { checkCommandFlags } from './commandFlags.js';
+import { readStdinPayload } from './stdinPayload.js';
 import { disabledMarker, subscriberTarget } from './subscriberEntry.js';
 import { createBuiltinActionRegistry } from '../actions/builtinActions.js';
 import { parseProjectFlag, parseDirectionFlag, resolvePushProject, resolveProjectId, onlyProject } from './pushProject.js';
@@ -158,7 +159,7 @@ Concepts:
               with what outcome; spans all available days
 
 Usage:
-  queue push <event> <json> [--project <name|alias|id>] [--direction to-parents|to-children]... [--timeout <duration>]   (QUEUE_PROJECT is the default project of a push)
+  queue push <event> <json> | queue push <event> --stdin [--project <name|alias|id>] [--direction to-parents|to-children]... [--timeout <duration>]   (--stdin reads the JSON payload from the standard input; QUEUE_PROJECT is the default project of a push)
   queue retry --event <id>
   queue replay <eventId> [--cwd <directory>]   Resubmit a past event's payload (from 'queue history') as a new event,
                              tagged replayOf <eventId>, run in the directory recorded with it (--cwd names another). For manual testing, not delivery guarantees.
@@ -983,20 +984,36 @@ async function main(): Promise<void> {
       process.stderr.write(`[fail] ${pushProject.error}\n`);
       process.exit(1);
     }
-    const event = pushProject.args[0];
-    const jsonArg = pushProject.args[1];
+    // --stdin: the payload is the JSON document on the standard input (a caller that must keep data out of the command text, such as a `machine run` on a peer)
+    const payloadFromStdin = rest.includes('--stdin');
+    const pushArgs = pushProject.args.filter((word) => word !== '--stdin');
+    const event = pushArgs[0];
+    const jsonArg = pushArgs[1];
 
-    if (!event || !jsonArg) {
-      process.stderr.write('Usage: queue push <event> <json> [--project <name|alias|id>] [--direction to-parents|to-children]... [--timeout <duration>]\n');
+    if (!event || (!jsonArg && !payloadFromStdin)) {
+      process.stderr.write('Usage: queue push <event> <json> | queue push <event> --stdin [--project <name|alias|id>] [--direction to-parents|to-children]... [--timeout <duration>]\n');
+      process.exit(1);
+    }
+    if (payloadFromStdin && jsonArg) {
+      process.stderr.write('[fail] --stdin and a payload argument exclude each other: the payload is either the second argument or the standard input. Fix: remove one of them.\n');
       process.exit(1);
     }
 
     let payload: unknown;
-    try {
-      payload = JSON.parse(jsonArg);
-    } catch {
-      process.stderr.write(`[queue] Invalid JSON payload: ${jsonArg}\n  Windows CMD: use "{""key"":""value""}" (double the inner quotes)\n  PowerShell / Bash: use '{"key":"value"}'\n`);
-      process.exit(1);
+    if (payloadFromStdin) {
+      const fromStdin = await readStdinPayload(process.stdin);
+      if (!fromStdin.ok) {
+        process.stderr.write(`[fail] ${fromStdin.message}\n`);
+        process.exit(1);
+      }
+      payload = fromStdin.payload;
+    } else {
+      try {
+        payload = JSON.parse(jsonArg!);
+      } catch {
+        process.stderr.write(`[queue] Invalid JSON payload: ${jsonArg}\n  Windows CMD: use "{""key"":""value""}" (double the inner quotes)\n  PowerShell / Bash: use '{"key":"value"}'\n`);
+        process.exit(1);
+      }
     }
 
     let timeout: number | undefined;

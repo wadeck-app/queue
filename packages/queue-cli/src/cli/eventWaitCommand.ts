@@ -36,6 +36,8 @@ export interface EventWaitOptions {
   sinceMs: number;
   /** `--after-id <eventId>`: a cursor. Only events recorded after that one count (the eventId of the previous match, so a poll loop never gets it again). */
   afterId?: string;
+  /** `--remote <peer>`: the wait runs on that machine (through `machine run`), see remoteWaitCommand.ts. Absent: on this one. */
+  remote?: string;
   timeoutMs: number;
   pollMs: number;
   /** `--name <who>.<what>`: how this wait is listed and counted by `queue push`. Absent: the CLI names it `anon.<pid>`. */

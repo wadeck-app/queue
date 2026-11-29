@@ -1,16 +1,17 @@
-import { PayloadFilter, doubleStarProblem, eventPatternProblem, getErrorMessage, waiterNameProblem } from '@wadeck-app/queue-core';
+import { PayloadFilter, doubleStarProblem, eventPatternProblem, getErrorMessage, isEventPattern, waiterNameProblem } from '@wadeck-app/queue-core';
 import { parseDuration } from '@wadeck-app/shared-cli/Duration';
 import { FOLLOW_POLL_INTERVAL_MS } from '@wadeck-app/shared-cli/FollowSnapshot';
+import { waitInputProblem } from '@wadeck-app/plugin-remote';
 import { nearestFlag } from './flagScan.js';
 import type { EventWaitOptions, EventWaitTarget } from './eventWaitCommand.js';
 
-export const EVENT_WAIT_FLAGS_WITH_VALUE = new Set(['--when', '--since', '--after-id', '--timeout', '--name']);
-export const EVENT_WAIT_KNOWN_FLAGS = ['--when', '--since', '--after-id', '--timeout', '--name', '--json', '--strict', '--all', '--any', '--help', '-h'];
+export const EVENT_WAIT_FLAGS_WITH_VALUE = new Set(['--when', '--since', '--after-id', '--remote', '--timeout', '--name']);
+export const EVENT_WAIT_KNOWN_FLAGS = ['--when', '--since', '--after-id', '--remote', '--timeout', '--name', '--json', '--strict', '--all', '--any', '--help', '-h'];
 
 /** How long any `queue wait` (an event, the CI of a commit) waits by default. */
 export const WAIT_DEFAULT_TIMEOUT = '30m';
 
-const USAGE = 'queue wait <event> [--when <expr>]... [<event> [--when <expr>]...]... [--all] [--since <duration|time>] [--after-id <eventId>] [--timeout <duration>] [--name <who>.<what>] [--json] [--strict]';
+const USAGE = 'queue wait <event> [--when <expr>]... [<event> [--when <expr>]...]... [--all] [--since <duration|time>] [--after-id <eventId>] [--remote <peer>] [--timeout <duration>] [--name <who>.<what>] [--json] [--strict]';
 
 export type EventWaitArgs = { ok: true; options: EventWaitOptions } | { ok: false; message: string };
 
@@ -129,6 +130,23 @@ export function parseEventWaitArgs(args: string[], nowMs: number): EventWaitArgs
     return { ok: false, message: `--after-id "${afterId}" is not an event id: give the "eventId" a previous match printed (letters, digits, "." "_" "-", at most 128 characters).` };
   }
 
+  const remote = singles['--remote'];
+  if (remote !== undefined) {
+    if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(remote)) {
+      return { ok: false, message: `--remote "${remote}" is not a machine: give a name, an alias or a uuid as \`machine peer list\` shows it (letters, digits, "." "_" "-", at most 64 characters).` };
+    }
+    // A remote wait is one event on one peer: what it does not do is said, never skipped (the other forms would silently wait on this machine)
+    const unsupported = targets.length > 1 ? 'several events' : isEventPattern(targets[0]!.event) ? `the pattern "${targets[0]!.event}"` : args.includes('--all') ? '--all' : args.includes('--strict') ? '--strict (the event catalog of the peer is not read)' : undefined;
+    if (unsupported !== undefined) {
+      return { ok: false, message: `--remote waits for ONE event name on the peer: ${unsupported} is not supported with it. Fix: wait for one exact event name, or run the wait on the peer itself.` };
+    }
+    // The same checks the commands for the peer go through (event name, --when shape, cursor), so a wrong one is refused here and not after the first slice
+    const inputProblem = waitInputProblem({ event: targets[0]!.event, whens: targets[0]!.whens, ...(afterId !== undefined && { afterId }) });
+    if (inputProblem !== undefined) {
+      return { ok: false, message: `--remote: ${inputProblem}` };
+    }
+  }
+
   return {
     ok: true,
     options: {
@@ -136,6 +154,7 @@ export function parseEventWaitArgs(args: string[], nowMs: number): EventWaitArgs
       mode: args.includes('--all') ? 'all' : 'any',
       sinceMs,
       ...(afterId !== undefined && { afterId }),
+      ...(remote !== undefined && { remote }),
       timeoutMs,
       pollMs: FOLLOW_POLL_INTERVAL_MS,
       ...(name !== undefined && { name }),

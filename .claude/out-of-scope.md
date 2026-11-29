@@ -4,6 +4,8 @@
 
 This is a single-machine local daemon. No cross-machine event routing, no pub/sub over a network, no persistent broker.
 
+**Carve-out 2 (explicit user request, 2026-11-29):** `packages/plugin-remote` sends an event to a peer machine (`action: remote`) and waits for one there (`queue wait --remote`), both by running `queue` on the peer through the `machine` CLI (mutual TLS, command allowed by the peer's admin). It is a client of machine: the daemon opens no port and accepts nothing from a peer, there is no daemon-to-daemon routing and no broker (`docs/remote.md`).
+
 **Carve-out:** `packages/queue-relay-client` (+ per-Source plugins like `packages/plugin-github`) makes Queue a *consumer* of one external push source (a GitHub/Slack/Jira webhook relay) — it does not turn Queue's own daemon into a distributed broker. No daemon-to-daemon routing is added; the relay client is just another local process calling the existing `push` RPC, same as the CLI or `app-module-queue` already do.
 
 ## Event ordering guarantees

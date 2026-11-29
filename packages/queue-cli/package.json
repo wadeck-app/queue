@@ -15,6 +15,7 @@
   },
   "dependencies": {
     "@wadeck-app/plugin-agent-wake": "*",
+    "@wadeck-app/plugin-remote": "*",
     "@wadeck-app/plugin-github": "*",
     "@wadeck-app/plugin-gitlab": "*",
     "@wadeck-app/project-sdk": "latest",

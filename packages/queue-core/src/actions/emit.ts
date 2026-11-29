@@ -33,7 +33,7 @@ function eventNameProblem(value: unknown): string | undefined {
 }
 
 /** The first template problem in the strings of `with.payload` (at any depth), undefined when there is none. */
-function payloadTemplateProblem(value: unknown, path: string, depth: number): string | undefined {
+export function payloadTemplateProblem(value: unknown, path: string, depth: number): string | undefined {
   if (depth > MAX_DEPTH) {
     return `'${path}' is nested more than ${MAX_DEPTH} levels deep (or refers to itself). Fix: flatten 'with.payload'.`;
   }
@@ -62,7 +62,7 @@ function payloadTemplateProblem(value: unknown, path: string, depth: number): st
 }
 
 /** Renders every string leaf of `value` (keys are kept as written). */
-function renderPayload(value: unknown, envelope: EventEnvelope, path: string, depth: number, walk: RenderOptions): unknown {
+export function renderPayload(value: unknown, envelope: EventEnvelope, path: string, depth: number, walk: RenderOptions): unknown {
   if (depth > MAX_DEPTH) {
     throw new ActionTemplateError(path, `nested more than ${MAX_DEPTH} levels deep (or refers to itself).`);
   }

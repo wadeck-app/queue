@@ -25,11 +25,12 @@ export const COMMAND_FLAGS: Readonly<Record<string, CommandFlags>> = {
   push: {
     spec: {
       values: [...PROJECT_FLAGS, '--direction', '--timeout'],
+      switches: ['--stdin'],
       repeatable: ['--direction'],
       needs: { ...PROJECT_NEEDS, '--direction': 'to-parents or to-children (repeat the flag to give both)', '--timeout': 'a duration, e.g. --timeout 30s (30s, 5m, 1h)' },
     },
     maxPositionals: 2,
-    usage: 'queue push <event> <json> [--project <name|alias|id>] [--direction to-parents|to-children]... [--timeout <duration>]',
+    usage: 'queue push <event> <json> | queue push <event> --stdin [--project <name|alias|id>] [--direction to-parents|to-children]... [--timeout <duration>]',
     equalsForm: ['--project'],
   },
   retry: { spec: { values: ['--event'], needs: { '--event': 'a WAL id, e.g. --event <id> (the Pending page of the dashboard shows it)' } }, maxPositionals: 0, usage: 'queue retry --event <id>' },
