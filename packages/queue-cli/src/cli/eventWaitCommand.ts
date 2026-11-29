@@ -34,6 +34,8 @@ export interface EventWaitOptions {
   mode: 'any' | 'all';
   /** Only events recorded at or after this time (epoch ms) count. */
   sinceMs: number;
+  /** `--after-id <eventId>`: a cursor. Only events recorded after that one count (the eventId of the previous match, so a poll loop never gets it again). */
+  afterId?: string;
   timeoutMs: number;
   pollMs: number;
   /** `--name <who>.<what>`: how this wait is listed and counted by `queue push`. Absent: the CLI names it `anon.<pid>`. */
@@ -91,10 +93,25 @@ export async function eventWaitCommand(options: EventWaitOptions, deps: EventWai
   let hookRan = false;
   const matches: Array<HistoryEntry | null> = targets.map(() => null);
 
+  // --after-id: the time of that event, once a poll has found it (undefined: not found yet or never)
+  let cursorTs: string | undefined;
+  let cursorLooked = false;
+
   for (;;) {
+    const read = targets.map((target, i) => (matches[i] === null ? deps.readEntries(target.event, options.sinceMs) : []));
+    if (options.afterId !== undefined && !cursorLooked) {
+      cursorLooked = true;
+      cursorTs = read.flat().find((entry) => entry.eventId === options.afterId)?.ts;
+      if (cursorTs === undefined) {
+        // Said once: a cursor older than the window (or mistyped) leaves every event of the window counting, which is at-least-once, never a loss
+        io.stderr.write(`[warn] --after-id ${options.afterId} was not found in the events recorded since ${new Date(options.sinceMs).toISOString()}: every event of that window counts. Fix: widen --since to reach back past that event, or check the id.\n`);
+      }
+    }
     targets.forEach((target, i) => {
       if (matches[i] === null) {
-        matches[i] = findMatch(deps.readEntries(target.event, options.sinceMs), target.whens);
+        // Exclusive cursor: not the event itself, nothing recorded before it (the ones of the same millisecond stay: a repeat is possible, a loss is not)
+        const entries = options.afterId === undefined ? read[i]! : read[i]!.filter((entry) => entry.eventId !== options.afterId && (cursorTs === undefined || entry.ts >= cursorTs));
+        matches[i] = findMatch(entries, target.whens);
       }
     });
 

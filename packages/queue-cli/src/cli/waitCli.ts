@@ -22,7 +22,7 @@ const CI_DEFAULT_LOOKBACK_MS = 24 * 3600_000;
 
 export const WAIT_HELP = `queue wait - Block until something happens, so an agent does not have to poll
 Usage:
-  queue wait <event> [--when <expr>]... [<event> [--when <expr>]...]... [--all] [--since <duration|time>] [--timeout <duration>] [--name <who>.<what>] [--json] [--strict]
+  queue wait <event> [--when <expr>]... [<event> [--when <expr>]...]... [--all] [--since <duration|time>] [--after-id <eventId>] [--timeout <duration>] [--name <who>.<what>] [--json] [--strict]
   queue wait ci [<sha>] [--repo <owner/name>] [--workflow <name>]... [--since <duration|time>] [--timeout <duration>] [--settle <duration>] [--name <who>.<what>] [--no-infer] [--json]
 
 queue wait <event>: blocks until a queue event of that name (or matching that pattern) is recorded (any "queue push" is, even with no subscriber).
@@ -31,6 +31,10 @@ queue wait <event>: blocks until a queue event of that name (or matching that pa
                      Applies to the event written just before it only (see "Several events at once")
   --since <d|time>   Count events recorded since then: a duration back from now (10m, 2h) or a time (2026-10-18T11:00:00Z).
                      Default: only events recorded after the command started
+  --after-id <id>    A cursor: only events recorded after the event with this eventId count (the "eventId" of the previous
+                     match), so a loop of short waits never gets the same event twice. Needs --since to reach back past that
+                     event: when it is not found in the window one [warn] says so and every event of the window counts. Events
+                     of the same millisecond as the cursor still count (a repeat is possible, a loss is not).
   --timeout <d>      Give up after this long (default 30m)
   --name <who>.<what>  Who waits, for what: "queue push" says "1 waiting: <name>" instead of warning that nobody listens, and
                      "queue waiters" lists it. Lower case, at least one dot, [a-z0-9][a-z0-9._-]*, at most 64 characters, e.g.

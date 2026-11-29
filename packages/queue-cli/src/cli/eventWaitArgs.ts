@@ -4,13 +4,13 @@ import { FOLLOW_POLL_INTERVAL_MS } from '@wadeck-app/shared-cli/FollowSnapshot';
 import { nearestFlag } from './flagScan.js';
 import type { EventWaitOptions, EventWaitTarget } from './eventWaitCommand.js';
 
-export const EVENT_WAIT_FLAGS_WITH_VALUE = new Set(['--when', '--since', '--timeout', '--name']);
-export const EVENT_WAIT_KNOWN_FLAGS = ['--when', '--since', '--timeout', '--name', '--json', '--strict', '--all', '--any', '--help', '-h'];
+export const EVENT_WAIT_FLAGS_WITH_VALUE = new Set(['--when', '--since', '--after-id', '--timeout', '--name']);
+export const EVENT_WAIT_KNOWN_FLAGS = ['--when', '--since', '--after-id', '--timeout', '--name', '--json', '--strict', '--all', '--any', '--help', '-h'];
 
 /** How long any `queue wait` (an event, the CI of a commit) waits by default. */
 export const WAIT_DEFAULT_TIMEOUT = '30m';
 
-const USAGE = 'queue wait <event> [--when <expr>]... [<event> [--when <expr>]...]... [--all] [--since <duration|time>] [--timeout <duration>] [--name <who>.<what>] [--json] [--strict]';
+const USAGE = 'queue wait <event> [--when <expr>]... [<event> [--when <expr>]...]... [--all] [--since <duration|time>] [--after-id <eventId>] [--timeout <duration>] [--name <who>.<what>] [--json] [--strict]';
 
 export type EventWaitArgs = { ok: true; options: EventWaitOptions } | { ok: false; message: string };
 
@@ -124,12 +124,18 @@ export function parseEventWaitArgs(args: string[], nowMs: number): EventWaitArgs
     sinceMs = parsed;
   }
 
+  const afterId = singles['--after-id'];
+  if (afterId !== undefined && !/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(afterId)) {
+    return { ok: false, message: `--after-id "${afterId}" is not an event id: give the "eventId" a previous match printed (letters, digits, "." "_" "-", at most 128 characters).` };
+  }
+
   return {
     ok: true,
     options: {
       targets,
       mode: args.includes('--all') ? 'all' : 'any',
       sinceMs,
+      ...(afterId !== undefined && { afterId }),
       timeoutMs,
       pollMs: FOLLOW_POLL_INTERVAL_MS,
       ...(name !== undefined && { name }),

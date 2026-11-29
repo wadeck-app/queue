@@ -286,3 +286,44 @@ describe('eventWaitCommand: onMatched (what the waiters history records)', () =>
     expect(onMatched).not.toHaveBeenCalled();
   });
 });
+
+describe('eventWaitCommand --after-id (a cursor for a poll loop)', () => {
+  const e1 = entry({ eventId: 'id-1', payload: { n: 1 } }, T0 + 1000);
+  const e2 = entry({ eventId: 'id-2', payload: { n: 2 } }, T0 + 2000);
+  const e3 = entry({ eventId: 'id-3', payload: { n: 3 } }, T0 + 3000);
+  const since = { ...base, sinceMs: T0 - 1000, timeoutMs: 1000 };
+
+  it('the event of the cursor and the ones before it never match: the wait returns the next one', async () => {
+    const h = harness(() => [e1, e2, e3]);
+    expect(await eventWaitCommand({ ...since, afterId: 'id-1', json: true }, h.deps)).toBe(WAIT_EXIT.MATCHED);
+    expect(JSON.parse(h.out.join('')).entry.eventId).toBe('id-2');
+    expect(h.err).toEqual([]);
+  });
+
+  it('with the last event as cursor nothing matches, and it ends in a timeout', async () => {
+    const h = harness(() => [e1, e2, e3]);
+    expect(await eventWaitCommand({ ...since, afterId: 'id-3' }, h.deps)).toBe(WAIT_EXIT.TIMEOUT);
+  });
+
+  it('an event that arrives after the cursor ends the wait', async () => {
+    const h = harness((call) => (call < 2 ? [e1, e2] : [e1, e2, e3]));
+    expect(await eventWaitCommand({ ...since, afterId: 'id-2', timeoutMs: 60_000, json: true }, h.deps)).toBe(WAIT_EXIT.MATCHED);
+    expect(JSON.parse(h.out.join('')).entry.eventId).toBe('id-3');
+  });
+
+  it('a cursor that is not in the window is said once and every event of the window counts (never a silent loss)', async () => {
+    const h = harness(() => [e1, e2]);
+    expect(await eventWaitCommand({ ...since, afterId: 'gone', json: true }, h.deps)).toBe(WAIT_EXIT.MATCHED);
+    expect(JSON.parse(h.out.join('')).entry.eventId).toBe('id-1');
+    expect(h.err.filter((l) => l.includes('--after-id gone was not found'))).toHaveLength(1);
+    expect(h.err.join('')).toContain('Fix: widen --since');
+  });
+
+  it('the cursor can be an event of another target of the same wait', async () => {
+    const other = entry({ eventId: 'id-b', event: 'onB' }, T0 + 2000);
+    const mine = entry({ eventId: 'id-a', event: 'onA' }, T0 + 1000);
+    const h = harness(() => [mine, other]);
+    // onB is the cursor: onA (recorded before it) does not count either
+    expect(await eventWaitCommand({ ...since, afterId: 'id-b', targets: [{ event: 'onA', whens: [] }, { event: 'onB', whens: [] }] }, h.deps)).toBe(WAIT_EXIT.TIMEOUT);
+  });
+});

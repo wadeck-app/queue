@@ -12,6 +12,7 @@ Blocks until a queue event of that name is recorded (any `queue push`, even with
 
 - `--when <expr>` (repeatable) keeps events whose payload satisfies the expression, same syntax as a subscriber's `when:`.
 - `--since <duration|time>` also counts events recorded earlier, so there is no race with the thing you waited for. Default: events recorded after the command started.
+- `--after-id <eventId>` is a cursor: only events recorded after the event with that id count (the `eventId` of the previous match, in `--json` as `entry.eventId`), so a loop of short waits (`--timeout 50s`, for example one `machine run` per slice) never gets the same event twice. Give `--since` far enough back to reach the cursor event: when it is not found in that window one `[warn]` says so and every event of the window counts. Events of the same millisecond as the cursor still count (a repeat is possible, a loss is not): a caller that cannot take a repeat keeps the ids it has seen.
 - `--timeout <duration>` gives up after that long (default 30m; `30s`, `15m`, `2h`).
 - `--name <who>.<what>` names the wait, see [Naming and listing](#naming-and-listing).
 - A name like `on.github.workflow_run` is a relayed event and needs the relay (see below).

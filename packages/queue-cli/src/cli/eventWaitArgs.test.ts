@@ -209,3 +209,25 @@ describe('parseEventWaitArgs: --name', () => {
     expect((parseEventWaitArgs(['onFoo', '--nam', 'a.b'], NOW) as { message: string }).message).toContain("did you mean '--name'?");
   });
 });
+
+describe('parseEventWaitArgs --after-id', () => {
+  it('takes an event id and carries it to the options', () => {
+    const parsed = parseEventWaitArgs(['onA', '--after-id', '3f2b1c9e-0d4a-4a53-9c1e-5b7d2a8f6e10'], Date.now());
+    expect(parsed).toMatchObject({ ok: true, options: { afterId: '3f2b1c9e-0d4a-4a53-9c1e-5b7d2a8f6e10' } });
+  });
+
+  it('is absent by default', () => {
+    const parsed = parseEventWaitArgs(['onA'], Date.now());
+    expect(parsed.ok && parsed.options.afterId).toBeFalsy();
+  });
+
+  it.each(['a b', '-x', 'x;y', ''])('refuses %j with a message that says what an id is', (value) => {
+    const parsed = parseEventWaitArgs(['onA', '--after-id', value], Date.now());
+    expect(parsed.ok).toBe(false);
+  });
+
+  it('without a value it says the flag needs one', () => {
+    const parsed = parseEventWaitArgs(['onA', '--after-id'], Date.now());
+    expect(parsed).toMatchObject({ ok: false, message: expect.stringContaining('--after-id needs a value') });
+  });
+});
