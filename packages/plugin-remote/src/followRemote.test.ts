@@ -135,6 +135,14 @@ describe('followRemote', () => {
     });
   });
 
+  it('a name still held by a wait of the peer (exit 4, seen on a real peer) is retried after a delay, not reported as a usage error', async () => {
+    const h = harness([ran({ exitCode: 4, stderr: "[fail] --name 'remote.box' is already used by a live wait (pid 1): each concurrent wait needs its own name." }), matched(ID_A)]);
+    expect(await followRemote(options, h.deps)).toMatchObject({ kind: 'matched' });
+    expect(h.warnings).toHaveLength(1);
+    expect(h.warnings[0]).toContain('still holds a wait named remote.box');
+    expect(h.sleeps.length).toBeGreaterThan(0);
+  });
+
   it('a command killed at the peer limit is said once and retried with the same cursor', async () => {
     const h = harness([ran({ timedOut: true, exitCode: null }), matched(ID_A)]);
     expect(await followRemote(options, h.deps)).toMatchObject({ kind: 'matched' });

@@ -103,6 +103,12 @@ export async function followRemote(options: FollowRemoteOptions, deps: FollowRem
       await deps.sleep(Math.min(BACKOFF_START_MS, Math.max(0, deadline - deps.now())));
       continue;
     }
+    // Seen on a real peer: a slice still alive there (one killed by the 60 s limit, or a second wait of the same name) holds the name; it ends by itself, so wait and ask again
+    if (outcome.exitCode === 4 && /already used by a live wait/i.test(outcome.stderr)) {
+      warnOnce(`[warn] ${options.peer} still holds a wait named ${options.name} (an earlier slice that is not over there): trying again in ${BACKOFF_START_MS / 1000} s.`);
+      await deps.sleep(Math.min(BACKOFF_START_MS, Math.max(0, deadline - deps.now())));
+      continue;
+    }
     if (outcome.exitCode !== 0 && outcome.exitCode !== 2) {
       const stderrLine = firstLine(outcome.stderr);
       const old = /unknown option/i.test(outcome.stderr) ? ' Fix: update queue on the peer (queue cli update): the cursor needs queue 2026.11.29-325 or later.' : '';
