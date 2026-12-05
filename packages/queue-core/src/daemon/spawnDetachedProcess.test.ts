@@ -128,10 +128,19 @@ describe('buildLaunchScript', () => {
 
         // Spawn the VBS file with wscript
         const { spawn } = require('node:child_process');
-        const child = spawn('wscript.exe', [vbsPath], {
-          stdio: 'ignore',
-          windowsHide: true,
-        });
+        // The one launch of a real wscript in the tests, on a .vbs created and kept by this test: allowed to test-support/noRealWscript.ts (it counts on this global)
+        const allow = globalThis as unknown as Record<symbol, number>;
+        const ALLOW = Symbol.for('queue.test.noRealWscript.allowed');
+        allow[ALLOW] = (allow[ALLOW] ?? 0) + 1;
+        let child;
+        try {
+          child = spawn('wscript.exe', [vbsPath], {
+            stdio: 'ignore',
+            windowsHide: true,
+          });
+        } finally {
+          allow[ALLOW] = (allow[ALLOW] ?? 1) - 1;
+        }
 
         // Wait for the process to complete (the watchdog only guards against a hang, never a performance limit)
         await new Promise<void>((resolve, reject) => {
