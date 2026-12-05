@@ -11,6 +11,7 @@ import { logCliInvocation } from '@wadeck-app/shared-cli/CliLogger';
 import { cliLogsCommand, cliVersionCommand, cliUpdateCommand, warnUnknownArgs } from '@wadeck-app/shared-cli/CliMetaCommands';
 import { readChannelFromConfig } from '@wadeck-app/shared-cli/ChannelConfig';
 import { runSelfCheck } from '@wadeck-app/shared-cli';
+import { resolveOwnBundlePath } from '@wadeck-app/shared-cli/resolveOwnBundlePath';
 import { createQueueClient } from './QueueClient.js';
 import { createRelayClient, relayStateDir } from '@wadeck-app/queue-relay-client/dist/relayClient.js';
 import { relayStop } from './relayStop.js';
@@ -959,7 +960,8 @@ async function main(): Promise<void> {
   const configDir = getConfigDir();
   const command = args[0]!;
   const rest = args.slice(1);
-  const bundlePath = process.env['LAUNCHER_BUNDLE_OVERRIDE'] ?? fileURLToPath(import.meta.url);
+  // The variable is shared by every CLI shim: an override that names another CLI's bundle is reported and ignored
+  const bundlePath = resolveOwnBundlePath('queue.cjs', fileURLToPath(import.meta.url));
 
   try {
 

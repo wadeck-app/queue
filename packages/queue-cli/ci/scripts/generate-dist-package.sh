@@ -30,6 +30,9 @@ cat > "$dir/package.json" <<PKG
     "app-module/",
     "package.json"
   ],
+  "engines": {
+    "node": ">=24"
+  },
   "publishConfig": {
     "@wadeck-app:registry": "${REGISTRY}"
   }

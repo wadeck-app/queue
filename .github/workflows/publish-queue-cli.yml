@@ -246,6 +246,16 @@ jobs:
                   if grep -q 'optionalDependencies' "$out/unpacked/package/package.json"; then echo "FAIL package.json declares optionalDependencies (a platform package)" >&2; fail=1; fi
                   test "$fail" = 0
 
+            # Run what will be published: the shim must start the bundle and print exactly the version being published, never the 0.0.0 placeholder
+            - name: Check that the package runs and carries its version
+              env:
+                  EXPECTED_VERSION: ${{ steps.version.outputs.version }}
+              run: |
+                  case "$EXPECTED_VERSION" in ''|0.0.0*) echo "FAIL the version to publish is '$EXPECTED_VERSION'" >&2; exit 1 ;; esac
+                  actual="$(node packages/queue-cli-dist/bin/queue.js --version)"
+                  test "$actual" = "$EXPECTED_VERSION" || { echo "FAIL bin/queue.js --version printed '$actual', expected '$EXPECTED_VERSION'" >&2; exit 1; }
+                  echo "ok: bin/queue.js --version = $actual"
+
             - name: Publish main package
               working-directory: packages/queue-cli-dist
               run: npm publish --tag ${{ steps.version.outputs.dist_tag }}

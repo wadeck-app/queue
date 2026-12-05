@@ -11,6 +11,7 @@ export const HISTORY_MAX_AGE_DAYS = 90;
 /** The history directory holds this many bytes at most (matching files only). */
 export const HISTORY_MAX_TOTAL_BYTES = 200 * 1024 * 1024;
 
+// Launcher variant: the Go launcher is gone since 2026-11-29 (queue-cli 2026.11.29-324); the variant stays to prune the files of old installs and can be removed from 2027-03-01 (91 days later: no file is left to prune)
 // Only daemon logs (<day>.ndjson) and launcher logs (<day>-launcher.log); any other file is never touched
 const LOG_FILE_PATTERN = /^(\d{4}-\d{2}-\d{2})(-launcher\.log|\.ndjson)$/;
 // History: <day>.ndjson only, no launcher variant
