@@ -227,34 +227,11 @@ jobs:
             - name: Set the version
               run: (cd packages/queue-cli-dist && npm pkg set version="${{ steps.version.outputs.version }}")
 
-            # The package is plain JavaScript (a company MDM flags an unsigned executable): refuse to publish a tarball that holds a native file, by name or by magic bytes
-            # (PE "MZ", ELF, Mach-O), or that declares a dependency on a platform package
-            - name: Check that the package carries no native file
-              run: |
-                  out="$(mktemp -d)"
-                  (cd packages/queue-cli-dist && npm pack --silent --pack-destination "$out" >/dev/null)
-                  tgz="$(ls "$out"/*.tgz)"
-                  tar -tvzf "$tgz"
-                  mkdir "$out/unpacked"
-                  tar -xzf "$tgz" -C "$out/unpacked"
-                  fail=0
-                  if tar -tzf "$tgz" | grep -E '\.(exe|node|dll|dylib|so|a|lib)$'; then echo "FAIL the tarball carries a native file (by name)" >&2; fail=1; fi
-                  while IFS= read -r -d '' f; do
-                    magic="$(head -c 4 "$f" | od -An -tx1 | tr -d ' \n')"
-                    case "$magic" in 4d5a??00|7f454c46|feedface|feedfacf|cefaedfe|cffaedfe|cafebabe|bebafeca) echo "FAIL native file (magic $magic): $f" >&2; fail=1 ;; esac
-                  done < <(find "$out/unpacked" -type f -print0)
-                  if grep -q 'optionalDependencies' "$out/unpacked/package/package.json"; then echo "FAIL package.json declares optionalDependencies (a platform package)" >&2; fail=1; fi
-                  test "$fail" = 0
-
-            # Run what will be published: the shim must start the bundle and print exactly the version being published, never the 0.0.0 placeholder
-            - name: Check that the package runs and carries its version
-              env:
-                  EXPECTED_VERSION: ${{ steps.version.outputs.version }}
-              run: |
-                  case "$EXPECTED_VERSION" in ''|0.0.0*) echo "FAIL the version to publish is '$EXPECTED_VERSION'" >&2; exit 1 ;; esac
-                  actual="$(node packages/queue-cli-dist/bin/queue.js --version)"
-                  test "$actual" = "$EXPECTED_VERSION" || { echo "FAIL bin/queue.js --version printed '$actual', expected '$EXPECTED_VERSION'" >&2; exit 1; }
-                  echo "ok: bin/queue.js --version = $actual"
+            # The package is plain JavaScript (a company MDM flags an unsigned executable). Copy of wadeck-app/ci-templates scripts/verify-dist-package.sh (0d9cc03): refuses a tarball
+            # that holds a native file (by name or magic bytes), the 0.0.0 placeholder or a version other than the one computed, optionalDependencies or dependencies, and runs
+            # `bin/queue.js --version` to check that it prints exactly that version
+            - name: Verify the package before publishing
+              run: bash packages/queue-cli/ci/scripts/verify-dist-package.sh packages/queue-cli-dist queue "${{ steps.version.outputs.version }}"
 
             - name: Publish main package
               working-directory: packages/queue-cli-dist
