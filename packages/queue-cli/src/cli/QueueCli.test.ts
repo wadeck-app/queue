@@ -6,7 +6,6 @@ import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { tmpdir } from 'node:os';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { spawn } from 'node:child_process';
 import { runQueueCommand } from './QueueIndex.js';
 import { getErrorMessage } from '@wadeck-app/queue-core';
 
@@ -45,6 +44,14 @@ vi.mock('./QueueClient.js', () => ({
 		send: vi.fn().mockResolvedValue({ status: 'ok' }),
 	})),
 }));
+
+// The daemon launch of 'queue start' lives in queue-core, a package that is externalised (its dist): the node:child_process mock below does not reach it, so without
+// this the test launched a REAL wscript.exe on a queue-spawn-*.vbs that the leak guard then deleted (modal Windows Script Host "file not found" dialog on the
+// developer's screen, proven by the CI of 04da925: spawnDetachedProcess <- spawnDaemon <- 'exits 1 when daemon fails to start within timeout')
+vi.mock('@wadeck-app/queue-core', async () => {
+	const actual = await vi.importActual<typeof import('@wadeck-app/queue-core')>('@wadeck-app/queue-core');
+	return { ...actual, spawnDetachedProcess: vi.fn() };
+});
 
 vi.mock('node:child_process', async () => {
 	const actual = await vi.importActual<typeof import('node:child_process')>('node:child_process');
@@ -109,16 +116,6 @@ afterEach(() => {
 	// Puts back what each test stubbed (the real values, or unset), never deletes a variable the developer's shell had
 	vi.unstubAllEnvs();
 	rmSync(tmpDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
-	// A daemon spawn writes a queue-spawn-<ms>-<random>.vbs that the (mocked) wscript never runs, so nobody deletes it: remove exactly the ones this
-	// test handed to the mocked wscript. Never "everything newer than my start" in the shared temp dir: a REAL daemon started at the same time by another
-	// test run or session would lose its launch script before wscript deletes it itself, and Windows would show a modal "File not found" dialog.
-	for (const call of vi.mocked(spawn).mock.calls) {
-		const [command, args] = call as unknown as [string, string[] | undefined];
-		const vbsPath = args?.[0];
-		if (command === 'wscript.exe' && vbsPath !== undefined && /queue-spawn-\d+-.*\.vbs$/.test(vbsPath)) {
-			rmSync(vbsPath, { force: true });
-		}
-	}
 });
 
 // --- tests ---
