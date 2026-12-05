@@ -5,6 +5,10 @@
 // without having injected its own deps or spied on scheduleRetry FAILS, naming itself, instead of silently depending on the machine.
 import { afterEach, beforeEach, expect } from 'vitest';
 import { armOrchGuard, takeOrchGuardCalls, ORCH_GUARD_HINT } from './src/orchGuard.js';
+import { forbidRealWscript } from '../../test-support/noRealWscript.js';
+
+// No test of this package launches a real wscript.exe (a modal Windows Script Host dialog when its .vbs is gone): it throws, with the stack
+forbidRealWscript();
 
 beforeEach(() => {
   armOrchGuard();
