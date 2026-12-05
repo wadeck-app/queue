@@ -233,6 +233,13 @@ jobs:
             - name: Verify the package before publishing
               run: bash packages/queue-cli/ci/scripts/verify-dist-package.sh packages/queue-cli-dist queue "${{ steps.version.outputs.version }}"
 
+            # Copy of wadeck-app/ci-templates scripts/smoke-packed-dist.sh (0d9cc03): packs the package, installs the tarball into a throwaway prefix (real npm and registry never
+            # touched) and runs the installed `queue` (--version, --help, cli version). The same install path as `npm install -g`, before anything is published.
+            - name: Smoke the packed package (install and run)
+              env:
+                  SMOKE_VERSION_COMMANDS: '--version;cli version'
+              run: bash packages/queue-cli/ci/scripts/smoke-packed-dist.sh packages queue "${{ steps.version.outputs.version }}" linux-x64
+
             - name: Publish main package
               working-directory: packages/queue-cli-dist
               run: npm publish --tag ${{ steps.version.outputs.dist_tag }}
