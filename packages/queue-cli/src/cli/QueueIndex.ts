@@ -8,7 +8,7 @@ import { ConfigDir } from '@wadeck-app/shared-cli/ConfigDir';
 import { UpdateManager } from '@wadeck-app/shared-cli/UpdateManager';
 import { parseDuration } from '@wadeck-app/shared-cli/Duration';
 import { logCliInvocation } from '@wadeck-app/shared-cli/CliLogger';
-import { cliLogsCommand, cliVersionCommand, cliUpdateCommand, warnUnknownArgs } from '@wadeck-app/shared-cli/CliMetaCommands';
+import { cliLogsCommand, cliVersionCommand, cliUpdateCommand, cliRollbackCommand, warnUnknownArgs } from '@wadeck-app/shared-cli/CliMetaCommands';
 import { readChannelFromConfig } from '@wadeck-app/shared-cli/ChannelConfig';
 import { runSelfCheck } from '@wadeck-app/shared-cli';
 import { resolveOwnBundlePath } from '@wadeck-app/shared-cli/resolveOwnBundlePath';
@@ -103,6 +103,7 @@ Usage:
   queue cli self-check
   queue cli version
   queue cli update
+  queue cli rollback   Go back to the version installed before the last update; that newer version is not installed again by the background update
   queue cli logs [--follow]
   queue cli --help
 
@@ -190,6 +191,7 @@ Usage:
   queue cli self-check
   queue cli version
   queue cli update
+  queue cli rollback   Go back to the version installed before the last update; that newer version is not installed again by the background update
   queue cli logs [--follow]
 
 History options:
@@ -1525,7 +1527,17 @@ async function main(): Promise<void> {
       return;
     }
 
-    process.stderr.write(`Unknown cli subcommand: ${sub}\nUse: queue cli version|self-check|update|logs\n`);
+    if (sub === 'rollback') {
+      // Same rule as `update`: a repo-built bundle must never run `npm install -g`
+      if (!isReleaseVersion(getVersion())) {
+        process.stderr.write(`[fail] ${devBuildRefusalMessage('queue', getVersion())}\n`);
+        process.exit(1);
+      }
+      await cliRollbackCommand('@wadeck-app/queue-cli', configDir);
+      return;
+    }
+
+    process.stderr.write(`Unknown cli subcommand: ${sub}\nUse: queue cli version|self-check|update|rollback|logs\n`);
     process.exit(1);
   }
 

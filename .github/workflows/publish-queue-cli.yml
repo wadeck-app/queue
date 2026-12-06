@@ -301,3 +301,33 @@ jobs:
                   actual="$(queue --version)"
                   test "$actual" = "$VERSION" || { echo "FAIL queue --version printed '$actual', expected '$VERSION'" >&2; exit 1; }
                   queue cli self-check --cli-foreground
+
+    # After the publish: update and rollback of the GLOBAL install on the three systems (the previous published version, `queue cli update`, the state record,
+    # `queue cli rollback`, the version left is blocked). Adapted from the one of flow-cli (agent-fleet 0126e1ee). A failure does not undo the publish.
+    update-rollback:
+        needs: publish
+        strategy:
+            fail-fast: false
+            matrix:
+                os: [ubuntu-latest, macos-latest, windows-latest]
+        runs-on: ${{ matrix.os }}
+        defaults:
+            run:
+                shell: bash
+        steps:
+            - uses: actions/checkout@v5
+
+            - uses: actions/setup-node@v5
+              with:
+                  node-version: '24'
+                  registry-url: 'https://npm.pkg.github.com'
+                  scope: '@wadeck-app'
+
+            - name: Update then roll back the global install
+              env:
+                  NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+                  XDG_CONFIG_HOME: ${{ runner.temp }}/xdg-config
+                  VERSION: ${{ needs.publish.outputs.version }}
+              run: |
+                  mkdir -p "$XDG_CONFIG_HOME"
+                  bash packages/queue-cli/ci/scripts/smoke-update-rollback.sh "$VERSION"
