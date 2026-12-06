@@ -49,8 +49,8 @@ describe('waitCommand', () => {
 describe('what the admin signs', () => {
   it('one entry without the cursor and one with it, the path of each --when in the entry and its value typed', () => {
     expect(waitAllowEntries(['payload.taskId'])).toEqual([
-      'queue wait <e:name(dot)> --when payload.taskId=<v:name(dot)> --since <d:duration> --timeout <t:duration> --name <n:name(dot)> --json --cli-foreground',
-      'queue wait <e:name(dot)> --when payload.taskId=<v:name(dot)> --since <d:duration> --after-id <a:uuid> --timeout <t:duration> --name <n:name(dot)> --json --cli-foreground',
+      'queue wait <e:name(dot)> --when payload.taskId=<v:name(dot)> --since <d:duration(1,31536000)> --timeout <t:duration(1,60)> --name <n:name(dot)> --json --cli-foreground',
+      'queue wait <e:name(dot)> --when payload.taskId=<v:name(dot)> --since <d:duration(1,31536000)> --after-id <a:uuid> --timeout <t:duration(1,60)> --name <n:name(dot)> --json --cli-foreground',
     ]);
   });
 
@@ -61,7 +61,7 @@ describe('what the admin signs', () => {
 
   it('every command built here matches the shape of an entry once its placeholders are typed (no value outside the grammar)', () => {
     const text = waitCommand({ ...slice, afterId: ID });
-    // <e:name(dot)> <v:name(dot)> <d:duration> <a:uuid> <t:duration> <n:name(dot)>
+    // <e:name(dot)> <v:name(dot)> <d:duration(1,31536000)> <a:uuid> <t:duration(1,60)> <n:name(dot)>
     const shape = /^queue wait [\w-]+(\.[\w-]+)* --when payload\.taskId=[\w-]+(\.[\w-]+)* --since \d+[smhd] --after-id [0-9a-f-]{36} --timeout \d+s --name [\w-]+(\.[\w-]+)* --json --cli-foreground$/;
     expect(text).toMatch(shape);
   });

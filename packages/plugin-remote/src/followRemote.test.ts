@@ -99,7 +99,7 @@ describe('followRemote', () => {
       const result = await followRemote(options, h.deps);
       expect(result).toMatchObject({ kind: 'failed', failure: 'not-allowed' });
       const message = (result as { message: string }).message;
-      expect(message).toContain('machine admin allow box -- queue wait <e:name(dot)> --when payload.taskId=<v:name(dot)> --since <d:duration> --timeout');
+      expect(message).toContain('machine admin allow box -- queue wait <e:name(dot)> --when payload.taskId=<v:name(dot)> --since <d:duration(1,31536000)> --timeout');
       expect(message).toContain('--after-id <a:uuid>');
       expect(message).toContain('queue remote manifest --when payload.taskId --cli-foreground | machine batch-allow box --manifest -');
       // Refused at once first, then once more as a request held for the admin of the peer (which refuses again here): never a third time

@@ -1,5 +1,5 @@
 // The command texts the remote plugin runs on a peer through `machine run`, and the allow entries the admin of that peer has to sign for them.
-// machine allows a command by its exact text or by a typed template (`<e:name(dot)>`, `<d:duration>`, `<a:uuid>` ...): a text built here is always one of the shapes
+// machine allows a command by its exact text or by a typed template (`<e:name(dot)>`, `<d:duration(1,31536000)>`, `<a:uuid>` ...): a text built here is always one of the shapes
 // listed by {@link allowEntriesFor}, so an admin signs a handful of entries once, whatever the event, never one per call. Every value is validated here BEFORE it is
 // put in a text (one line of printable ASCII, no shell metacharacter, 2048 characters at most): the text is also what the peer's admin reads.
 import { MAX_NAME_LENGTH, NAME_PATTERN } from '@wadeck-app/queue-core';
@@ -111,8 +111,8 @@ export function waitCommand(slice: WaitSlice): string {
  */
 export function waitAllowEntries(whenPaths: readonly string[]): string[] {
   const whens = whenPaths.map((path) => `--when ${path}=<v:name(dot)>`).join(' ');
-  const middle = `${whens === '' ? '' : `${whens} `}--since <d:duration>`;
-  const tail = '--timeout <t:duration> --name <n:name(dot)> --json --cli-foreground';
+  const middle = `${whens === '' ? '' : `${whens} `}--since <d:duration(1,31536000)>`;
+  const tail = '--timeout <t:duration(1,60)> --name <n:name(dot)> --json --cli-foreground';
   return [`queue wait <e:name(dot)> ${middle} ${tail}`, `queue wait <e:name(dot)> ${middle} --after-id <a:uuid> ${tail}`];
 }
 

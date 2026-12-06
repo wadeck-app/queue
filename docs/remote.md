@@ -55,8 +55,8 @@ queue remote manifest [--when payload.taskId]... --cli-foreground | machine batc
 
 ```
 machine admin allow <peer> --stdin json --stdin-max 64k --stdin-chars utf8-text -- queue push <e:name(dot)> --stdin --cli-foreground
-machine admin allow <peer> -- queue wait <e:name(dot)> --when payload.taskId=<v:name(dot)> --since <d:duration> --timeout <t:duration> --name <n:name(dot)> --json --cli-foreground
-machine admin allow <peer> -- queue wait <e:name(dot)> --when payload.taskId=<v:name(dot)> --since <d:duration> --after-id <a:uuid> --timeout <t:duration> --name <n:name(dot)> --json --cli-foreground
+machine admin allow <peer> -- queue wait <e:name(dot)> --when payload.taskId=<v:name(dot)> --since <d:duration(1,31536000)> --timeout <t:duration(1,60)> --name <n:name(dot)> --json --cli-foreground
+machine admin allow <peer> -- queue wait <e:name(dot)> --when payload.taskId=<v:name(dot)> --since <d:duration(1,31536000)> --after-id <a:uuid> --timeout <t:duration(1,60)> --name <n:name(dot)> --json --cli-foreground
 ```
 
 The peer needs queue 2026.11.29-325 or later for `--after-id`, and one later still for `queue push --stdin`; an older queue answers an unknown option, and the message says to update it.
