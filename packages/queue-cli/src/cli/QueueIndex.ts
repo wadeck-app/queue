@@ -37,7 +37,7 @@ import { runSubCommand } from './subCommand.js';
 import { readFlagValue } from './flagScan.js';
 import { checkCommandFlags } from './commandFlags.js';
 import { readStdinPayload } from './stdinPayload.js';
-import { scanLeftoverPlatformPackages, leftoverPlatformPackageWarnings, unreadableLeftoverWarnings } from '@wadeck-app/shared-cli';
+import { nestedScopeDir, scanLeftoverPlatformPackages, leftoverPlatformPackageWarnings, unreadableLeftoverWarnings } from '@wadeck-app/shared-cli';
 import { disabledMarker, subscriberTarget } from './subscriberEntry.js';
 import { createBuiltinActionRegistry } from '../actions/builtinActions.js';
 import { parseProjectFlag, parseDirectionFlag, resolvePushProject, resolveProjectId, onlyProject } from './pushProject.js';
@@ -1446,7 +1446,9 @@ async function main(): Promise<void> {
         async () => {
           // An old platform package (the unsigned Go executable) installed on its own survives the update: the check stays ok, the warning names the command that removes it
           // (this file runs from the bundle, which sits in <node_modules>/@wadeck-app/queue-cli)
-          const { found: leftovers, unreadable } = scanLeftoverPlatformPackages(pathDirname(pathDirname(fileURLToPath(import.meta.url))), { cliName: 'queue-cli' });
+          // The package dir is the folder of the bundle: the copy installed next to it (top level) and the one nested inside it are both looked at
+          const packageDir = pathDirname(fileURLToPath(import.meta.url));
+          const { found: leftovers, unreadable } = scanLeftoverPlatformPackages([pathDirname(packageDir), nestedScopeDir(packageDir)], { cliName: 'queue-cli' });
           for (const line of [...leftoverPlatformPackageWarnings(leftovers, 'queue'), ...unreadableLeftoverWarnings(unreadable)]) process.stderr.write(`[warn] launcher — ${line}\n`);
           const found = leftovers.length === 0 ? 'no native launcher installed' : `${leftovers.length} old native launcher package(s) found (see the warning)`;
           return { name: 'launcher', ok: true, detail: unreadable.length === 0 ? found : `${found}; ${unreadable.length} folder(s) could not be checked (see the warning)` };
