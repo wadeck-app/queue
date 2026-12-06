@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { RemoteCommandError, allowLine, pushCommand, remoteEventProblem, sinceText, waitAllowEntries, waitCommand, waitInputProblem, COMMAND_MAX_CHARS } from './remoteCommand.js';
+import { RemoteCommandError, allowLine, manifestPipeline, remoteManifest, whenPathOf, pushCommand, remoteEventProblem, sinceText, waitAllowEntries, waitCommand, waitInputProblem, COMMAND_MAX_CHARS } from './remoteCommand.js';
 
 const ID = '3f2b1c9e-0d4a-4a53-9c1e-5b7d2a8f6e10';
 const slice = { event: 'task.status.changed', whens: ['payload.taskId=c4bd94c6'], since: '30m', name: 'remote.thinkcentre', timeoutSeconds: 50 };
@@ -55,7 +55,7 @@ describe('what the admin signs', () => {
   });
 
   it('declares the JSON input of a push on the allow line, not of a wait', () => {
-    expect(allowLine('box', 'queue push <e:name(dot)> --stdin', true)).toBe('machine admin allow box --stdin json --stdin-max 64k -- queue push <e:name(dot)> --stdin');
+    expect(allowLine('box', 'queue push <e:name(dot)> --stdin', true)).toBe('machine admin allow box --stdin json --stdin-max 64k --stdin-chars utf8-text -- queue push <e:name(dot)> --stdin');
     expect(allowLine('box', 'queue wait <e:name(dot)>', false)).toBe('machine admin allow box -- queue wait <e:name(dot)>');
   });
 
@@ -98,5 +98,39 @@ describe('waitInputProblem', () => {
     expect(waitInputProblem({ event: 'a.b', whens: [], afterId: 'abc' })).toContain('not an event id');
     expect(waitInputProblem({ event: 'a.b', whens: ['payload.a!=b'] })).toContain('cannot be sent to a peer');
     expect(waitInputProblem({ event: 'x'.repeat(65), whens: [] })).toContain('64 characters');
+  });
+});
+
+describe('remoteManifest', () => {
+  it('lists the push entry with its JSON stdin rule and the two wait entries, texts identical to the typed entries of the refusal', () => {
+    const manifest = remoteManifest(['payload.taskId']);
+    expect(manifest).toMatchObject({ v: 1, name: 'queue remote' });
+    expect(manifest.entries.map((entry) => entry.id)).toEqual(['push', 'wait', 'wait-after-id']);
+    expect(manifest.entries[0]).toMatchObject({ text: 'queue push <e:name(dot)> --stdin --cli-foreground', stdin: { format: 'json', chars: ['utf8-text'], max: '64k' } });
+    expect(manifest.entries.slice(1).map((entry) => entry.text)).toEqual(waitAllowEntries(['payload.taskId']));
+    expect(manifest.entries[1]!.stdin).toBeUndefined();
+  });
+
+  it('every text is printable ASCII within the 512 characters of the manifest, every why is one line', () => {
+    for (const entry of remoteManifest(['payload.a', 'payload.b.c']).entries) {
+      expect(entry.text).toMatch(/^[\x20-\x7e]{1,512}$/);
+      expect(entry.why).toMatch(/^[\x20-\x7e]{1,200}$/);
+    }
+  });
+
+  it('a path given twice is one entry set', () => {
+    expect(remoteManifest(['payload.a', 'payload.a']).entries[1]!.text).toBe(waitAllowEntries(['payload.a'])[0]);
+  });
+
+  it('whenPathOf reads the path of a --when and refuses what cannot be typed', () => {
+    expect(whenPathOf('payload.taskId=abc')).toBe('payload.taskId');
+    expect(whenPathOf('payload.a.b')).toBe('payload.a.b');
+    expect(whenPathOf('taskId')).toBeUndefined();
+    expect(whenPathOf('payload.a b')).toBeUndefined();
+    expect(whenPathOf('payload.')).toBeUndefined();
+  });
+
+  it('the pipeline names the peer and carries the paths', () => {
+    expect(manifestPipeline('box', ['payload.x'])).toBe('queue remote manifest --when payload.x --cli-foreground | machine batch-allow box --manifest -');
   });
 });

@@ -68,6 +68,8 @@ const ROWS: Row[] = [
   { command: 'wait ci', args: ['wait', 'ci', 'not-a-sha'], expected: 4, says: 'not a commit SHA' },
   { command: 'wait', args: ['wait', 'onNeverHappens.test', '--name', 'nodot'], expected: 4, says: 'must look like <who>.<what>' },
   { command: 'wait ci', args: ['wait', 'ci', '--name', 'Bad.Name'], expected: 4, says: 'must look like <who>.<what>' },
+  { command: 'remote', args: ['remote', 'manifest'], expected: 0, says: '"queue push <e:name(dot)> --stdin --cli-foreground"' },
+  { command: 'remote', args: ['remote', 'manifest', '--when', 'taskId'], expected: 1, says: '--when needs a payload path' },
   { command: 'waiters', args: ['waiters', '--json'], expected: 0, says: '[]' },
   { command: 'waiters', args: ['waiters', '--history'], expected: 0, says: 'timeout' },
   { command: 'waiters', args: ['waiters', '--histroy'], expected: 1, says: "did you mean '--history'?" },

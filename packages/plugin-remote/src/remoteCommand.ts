@@ -119,9 +119,56 @@ export function waitAllowEntries(whenPaths: readonly string[]): string[] {
 /** The allow entry of a push; the payload is declared as JSON input (`--stdin json`), at most 64k. */
 export const PUSH_ALLOW_ENTRY = 'queue push <e:name(dot)> --stdin --cli-foreground';
 
-/** The whole `machine admin allow` line to run on the admin machine for an entry. */
+/** The characters a pushed payload may hold: any UTF-8 text, safe because it goes to the stdin of `queue push`, which validates it as an event payload. */
+export const PUSH_STDIN_CHARS = 'utf8-text';
+
+/** The whole `machine admin allow` line to run on the admin machine for an entry (`--stdin-chars` is mandatory with `--stdin`). */
 export function allowLine(peer: string, entry: string, stdinJson: boolean): string {
-  return `machine admin allow ${peer} ${stdinJson ? '--stdin json --stdin-max 64k ' : ''}-- ${entry}`;
+  return `machine admin allow ${peer} ${stdinJson ? `--stdin json --stdin-max 64k --stdin-chars ${PUSH_STDIN_CHARS} ` : ''}-- ${entry}`;
+}
+
+/** The path part of a `--when` (`payload.a.b=value` or `payload.a.b`), undefined when it cannot be typed in an allow entry. */
+export function whenPathOf(when: string): string | undefined {
+  const path = when.includes('=') ? when.slice(0, when.indexOf('=')) : when;
+  return /^payload(\.[A-Za-z0-9_-]+)+$/.test(path) ? path : undefined;
+}
+
+export interface RemoteManifestEntry {
+  id: string;
+  text: string;
+  why: string;
+  stdin?: { format: 'json'; chars: string[]; max: string };
+}
+
+export interface RemoteManifest {
+  v: 1;
+  name: string;
+  entries: RemoteManifestEntry[];
+}
+
+/**
+ * The commands the remote features run on a peer, as the manifest v1 of `machine batch-allow`: the push entry (with its stdin rule) and the two wait entries
+ * (with and without the cursor) for the given `--when` paths. A manifest grants nothing: the admin of the peer signs the entries it picks.
+ */
+export function remoteManifest(whenPaths: readonly string[] = []): RemoteManifest {
+  const paths = [...new Set(whenPaths)];
+  const [plain, cursor] = waitAllowEntries(paths) as [string, string];
+  const on = paths.length === 0 ? '' : ` filtered on ${paths.join(', ')}`;
+  return {
+    v: 1,
+    name: 'queue remote',
+    entries: [
+      { id: 'push', text: PUSH_ALLOW_ENTRY, why: 'queue remote action: push an event into this queue, the payload on stdin', stdin: { format: 'json', chars: [PUSH_STDIN_CHARS], max: '64k' } },
+      { id: 'wait', text: plain, why: `queue wait --remote: wait for an event of this queue${on}` },
+      { id: 'wait-after-id', text: cursor, why: `queue wait --remote with a cursor: only events after the last one received${on}` },
+    ],
+  };
+}
+
+/** The command line that sends the manifest of this queue to the admin of `peer` as ONE request. */
+export function manifestPipeline(peer: string, whenPaths: readonly string[] = []): string {
+  const whens = [...new Set(whenPaths)].map((path) => ` --when ${path}`).join('');
+  return `queue remote manifest${whens} --cli-foreground | machine batch-allow ${peer} --manifest -`;
 }
 
 /** The `--since` text of a window given in seconds: seconds up to what machine's duration type spells with 6 digits, then whole minutes (a 30-day window is `43200m`). */

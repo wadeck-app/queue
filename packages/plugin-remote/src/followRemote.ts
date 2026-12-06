@@ -3,7 +3,7 @@
 // sender: slices of 50 s, the `--after-id` cursor so a slice never returns what a previous one did, backoff while the peer is unreachable (a sleeping laptop wakes
 // up and the next slice finds the event: the peer's history keeps it), and every machine outcome mapped to something the user can act on.
 import { isRecord } from '@wadeck-app/queue-core';
-import { SLICE_SECONDS, RemoteCommandError, allowLine, firstLine, sinceText, waitAllowEntries, waitCommand } from './remoteCommand.js';
+import { SLICE_SECONDS, RemoteCommandError, allowLine, firstLine, manifestPipeline, sinceText, waitAllowEntries, waitCommand } from './remoteCommand.js';
 import type { MachineRunner } from './machineRunner.js';
 
 export interface FollowRemoteOptions {
@@ -89,11 +89,12 @@ export async function followRemote(options: FollowRemoteOptions, deps: FollowRem
     }
     if (outcome.kind === 'failed') {
       if (outcome.code === 'refused:not-allowed') {
-        const lines = waitAllowEntries(options.whens.map((when) => when.slice(0, when.indexOf('='))));
+        const paths = options.whens.map((when) => when.slice(0, when.indexOf('=')));
+        const lines = waitAllowEntries(paths);
         return {
           kind: 'failed',
           failure: 'not-allowed',
-          message: `${options.peer} does not allow this command yet (refused:not-allowed${askedTheAdmin ? `; the request held for its admin ended with: ${firstLine(outcome.message)}` : ''}). Fix: on the admin machine of ${options.peer}, sign these entries (a typed value per placeholder, one signature covers every event and value):\n${lines.map((entry) => `  ${allowLine(options.peer, entry, false)}`).join('\n')}`,
+          message: `${options.peer} does not allow this command yet (refused:not-allowed${askedTheAdmin ? `; the request held for its admin ended with: ${firstLine(outcome.message)}` : ''}). Fix: send the whole set once with \`${manifestPipeline(options.peer, paths)}\` (the admin of ${options.peer} signs it with \`machine admin allow-set\`), or sign these entries one by one (a typed value per placeholder, one signature covers every event and value):\n${lines.map((entry) => `  ${allowLine(options.peer, entry, false)}`).join('\n')}`,
         };
       }
       const hint = outcome.code === 'target-too-old' ? ' Fix: update machine on the peer (machine cli update).' : outcome.code === 'unknown-machine' ? ' Fix: check the name with `machine peer list`.' : '';

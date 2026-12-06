@@ -78,7 +78,8 @@ describe('remote action: run', () => {
     it('not allowed: a retryable failure that carries the exact line the admin runs, with the JSON input declared', async () => {
       const { action } = actionWith({ kind: 'failed', code: 'refused:not-allowed', message: 'refused' });
       const result = await action.run(config, envelope, context());
-      expect(result).toMatchObject({ success: false, error: expect.stringContaining('machine admin allow thinkcentre --stdin json --stdin-max 64k -- queue push <e:name(dot)> --stdin --cli-foreground') });
+      expect(result).toMatchObject({ success: false, error: expect.stringContaining('machine admin allow thinkcentre --stdin json --stdin-max 64k --stdin-chars utf8-text -- queue push <e:name(dot)> --stdin --cli-foreground') });
+      expect((result as { error: string }).error).toContain('queue remote manifest --cli-foreground | machine batch-allow thinkcentre --manifest -');
       expect((result as { permanent?: true }).permanent).toBeUndefined();
     });
 

@@ -45,8 +45,16 @@ Same output and exit codes as a local wait (0 matched, 2 timeout, 4 usage; 1 for
 
 `queue wait --remote`: the first slice the peer does not allow is sent once more as a request HELD for the peer's admin (`machine run --wait`, at most an hour and never beyond the wait's own timeout (the first real run: "waited 10m, nobody answered" with the former 10-minute cap), with a reason), so the admin is asked to approve it instead of only being told; an approval of that exact text covers one slice, the typed entries below cover every run. The `remote` action never holds (the daemon retries it): it is refused at once. In both cases the refusal prints the lines to sign. Values are typed placeholders, so one entry covers every event and value; the path of each `--when` is part of the entry.
 
+The whole set goes in ONE request with `machine batch-allow` (machine >= 2026.12.6-321 on both machines); the refusal prints this line:
+
 ```
-machine admin allow <peer> --stdin json --stdin-max 64k -- queue push <e:name(dot)> --stdin --cli-foreground
+queue remote manifest [--when payload.taskId]... --cli-foreground | machine batch-allow <peer> --manifest -
+```
+
+`queue remote manifest` prints one JSON manifest v1 (the push entry with its stdin rule, the two wait entries for the `--when` paths given) and nothing else; it runs nothing and grants nothing. Add `--check` to the machine command to validate it offline. The admin of the peer lists the set with `machine requests <peer>` and signs the entries it picks with `machine admin allow-set <peer> <set-id> --all-entries`. The same entries, one by one:
+
+```
+machine admin allow <peer> --stdin json --stdin-max 64k --stdin-chars utf8-text -- queue push <e:name(dot)> --stdin --cli-foreground
 machine admin allow <peer> -- queue wait <e:name(dot)> --when payload.taskId=<v:name(dot)> --since <d:duration> --timeout <t:duration> --name <n:name(dot)> --json --cli-foreground
 machine admin allow <peer> -- queue wait <e:name(dot)> --when payload.taskId=<v:name(dot)> --since <d:duration> --after-id <a:uuid> --timeout <t:duration> --name <n:name(dot)> --json --cli-foreground
 ```
@@ -57,4 +65,4 @@ The peer needs queue 2026.11.29-325 or later for `--after-id`, and one later sti
 
 - No store-and-forward in machine: nothing is sent while the peer is unreachable except by the retry of the action and the window of the wait.
 - A command text is 2048 printable ASCII characters at most, so a `--when` value is letters, digits, `_`, `-` and inner dots.
-- The tests of this repository use a fake `machine`. Checked once by hand against a real peer (a Linux box, queue 2026.11.29-327): `queue wait ... --json --cli-foreground` through `machine run` returns the JSON document the loop parses (exit 2, `matched: false`, `timedOut: true`), the peer accepts `--after-id`, and a second wait of the same `--name` is refused there with exit 4 ("already used by a live wait"), which the loop retries. Not checked on a real peer: `queue push --stdin` (the entry the admin allowed carried no stdin declaration, so `machine` refused the payload with `input-not-allowed`: sign the entry with `--stdin json --stdin-max 64k`, see above).
+- The tests of this repository use a fake `machine`. Checked once by hand against a real peer (a Linux box, queue 2026.11.29-327): `queue wait ... --json --cli-foreground` through `machine run` returns the JSON document the loop parses (exit 2, `matched: false`, `timedOut: true`), the peer accepts `--after-id`, and a second wait of the same `--name` is refused there with exit 4 ("already used by a live wait"), which the loop retries. Not checked on a real peer: `queue push --stdin` (the entry the admin allowed carried no stdin declaration, so `machine` refused the payload with `input-not-allowed`: sign the entry with `--stdin json --stdin-max 64k --stdin-chars utf8-text`, see above).

@@ -101,6 +101,7 @@ describe('followRemote', () => {
       const message = (result as { message: string }).message;
       expect(message).toContain('machine admin allow box -- queue wait <e:name(dot)> --when payload.taskId=<v:name(dot)> --since <d:duration> --timeout');
       expect(message).toContain('--after-id <a:uuid>');
+      expect(message).toContain('queue remote manifest --when payload.taskId --cli-foreground | machine batch-allow box --manifest -');
       // Refused at once first, then once more as a request held for the admin of the peer (which refuses again here): never a third time
       expect(h.calls).toHaveLength(2);
       expect(h.calls[0]!.hold).toBeUndefined();
