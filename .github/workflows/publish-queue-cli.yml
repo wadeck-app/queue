@@ -261,59 +261,29 @@ jobs:
               env:
                   NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-    # After the publish, on the three systems users run: install exactly the published version from the registry the way a user does (npm install -g) and run it.
-    # A failure here does not undo the publish (the version is out); it says that a real install of it is broken, with the output of the failing command.
-    verify-install:
+    # What was just published is installed from the registry on the three supported systems in an isolated temp environment (npm prefix, config folder, home), then
+    # updated from the previous published version, rolled back and updated again. The scripts are the shared ones of @wadeck-app/shared-cli (ci/verify, see its README:
+    # this repository holds no copy). Not a gate of publish: the package is already published, a red run says the published version is broken.
+    verify-published:
         needs: publish
         strategy:
             fail-fast: false
             matrix:
-                os: [ubuntu-latest, macos-latest, windows-latest]
+                os: [ubuntu-latest, windows-latest, macos-latest]
         runs-on: ${{ matrix.os }}
+        permissions:
+            contents: read
+            packages: read
         defaults:
             run:
                 shell: bash
-        steps:
-            - uses: actions/setup-node@v5
-              with:
-                  node-version: '24'
-                  registry-url: 'https://npm.pkg.github.com'
-                  scope: '@wadeck-app'
-
-            # The registry can take a few seconds to serve a version it just accepted: up to 5 attempts, the last error is shown
-            - name: Install the published version globally
-              env:
-                  NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-                  VERSION: ${{ needs.publish.outputs.version }}
-              run: |
-                  for attempt in 1 2 3 4 5; do
-                    if npm install -g "@wadeck-app/queue-cli@${VERSION}" --no-audit --no-fund; then exit 0; fi
-                    echo "install attempt $attempt failed, retrying in 15 s" >&2
-                    sleep 15
-                  done
-                  echo "FAIL @wadeck-app/queue-cli@${VERSION} could not be installed from the registry" >&2
-                  exit 1
-
-            - name: The installed queue prints the published version and passes its self-check
-              env:
-                  VERSION: ${{ needs.publish.outputs.version }}
-              run: |
-                  actual="$(queue --version)"
-                  test "$actual" = "$VERSION" || { echo "FAIL queue --version printed '$actual', expected '$VERSION'" >&2; exit 1; }
-                  queue cli self-check --cli-foreground
-
-    # After the publish: update and rollback of the GLOBAL install on the three systems (the previous published version, `queue cli update`, the state record,
-    # `queue cli rollback`, the version left is blocked). Adapted from the one of flow-cli (agent-fleet 0126e1ee). A failure does not undo the publish.
-    update-rollback:
-        needs: publish
-        strategy:
-            fail-fast: false
-            matrix:
-                os: [ubuntu-latest, macos-latest, windows-latest]
-        runs-on: ${{ matrix.os }}
-        defaults:
-            run:
-                shell: bash
+        env:
+            VERIFY_PACKAGE: '@wadeck-app/queue-cli'
+            VERIFY_BIN: queue
+            # queue has its own config-folder variable (the CLI and its updater read it before XDG_CONFIG_HOME)
+            VERIFY_CONFIG_DIR_VAR: QUEUE_CONFIG_DIR
+            # The bin shim discards the output of a command whose stdin is not a terminal unless it carries --cli-foreground (understood by every build since 2026.11.29-324)
+            VERIFY_CLI_EXTRA_ARGS: --cli-foreground
         steps:
             - uses: actions/checkout@v5
 
@@ -323,11 +293,18 @@ jobs:
                   registry-url: 'https://npm.pkg.github.com'
                   scope: '@wadeck-app'
 
-            - name: Update then roll back the global install
+            # Only to have node_modules/@wadeck-app/shared-cli/ci/verify (the lockfile pins its version); no install script runs
+            - name: Install dependencies
+              run: npm ci --ignore-scripts
               env:
                   NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-                  XDG_CONFIG_HOME: ${{ runner.temp }}/xdg-config
-                  VERSION: ${{ needs.publish.outputs.version }}
-              run: |
-                  mkdir -p "$XDG_CONFIG_HOME"
-                  bash packages/queue-cli/ci/scripts/smoke-update-rollback.sh "$VERSION"
+
+            - name: Install the published version and check it (install, --version, self-check, no native file)
+              run: bash node_modules/@wadeck-app/shared-cli/ci/verify/verify-install.sh "${{ needs.publish.outputs.version }}"
+              env:
+                  NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+            - name: Update from the previous published version, roll back, update again
+              run: bash node_modules/@wadeck-app/shared-cli/ci/verify/verify-update.sh "${{ needs.publish.outputs.version }}"
+              env:
+                  NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
