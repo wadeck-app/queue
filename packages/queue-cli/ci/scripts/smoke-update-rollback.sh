@@ -60,8 +60,10 @@ grep -q "$updated" "$BLOCKED" || fail "$BLOCKED does not name $updated: $(cat "$
 echo "rolled back to $back, $updated is blocked"
 
 # The block must hold: an update right after the rollback does NOT install the version left again (shared-updater >= 2026.12.5-024 reads blocked-versions.json)
-blocked_out="$(queue cli update --cli-foreground 2>&1)" || fail "queue cli update after the rollback exited with status $?: $blocked_out"
-printf '%s\n' "$blocked_out"
+# The update refuses and exits non-zero (seen on the CI: "the updater exited with code 1"): the refusal is what is asserted, through its message and the unchanged version
+blocked_status=0
+blocked_out="$(queue cli update --cli-foreground 2>&1)" || blocked_status=$?
+printf '%s\n(exit status %s)\n' "$blocked_out" "$blocked_status"
 case "$blocked_out" in *"blocked by a rollback"*) ;; *) fail "queue cli update after the rollback did not say that $updated is blocked by a rollback: $blocked_out" ;; esac
 still="$(queue --version)"
 [ "$still" = "$OLD" ] || fail "an update after the rollback installed $still: the version rolled back from must stay blocked (expected $OLD)"
