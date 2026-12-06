@@ -93,7 +93,7 @@ export async function followRemote(options: FollowRemoteOptions, deps: FollowRem
         return {
           kind: 'failed',
           failure: 'not-allowed',
-          message: `${options.peer} does not allow this command yet (refused:not-allowed). Fix: on the admin machine of ${options.peer}, sign these entries (a typed value per placeholder, one signature covers every event and value):\n${lines.map((entry) => `  ${allowLine(options.peer, entry, false)}`).join('\n')}`,
+          message: `${options.peer} does not allow this command yet (refused:not-allowed${askedTheAdmin ? `; the request held for its admin ended with: ${firstLine(outcome.message)}` : ''}). Fix: on the admin machine of ${options.peer}, sign these entries (a typed value per placeholder, one signature covers every event and value):\n${lines.map((entry) => `  ${allowLine(options.peer, entry, false)}`).join('\n')}`,
         };
       }
       const hint = outcome.code === 'target-too-old' ? ' Fix: update machine on the peer (machine cli update).' : outcome.code === 'unknown-machine' ? ' Fix: check the name with `machine peer list`.' : '';

@@ -200,3 +200,11 @@ describe('followRemote: a peer that does not allow the command yet', () => {
     expect(h.calls).toHaveLength(2);
   });
 });
+
+describe('followRemote: what machine said when the held request ended', () => {
+  it('a held request that ends refused tells why (machine says what happened to it), next to the lines to sign', async () => {
+    const h = harness([{ kind: 'failed', code: 'refused:not-allowed', message: 'x' }, { kind: 'failed', code: 'refused:not-allowed', message: 'refused: the request expired' }]);
+    const result = await followRemote(options, h.deps);
+    expect((result as { message: string }).message).toContain('the request held for its admin ended with: refused: the request expired');
+  });
+});
