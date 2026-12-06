@@ -57,4 +57,18 @@ back="$(queue --version)"
 [ "$back" = "$OLD" ] || fail "after queue cli rollback, queue --version printed '$back', expected $OLD"
 [ -f "$BLOCKED" ] || fail "queue cli rollback wrote no $BLOCKED: the background updater would install $updated again"
 grep -q "$updated" "$BLOCKED" || fail "$BLOCKED does not name $updated: $(cat "$BLOCKED")"
-echo "smoke-update-rollback: ok ($OLD -> $updated -> $OLD, $updated blocked)"
+echo "rolled back to $back, $updated is blocked"
+
+# The block must hold: an update right after the rollback does NOT install the version left again (shared-updater >= 2026.12.5-024 reads blocked-versions.json)
+blocked_out="$(queue cli update --cli-foreground 2>&1)" || fail "queue cli update after the rollback exited with status $?: $blocked_out"
+printf '%s\n' "$blocked_out"
+case "$blocked_out" in *"blocked by a rollback"*) ;; *) fail "queue cli update after the rollback did not say that $updated is blocked by a rollback: $blocked_out" ;; esac
+still="$(queue --version)"
+[ "$still" = "$OLD" ] || fail "an update after the rollback installed $still: the version rolled back from must stay blocked (expected $OLD)"
+
+# What the user does to take that version anyway (the message of the update says it): remove the block, then the update installs it again
+rm -f "$BLOCKED"
+queue cli update --cli-foreground
+again="$(queue --version)"
+[ "$again" != "$OLD" ] || fail "queue cli update after removing the block left $OLD installed"
+echo "smoke-update-rollback: ok ($OLD -> $updated -> $OLD, blocked, then $again after the block was removed)"

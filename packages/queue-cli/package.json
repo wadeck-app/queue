@@ -22,7 +22,7 @@
     "@wadeck-app/queue-core": "*",
     "@wadeck-app/queue-relay-client": "*",
     "@wadeck-app/shared-cli": "^2026.12.6-055-581f181e",
-    "@wadeck-app/shared-updater": "latest",
+    "@wadeck-app/shared-updater": "^2026.12.6-025-527b6ad1",
     "@wadeck-app/singleton-daemon-kit": "latest",
     "js-yaml": "^4.1.1",
     "yaml": "^2.9.1"
