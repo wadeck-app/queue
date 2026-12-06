@@ -37,7 +37,7 @@ import { runSubCommand } from './subCommand.js';
 import { readFlagValue } from './flagScan.js';
 import { checkCommandFlags } from './commandFlags.js';
 import { readStdinPayload } from './stdinPayload.js';
-import { findLeftoverLaunchers, leftoverLauncherWarnings } from './leftoverLauncher.js';
+import { scanLeftoverPlatformPackages, leftoverPlatformPackageWarnings, unreadableLeftoverWarnings } from '@wadeck-app/shared-cli';
 import { disabledMarker, subscriberTarget } from './subscriberEntry.js';
 import { createBuiltinActionRegistry } from '../actions/builtinActions.js';
 import { parseProjectFlag, parseDirectionFlag, resolvePushProject, resolveProjectId, onlyProject } from './pushProject.js';
@@ -1446,9 +1446,10 @@ async function main(): Promise<void> {
         async () => {
           // An old platform package (the unsigned Go executable) installed on its own survives the update: the check stays ok, the warning names the command that removes it
           // (this file runs from the bundle, which sits in <node_modules>/@wadeck-app/queue-cli)
-          const leftovers = findLeftoverLaunchers(pathDirname(pathDirname(fileURLToPath(import.meta.url))));
-          for (const line of leftoverLauncherWarnings(leftovers)) process.stderr.write(`[warn] launcher — ${line}\n`);
-          return { name: 'launcher', ok: true, detail: leftovers.length === 0 ? 'no native launcher installed' : `${leftovers.length} old native launcher package(s) found (see the warning)` };
+          const { found: leftovers, unreadable } = scanLeftoverPlatformPackages(pathDirname(pathDirname(fileURLToPath(import.meta.url))), { cliName: 'queue-cli' });
+          for (const line of [...leftoverPlatformPackageWarnings(leftovers, 'queue'), ...unreadableLeftoverWarnings(unreadable)]) process.stderr.write(`[warn] launcher — ${line}\n`);
+          const found = leftovers.length === 0 ? 'no native launcher installed' : `${leftovers.length} old native launcher package(s) found (see the warning)`;
+          return { name: 'launcher', ok: true, detail: unreadable.length === 0 ? found : `${found}; ${unreadable.length} folder(s) could not be checked (see the warning)` };
         },
         async () => ({
           name: 'config-dir',
