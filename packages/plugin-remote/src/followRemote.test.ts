@@ -101,7 +101,10 @@ describe('followRemote', () => {
       const message = (result as { message: string }).message;
       expect(message).toContain('machine admin allow box -- queue wait <e:name(dot)> --when payload.taskId=<v:name(dot)> --since <d:duration> --timeout');
       expect(message).toContain('--after-id <a:uuid>');
-      expect(h.calls).toHaveLength(1);
+      // Refused at once first, then once more as a request held for the admin of the peer (which refuses again here): never a third time
+      expect(h.calls).toHaveLength(2);
+      expect(h.calls[0]!.hold).toBeUndefined();
+      expect(h.calls[1]!.hold).toMatchObject({ ms: expect.any(Number) });
     });
 
     it.each([
@@ -166,5 +169,34 @@ describe('followRemote: a long window', () => {
     const result = await followRemote({ ...options, sinceSeconds: 30 * 86_400 }, h.deps);
     expect(result).toMatchObject({ kind: 'matched' });
     expect(h.calls[0]!.command).toContain('--since 43200m');
+  });
+});
+
+describe('followRemote: a peer that does not allow the command yet', () => {
+  it('asks its admin once with a held request, says so, and goes on when it is approved', async () => {
+    const h = harness([{ kind: 'failed', code: 'refused:not-allowed', message: 'refused by box' }, matched(ID_A)]);
+    const result = await followRemote(options, h.deps);
+    expect(result).toMatchObject({ kind: 'matched', entry: { eventId: ID_A } });
+    expect(h.calls).toHaveLength(2);
+    expect(h.calls[1]!.command).toBe(h.calls[0]!.command);
+    expect(h.calls[1]!.hold!.why).toContain('queue wait task.done --remote');
+    expect(h.calls[1]!.timeoutMs).toBeGreaterThan(h.calls[1]!.hold!.ms);
+    expect(h.warnings[0]).toContain('is held for its admin');
+  });
+
+  it('holds for at most ten minutes, and never longer than what remains of the wait', async () => {
+    const long = harness([{ kind: 'failed', code: 'refused:not-allowed', message: 'x' }, matched(ID_A)]);
+    await followRemote({ ...options, timeoutMs: 3_600_000 }, long.deps);
+    expect(long.calls[1]!.hold!.ms).toBe(600_000);
+    const short = harness([{ kind: 'failed', code: 'refused:not-allowed', message: 'x' }, matched(ID_A)]);
+    await followRemote({ ...options, timeoutMs: 90_000 }, short.deps);
+    expect(short.calls[1]!.hold!.ms).toBeLessThanOrEqual(90_000);
+  });
+
+  it('a refusal that comes back after the admin looked at it ends the wait with the exact lines to sign, no third request', async () => {
+    const h = harness([{ kind: 'failed', code: 'refused:not-allowed', message: 'x' }, { kind: 'failed', code: 'denied', message: 'the owner refused it' }]);
+    const result = await followRemote(options, h.deps);
+    expect(result).toMatchObject({ kind: 'failed', failure: 'error', message: expect.stringContaining('the owner refused it') });
+    expect(h.calls).toHaveLength(2);
   });
 });

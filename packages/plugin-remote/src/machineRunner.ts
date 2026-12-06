@@ -15,6 +15,8 @@ export interface MachineCall {
   stdin?: string;
   /** How long this process waits for `machine` before it kills it and reports `timeout`. */
   timeoutMs: number;
+  /** The peer does not allow the command yet: ask its admin instead of being refused at once (`--wait`), for at most `ms`, saying `why` (printable ASCII, 200 characters). Absent: refused at once (`--no-wait`). */
+  hold?: { ms: number; why: string };
   /** Aborted: the caller gives this call up. `machine` is killed (with what it started) and the call reports `timeout`. */
   signal?: AbortSignal;
 }
@@ -56,9 +58,19 @@ export interface MachineRunner {
 /** The arguments of `machine run` that carry the request: read this process's stdin, declared as a JSON rule of at most 64 KiB. */
 export const STDIN_ARGS: readonly string[] = ['--stdin', '-', '--stdin-format', 'json', '--stdin-chars', 'utf8-text', '--stdin-max', '64k'];
 
-/** The arguments after `machine`. Refused at once when the peer does not allow the command (`--no-wait`): the caller says which entry to create, it never waits ten minutes. */
+/** `machine run --wait` takes 10 s to 60 min. */
+const HOLD_MIN_SECONDS = 10;
+const HOLD_MAX_SECONDS = 3600;
+
+/**
+ * The arguments after `machine`. By default refused at once when the peer does not allow the command (`--no-wait`): the caller says which entry to create, a loop never waits
+ * ten minutes by accident. With `hold` the request is held for the admin of the peer to approve (`--wait`), once, on purpose.
+ */
 export function machineArgs(call: MachineCall): string[] {
-  return ['run', call.peer, '--no-wait', '--json', ...(call.stdin === undefined ? [] : STDIN_ARGS), '--', call.command];
+  const waiting = call.hold === undefined
+    ? ['--no-wait']
+    : ['--wait', `${Math.min(HOLD_MAX_SECONDS, Math.max(HOLD_MIN_SECONDS, Math.ceil(call.hold.ms / 1000)))}s`, '--why', call.hold.why];
+  return ['run', call.peer, ...waiting, '--json', ...(call.stdin === undefined ? [] : STDIN_ARGS), '--', call.command];
 }
 
 /** How to start `machine` without a shell of our own: on Windows npm installs it as a `.cmd` shim, which Node refuses to spawn directly. */

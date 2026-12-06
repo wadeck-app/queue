@@ -43,7 +43,7 @@ Same output and exit codes as a local wait (0 matched, 2 timeout, 4 usage; 1 for
 
 ## What the admin of the peer signs, once
 
-The first run is refused (`refused:not-allowed`) and prints the lines. Values are typed placeholders, so one entry covers every event and value; the path of each `--when` is part of the entry.
+`queue wait --remote`: the first slice the peer does not allow is sent once more as a request HELD for the peer's admin (`machine run --wait`, at most 10 minutes and never beyond the wait's own timeout, with a reason), so the admin is asked to approve it instead of only being told; an approval of that exact text covers one slice, the typed entries below cover every run. The `remote` action never holds (the daemon retries it): it is refused at once. In both cases the refusal prints the lines to sign. Values are typed placeholders, so one entry covers every event and value; the path of each `--when` is part of the entry.
 
 ```
 machine admin allow <peer> --stdin json --stdin-max 64k -- queue push <e:name(dot)> --stdin --cli-foreground

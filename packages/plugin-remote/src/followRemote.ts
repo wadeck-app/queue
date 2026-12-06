@@ -44,6 +44,8 @@ const BACKOFF_START_MS = 5_000;
 const BACKOFF_CAP_MS = 30_000;
 /** What `machine run` itself may take around the command: connection, wake-up of a sleeping peer (about 8 s measured), answer. */
 const MACHINE_OVERHEAD_MS = 30_000;
+/** The first refusal is turned into a request held for the admin of the peer, for this long at most (machine's own default hold). */
+const HOLD_MAX_MS = 10 * 60_000;
 
 export async function followRemote(options: FollowRemoteOptions, deps: FollowRemoteDeps): Promise<FollowRemoteResult> {
   const startedAt = deps.now();
@@ -51,6 +53,7 @@ export async function followRemote(options: FollowRemoteOptions, deps: FollowRem
   let afterId = options.afterId;
   let backoff = BACKOFF_START_MS;
   let unreachable: string | undefined;
+  let askedTheAdmin = false;
   let warnedAbout: string | undefined;
   const warnOnce = (line: string): void => {
     if (warnedAbout !== line) {
@@ -68,7 +71,14 @@ export async function followRemote(options: FollowRemoteOptions, deps: FollowRem
     } catch (error) {
       return { kind: 'failed', failure: 'usage', message: error instanceof RemoteCommandError ? error.message : String(error) };
     }
-    const outcome = await deps.runner.run({ peer: options.peer, command, timeoutMs: seconds * 1000 + MACHINE_OVERHEAD_MS });
+    let outcome = await deps.runner.run({ peer: options.peer, command, timeoutMs: seconds * 1000 + MACHINE_OVERHEAD_MS });
+    // The peer does not allow the command yet: ask its admin ONCE (a held request they approve with their passphrase) instead of only printing what to sign. The rest of the loop is unchanged.
+    if (outcome.kind === 'failed' && outcome.code === 'refused:not-allowed' && !askedTheAdmin) {
+      askedTheAdmin = true;
+      const holdMs = Math.min(HOLD_MAX_MS, Math.max(10_000, deadline - deps.now()));
+      deps.warn(`[warn] ${options.peer} does not allow this command yet: the request is held for its admin to approve (up to ${Math.round(holdMs / 60_000)} min, until this wait times out).`);
+      outcome = await deps.runner.run({ peer: options.peer, command, hold: { ms: holdMs, why: `queue wait ${options.event} --remote: needs a typed entry, see queue docs/remote.md` }, timeoutMs: holdMs + MACHINE_OVERHEAD_MS });
+    }
 
     if (outcome.kind === 'timeout' || (outcome.kind === 'failed' && (outcome.code === 'unreachable' || /could not connect|no answer|did not answer|unreachable/i.test(outcome.message)))) {
       unreachable = outcome.kind === 'timeout' ? `machine run did not answer within ${seconds + MACHINE_OVERHEAD_MS / 1000} s` : firstLine(outcome.message);

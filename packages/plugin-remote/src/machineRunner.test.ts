@@ -148,3 +148,11 @@ describe('stopping machine', () => {
     expect(direct).toBe(1);
   });
 });
+
+describe('machineArgs with a held request', () => {
+  it('asks the admin of the peer (--wait, with the reason) instead of being refused at once, and bounds the wait to what machine accepts', () => {
+    expect(machineArgs({ peer: 'box', command: 'queue wait x --json', timeoutMs: 1, hold: { ms: 600_000, why: 'a reason' } })).toEqual(['run', 'box', '--wait', '600s', '--why', 'a reason', '--json', '--', 'queue wait x --json']);
+    expect(machineArgs({ peer: 'box', command: 'c', timeoutMs: 1, hold: { ms: 1_000, why: 'w' } })).toContain('10s');
+    expect(machineArgs({ peer: 'box', command: 'c', timeoutMs: 1, hold: { ms: 99 * 3_600_000, why: 'w' } })).toContain('3600s');
+  });
+});
