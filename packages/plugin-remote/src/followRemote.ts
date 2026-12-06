@@ -44,8 +44,8 @@ const BACKOFF_START_MS = 5_000;
 const BACKOFF_CAP_MS = 30_000;
 /** What `machine run` itself may take around the command: connection, wake-up of a sleeping peer (about 8 s measured), answer. */
 const MACHINE_OVERHEAD_MS = 30_000;
-/** The first refusal is turned into a request held for the admin of the peer, for this long at most (machine's own default hold). */
-const HOLD_MAX_MS = 10 * 60_000;
+/** The first refusal is turned into a request held for the admin of the peer, for this long at most (the longest `machine run --wait` takes), and never beyond what remains of the wait. */
+const HOLD_MAX_MS = 60 * 60_000;
 
 export async function followRemote(options: FollowRemoteOptions, deps: FollowRemoteDeps): Promise<FollowRemoteResult> {
   const startedAt = deps.now();

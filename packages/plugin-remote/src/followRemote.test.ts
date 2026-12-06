@@ -184,10 +184,10 @@ describe('followRemote: a peer that does not allow the command yet', () => {
     expect(h.warnings[0]).toContain('is held for its admin');
   });
 
-  it('holds for at most ten minutes, and never longer than what remains of the wait', async () => {
+  it('holds for at most an hour, and never longer than what remains of the wait', async () => {
     const long = harness([{ kind: 'failed', code: 'refused:not-allowed', message: 'x' }, matched(ID_A)]);
-    await followRemote({ ...options, timeoutMs: 3_600_000 }, long.deps);
-    expect(long.calls[1]!.hold!.ms).toBe(600_000);
+    await followRemote({ ...options, timeoutMs: 7_200_000 }, long.deps);
+    expect(long.calls[1]!.hold!.ms).toBe(3_600_000);
     const short = harness([{ kind: 'failed', code: 'refused:not-allowed', message: 'x' }, matched(ID_A)]);
     await followRemote({ ...options, timeoutMs: 90_000 }, short.deps);
     expect(short.calls[1]!.hold!.ms).toBeLessThanOrEqual(90_000);
