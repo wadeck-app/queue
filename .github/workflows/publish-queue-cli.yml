@@ -53,157 +53,11 @@ jobs:
             - name: Run tests
               run: npm test
 
-    # The SDK runs on every developer machine and CI of the integrations: its tests (PATH lookup, queue.cmd, port file, paths) must pass on all three OS
-    sdk-cross-platform:
-        strategy:
-            fail-fast: false
-            matrix:
-                os: [ubuntu-latest, windows-latest, macos-latest]
-        runs-on: ${{ matrix.os }}
-        steps:
-            - uses: actions/checkout@v5
-
-            - uses: actions/setup-node@v5
-              with:
-                  node-version: '24'
-                  registry-url: 'https://npm.pkg.github.com'
-                  scope: '@wadeck-app'
-                  cache: npm
-
-            - name: Install dependencies
-              run: npm ci --prefer-offline
-              env:
-                  NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-            - name: Build and test queue-sdk
-              run: |
-                  npm run build --workspace=packages/queue-sdk
-                  npm test --workspace=packages/queue-sdk
-
-    # queue-core and queue-cli carry the Windows-specific code (atomic rename retries, .cmd shims, process spawning, paths): their tests must pass on Windows too
-    core-cli-windows:
-        runs-on: windows-latest
-        steps:
-            - uses: actions/checkout@v5
-
-            - uses: actions/setup-node@v5
-              with:
-                  node-version: '24'
-                  registry-url: 'https://npm.pkg.github.com'
-                  scope: '@wadeck-app'
-                  cache: npm
-
-            - name: Install dependencies
-              run: npm ci --prefer-offline
-              env:
-                  NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-            - name: Build TypeScript
-              run: npm run build
-
-            - name: Test queue-core
-              run: npm test --workspace=packages/queue-core
-
-            - name: Test queue-cli
-              run: npm test --workspace=packages/queue-cli
-
-    # The other packages (relay client, the three plugins, the dashboard module) also touch paths, processes and line endings
-    # (Windows is the developer platform): their tests run on Windows and macOS too. queue-core is rebuilt by their pretest scripts.
-    packages-cross-platform:
-        strategy:
-            fail-fast: false
-            matrix:
-                os: [windows-latest, macos-latest]
-        runs-on: ${{ matrix.os }}
-        steps:
-            - uses: actions/checkout@v5
-
-            - uses: actions/setup-node@v5
-              with:
-                  node-version: '24'
-                  registry-url: 'https://npm.pkg.github.com'
-                  scope: '@wadeck-app'
-                  cache: npm
-
-            - name: Install dependencies
-              run: npm ci --prefer-offline
-              env:
-                  NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-            - name: Build TypeScript
-              run: npm run build
-
-            - name: Test queue-relay-client
-              run: npm test --workspace=packages/queue-relay-client
-
-            - name: Test plugin-github
-              run: npm test --workspace=packages/plugin-github
-
-            - name: Test plugin-gitlab
-              run: npm test --workspace=packages/plugin-gitlab
-
-            - name: Test plugin-agent-wake
-              run: npm test --workspace=packages/plugin-agent-wake
-
-            - name: Test plugin-remote
-              run: npm test --workspace=packages/plugin-remote
-
-            - name: Test app-module-queue
-              run: npm test --workspace=packages/app-module-queue
-
-    # The bin shim is the first thing every command runs: Linux x64 (build-and-test) and Windows run its tests there; macOS (Apple silicon, the only Mac published)
-    # runs them here: node runs the bundle for every command, `queue wait` inside the shim process, -V, against the real bundle.
-    shim-macos:
-        runs-on: macos-latest
-        steps:
-            - uses: actions/checkout@v5
-
-            - uses: actions/setup-node@v5
-              with:
-                  node-version: '24'
-                  registry-url: 'https://npm.pkg.github.com'
-                  scope: '@wadeck-app'
-                  cache: npm
-
-            - name: Install dependencies
-              run: npm ci --prefer-offline
-              env:
-                  NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-            - name: Build TypeScript
-              run: npm run build
-
-            # queue-cli's globalSetup builds the bundle; the host must be one of the supported platforms or the run tests would skip
-            - name: Test the bin shim on macOS
-              run: |
-                  test "$(uname -s)-$(uname -m)" = "Darwin-arm64" || { echo "expected an Apple silicon runner, got $(uname -s)-$(uname -m): the shim run tests would be skipped" >&2; exit 1; }
-                  npm test --workspace=packages/queue-cli -- src/cli/binShim.template.test.ts src/cli/binShim.wait.integration.test.ts
-
-    # A matrix leg that never gets a runner (macOS: the job never starts and ends `cancelled` after 15 minutes) must not block the publish: at least one leg of each
-    # matrix passes and none fails (shared action of ci-templates, one step per matrix; a real failure still blocks).
-    gate:
-        needs: [sdk-cross-platform, packages-cross-platform]
-        if: ${{ !cancelled() }}
-        runs-on: ubuntu-latest
-        permissions:
-            actions: read
-        steps:
-            - uses: wadeck-app/ci-templates/.github/actions/matrix-gate@main
-              with:
-                  job: sdk-cross-platform
-            - uses: wadeck-app/ci-templates/.github/actions/matrix-gate@main
-              with:
-                  job: packages-cross-platform
-
     publish:
-        needs: [build-and-test, core-cli-windows, gate, shim-macos]
+        needs: build-and-test
         # Only main publishes, whether the run comes from a push or a manual dispatch (a dispatch on a branch or a tag must not publish).
-        # !cancelled() because shim-macos (one job, no matrix) may end `cancelled` with no macOS runner: that is tolerated, a `failure` of it is not; the other
-        # jobs must be a success (the matrices through `gate`).
-        if: >-
-            ${{ !cancelled() && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
-            && needs.build-and-test.result == 'success' && needs.core-cli-windows.result == 'success' && needs.gate.result == 'success'
-            && needs.shim-macos.result != 'failure' }}
+        # The Windows and macOS checks live in the advisory workflow cross-os.yml: no runner of those systems is waited for here.
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
         runs-on: ubuntu-latest
         outputs:
             version: ${{ steps.version.outputs.version }}
@@ -282,18 +136,12 @@ jobs:
               env:
                   NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-    # What was just published is installed from the registry on the three supported systems in an isolated temp environment (npm prefix, config folder, home), then
-    # updated from the previous published version, rolled back and updated again. The scripts are the shared ones of @wadeck-app/shared-cli (ci/verify, see its README:
-    # this repository holds no copy). Not a gate of publish: the package is already published, a red run says the published version is broken.
+    # What was just published is installed from the registry on Linux in an isolated temp environment (npm prefix, config folder, home), then updated from the previous
+    # published version, rolled back and updated again. The scripts are the shared ones of @wadeck-app/shared-cli (ci/verify, see its README: this repository holds no copy).
+    # Windows and macOS run the same two scripts in cross-os.yml (advisory). Not a gate of publish: the package is already published, a red run says the published version is broken.
     verify-published:
         needs: publish
-        # !cancelled() and the explicit check: the default success() also looks at the jobs upstream of publish, and a cancelled shim-macos (no macOS runner) would skip this job
-        if: ${{ !cancelled() && needs.publish.result == 'success' }}
-        strategy:
-            fail-fast: false
-            matrix:
-                os: [ubuntu-latest, windows-latest, macos-latest]
-        runs-on: ${{ matrix.os }}
+        runs-on: ubuntu-latest
         permissions:
             contents: read
             packages: read

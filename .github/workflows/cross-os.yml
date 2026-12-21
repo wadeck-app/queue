@@ -1,0 +1,226 @@
+name: Cross-OS (advisory)
+
+# The Windows and macOS checks, apart from the main workflow ("CI / Publish", ubuntu only): a runner of those systems is not always available (a job waits 15 to 25
+# minutes, then ends `cancelled`) and the main CI never waits for one. ADVISORY: a failure here never stops a publish; read it and fix forward.
+# `queue wait ci <sha>` follows the main workflow; this one is read with `queue wait ci <sha> --workflow "Cross-OS (advisory)"`.
+#
+#   pull_request, and the main workflow completed on main (no `push` trigger: `queue wait ci <sha>` would wait for it): the tests that ran on Windows and macOS (sdk,
+#                                         core + cli on Windows, the other packages, the bin shim on macOS)
+#   workflow_run (main workflow completed, success): install / update / rollback of the published package from the registry on Windows and macOS
+#                                                      (Linux is verified by the main workflow itself)
+on:
+    pull_request:
+    workflow_run:
+        workflows: ['CI / Publish']
+        types: [completed]
+
+permissions:
+    contents: read
+    packages: read
+
+# A newer push supersedes a running advisory run of the same kind
+concurrency:
+    group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.workflow_run.head_branch || github.ref }}
+    cancel-in-progress: true
+
+jobs:
+    # The SDK runs on every developer machine and CI of the integrations: its tests (PATH lookup, queue.cmd, port file, paths)
+    sdk:
+        if: ${{ github.event_name == 'pull_request' || (github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.conclusion != 'cancelled' && github.event.workflow_run.conclusion != 'skipped') }}
+        strategy:
+            fail-fast: false
+            matrix:
+                os: [windows-latest, macos-latest]
+        runs-on: ${{ matrix.os }}
+        steps:
+            - uses: actions/checkout@v5
+              with:
+                  ref: ${{ github.event.workflow_run.head_sha || '' }}
+
+            - uses: actions/setup-node@v5
+              with:
+                  node-version: '24'
+                  registry-url: 'https://npm.pkg.github.com'
+                  scope: '@wadeck-app'
+                  cache: npm
+
+            - name: Install dependencies
+              run: npm ci --prefer-offline
+              env:
+                  NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+            - name: Build and test queue-sdk
+              run: |
+                  npm run build --workspace=packages/queue-sdk
+                  npm test --workspace=packages/queue-sdk
+
+    # queue-core and queue-cli carry the Windows-specific code (atomic rename retries, .cmd shims, process spawning, paths): their tests must pass on Windows too
+    core-cli-windows:
+        if: ${{ github.event_name == 'pull_request' || (github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.conclusion != 'cancelled' && github.event.workflow_run.conclusion != 'skipped') }}
+        runs-on: windows-latest
+        steps:
+            - uses: actions/checkout@v5
+              with:
+                  ref: ${{ github.event.workflow_run.head_sha || '' }}
+
+            - uses: actions/setup-node@v5
+              with:
+                  node-version: '24'
+                  registry-url: 'https://npm.pkg.github.com'
+                  scope: '@wadeck-app'
+                  cache: npm
+
+            - name: Install dependencies
+              run: npm ci --prefer-offline
+              env:
+                  NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+            - name: Build TypeScript
+              run: npm run build
+
+            - name: Test queue-core
+              run: npm test --workspace=packages/queue-core
+
+            - name: Test queue-cli
+              run: npm test --workspace=packages/queue-cli
+
+    # The other packages (relay client, the three plugins, the dashboard module) also touch paths, processes and line endings
+    # (Windows is the developer platform): their tests run on Windows and macOS too. queue-core is rebuilt by their pretest scripts.
+    packages:
+        if: ${{ github.event_name == 'pull_request' || (github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.conclusion != 'cancelled' && github.event.workflow_run.conclusion != 'skipped') }}
+        strategy:
+            fail-fast: false
+            matrix:
+                os: [windows-latest, macos-latest]
+        runs-on: ${{ matrix.os }}
+        steps:
+            - uses: actions/checkout@v5
+              with:
+                  ref: ${{ github.event.workflow_run.head_sha || '' }}
+
+            - uses: actions/setup-node@v5
+              with:
+                  node-version: '24'
+                  registry-url: 'https://npm.pkg.github.com'
+                  scope: '@wadeck-app'
+                  cache: npm
+
+            - name: Install dependencies
+              run: npm ci --prefer-offline
+              env:
+                  NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+            - name: Build TypeScript
+              run: npm run build
+
+            - name: Test queue-relay-client
+              run: npm test --workspace=packages/queue-relay-client
+
+            - name: Test plugin-github
+              run: npm test --workspace=packages/plugin-github
+
+            - name: Test plugin-gitlab
+              run: npm test --workspace=packages/plugin-gitlab
+
+            - name: Test plugin-agent-wake
+              run: npm test --workspace=packages/plugin-agent-wake
+
+            - name: Test plugin-remote
+              run: npm test --workspace=packages/plugin-remote
+
+            - name: Test app-module-queue
+              run: npm test --workspace=packages/app-module-queue
+
+    # The bin shim is the first thing every command runs: Linux x64 (main workflow) and Windows run its tests there; macOS (Apple silicon, the only Mac published)
+    # runs them here: node runs the bundle for every command, `queue wait` inside the shim process, -V, against the real bundle.
+    shim-macos:
+        if: ${{ github.event_name == 'pull_request' || (github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.conclusion != 'cancelled' && github.event.workflow_run.conclusion != 'skipped') }}
+        runs-on: macos-latest
+        steps:
+            - uses: actions/checkout@v5
+              with:
+                  ref: ${{ github.event.workflow_run.head_sha || '' }}
+
+            - uses: actions/setup-node@v5
+              with:
+                  node-version: '24'
+                  registry-url: 'https://npm.pkg.github.com'
+                  scope: '@wadeck-app'
+                  cache: npm
+
+            - name: Install dependencies
+              run: npm ci --prefer-offline
+              env:
+                  NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+            - name: Build TypeScript
+              run: npm run build
+
+            # queue-cli's globalSetup builds the bundle; the host must be one of the supported platforms or the run tests would skip
+            - name: Test the bin shim on macOS
+              run: |
+                  test "$(uname -s)-$(uname -m)" = "Darwin-arm64" || { echo "expected an Apple silicon runner, got $(uname -s)-$(uname -m): the shim run tests would be skipped" >&2; exit 1; }
+                  npm test --workspace=packages/queue-cli -- src/cli/binShim.template.test.ts src/cli/binShim.wait.integration.test.ts
+
+    # What the main workflow published is installed from the registry on Windows and macOS in an isolated temp environment (npm prefix, config folder, home), then updated
+    # from the previous published version, rolled back and updated again. The scripts are the shared ones of @wadeck-app/shared-cli (ci/verify, see its README).
+    # The version is the published one that ends with the first 8 characters of the commit of the main run (the CalVer of an edge build, YYYY.MM.DD-BBB-<sha8>).
+    verify-published:
+        if: github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main'
+        strategy:
+            fail-fast: false
+            matrix:
+                os: [windows-latest, macos-latest]
+        runs-on: ${{ matrix.os }}
+        defaults:
+            run:
+                shell: bash
+        env:
+            VERIFY_PACKAGE: '@wadeck-app/queue-cli'
+            VERIFY_BIN: queue
+            # queue has its own config-folder variable (the CLI and its updater read it before XDG_CONFIG_HOME)
+            VERIFY_CONFIG_DIR_VAR: QUEUE_CONFIG_DIR
+            # The bin shim discards the output of a command whose stdin is not a terminal unless it carries --cli-foreground (understood by every build since 2026.11.29-324)
+            VERIFY_CLI_EXTRA_ARGS: --cli-foreground
+        steps:
+            # The commit the main run published: its lockfile pins the version of shared-cli whose ci/verify scripts run here
+            - uses: actions/checkout@v5
+              with:
+                  ref: ${{ github.event.workflow_run.head_sha }}
+
+            - uses: actions/setup-node@v5
+              with:
+                  node-version: '24'
+                  registry-url: 'https://npm.pkg.github.com'
+                  scope: '@wadeck-app'
+
+            # Only to have node_modules/@wadeck-app/shared-cli/ci/verify (the lockfile pins its version); no install script runs
+            - name: Install dependencies
+              run: npm ci --ignore-scripts
+              env:
+                  NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+            - name: Find the published version of this commit
+              id: version
+              env:
+                  NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+                  HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+              run: |
+                  sha8="${HEAD_SHA:0:8}"
+                  version="$(npm view @wadeck-app/queue-cli versions --json | tr -d '[]" ,' | grep -- "-${sha8}$" | tail -n 1 || true)"
+                  if [ -z "$version" ]; then
+                      echo "::error::no published version of @wadeck-app/queue-cli ends with -${sha8} (commit ${HEAD_SHA}): the main run published nothing for it (a stable manual dispatch has no commit suffix)" >&2
+                      exit 1
+                  fi
+                  echo "version=${version}" >> "$GITHUB_OUTPUT"
+                  echo "Verifying ${version}"
+
+            - name: Install the published version and check it (install, --version, self-check, no native file)
+              run: bash node_modules/@wadeck-app/shared-cli/ci/verify/verify-install.sh "${{ steps.version.outputs.version }}"
+              env:
+                  NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+            - name: Update from the previous published version, roll back, update again
+              run: bash node_modules/@wadeck-app/shared-cli/ci/verify/verify-update.sh "${{ steps.version.outputs.version }}"
+              env:
+                  NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
