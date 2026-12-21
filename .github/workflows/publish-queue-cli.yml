@@ -287,6 +287,8 @@ jobs:
     # this repository holds no copy). Not a gate of publish: the package is already published, a red run says the published version is broken.
     verify-published:
         needs: publish
+        # !cancelled() and the explicit check: the default success() also looks at the jobs upstream of publish, and a cancelled shim-macos (no macOS runner) would skip this job
+        if: ${{ !cancelled() && needs.publish.result == 'success' }}
         strategy:
             fail-fast: false
             matrix:
