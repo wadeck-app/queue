@@ -5,6 +5,7 @@ import { mkdirSync, writeFileSync, rmSync, readdirSync, readFileSync, existsSync
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { request as httpRequest } from 'node:http';
+import { createServer } from 'node:net';
 import { addProject, removeProject } from '@wadeck-app/project-sdk';
 import { createDaemon } from '@wadeck-app/singleton-daemon-kit';
 import { createQueueService } from '@wadeck-app/queue-core';
@@ -137,7 +138,23 @@ function rawCall(url: string, method: string, headers: Record<string, string>): 
   });
 }
 
-function startServer(builtModule: string): Promise<string> {
+// A free port taken from the OS (bind to 0, read, close): app-core-cli dev refuses APP_CORE_PORT=0 (1..65535 only).
+function freePort(): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const server = createServer();
+    server.on('error', reject);
+    server.listen(0, '127.0.0.1', () => {
+      const address = server.address();
+      server.close(() => (typeof address === 'object' && address !== null ? resolve(address.port) : reject(new Error('no free port'))));
+    });
+  });
+}
+
+async function startServer(builtModule: string): Promise<string> {
+  return startServerOn(builtModule, await freePort());
+}
+
+function startServerOn(builtModule: string, port: number): Promise<string> {
   return new Promise((resolve, reject) => {
     let output = '';
     const timer = setTimeout(
@@ -147,8 +164,8 @@ function startServer(builtModule: string): Promise<string> {
     // node + the CLI file, no shell: child.kill() reaches the real server process
     child = spawn(process.execPath, [cliEntry, 'dev', builtModule], {
       windowsHide: true,
-      // Port 0: a free port, never the developer's real app-core on 4850. QUEUE_CONFIG_DIR: the fixture history.
-      env: { ...process.env, APP_CORE_PORT: '0', QUEUE_CONFIG_DIR: configDir, XDG_CONFIG_HOME: join(workDir, 'xdg'), ...noUpdaterEnv() },
+      // A free port (freePort), never the developer's real app-core on 4850. QUEUE_CONFIG_DIR: the fixture history.
+      env: { ...process.env, APP_CORE_PORT: String(port), QUEUE_CONFIG_DIR: configDir, XDG_CONFIG_HOME: join(workDir, 'xdg'), ...noUpdaterEnv() },
     });
     const onData = (chunk: Buffer): void => {
       output += chunk.toString();
@@ -195,8 +212,8 @@ describe('the packaged module through a real app-core server', () => {
         'or point QUEUE_TEST_APP_CORE_CLI_ENTRY at the dist/cli.bundle.js of a recent app-core-cli (global: app-core-cli update).',
       );
     }
-    // The sensitive routes need the PIN: choose one in the throwaway config (XDG_CONFIG_HOME of the server) and keep the access token it answers with
-    const pin = await fetch(`${baseUrl}/api/auth/pin/set`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin: 'test-pin-12' }) });
+    // The sensitive routes need the PIN: choose one in the throwaway config (XDG_CONFIG_HOME of the server) and keep the access token it answers with. The first PIN is refused to a bare script (browser-required): the own Origin of this throwaway server says the call comes from its shell.
+    const pin = await fetch(`${baseUrl}/api/auth/pin/set`, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: baseUrl }, body: JSON.stringify({ pin: 'test-pin-12' }) });
     const pinBody = (await pin.json()) as { accessToken?: string };
     if (pin.status !== 200 || pinBody.accessToken === undefined) {
       throw new Error(`The test could not choose a PIN on its throwaway app-core (${pin.status} ${JSON.stringify(pinBody)}): the sensitive routes cannot be called. app-core-cli needs POST /api/auth/pin/set (>= 2026.11.20-209).`);
