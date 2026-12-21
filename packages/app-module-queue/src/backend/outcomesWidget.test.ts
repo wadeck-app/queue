@@ -13,7 +13,7 @@ const tiles = row['items'] as Node[];
 
 describe('outcomes-widget.yaml', () => {
   it('reads the outcomes route and stacks a caption, one row of tiles and the chart (dashboard columns are ~270 px wide)', () => {
-    expect((doc['$sources'] as Record<string, Node>)['outcomes']?.['url']).toBe('GET /api/modules/queue/outcomes');
+    expect((doc['$sources'] as Record<string, Node>)['outcomes']?.['url']).toBe('/api/modules/queue/outcomes');
     expect(doc['$type']).toBe('VerticalStack');
     expect(items.map((item) => item['$type'])).toEqual(['Badge', 'HorizontalStack', 'Chart']);
     expect(items[0]?.['label']).toBe('Last 24 hours');

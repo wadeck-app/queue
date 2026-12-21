@@ -1,18 +1,22 @@
 $sources:
   pending:
-    url: GET /api/modules/queue/pending
+    $type: http
+    url: /api/modules/queue/pending
   daemon:
-    url: GET /api/modules/queue/daemon
+    $type: http
+    url: /api/modules/queue/daemon
 
 # {id} is the id of the clicked row (the renderer percent-encodes it): the retry runs that subscriber now.
 $actions:
   retryPending:
+    $type: http
     url: POST /api/modules/queue/retry/{id}
     successMessage: Retry enqueued
     errorPrefix: Could not retry
     reloadSources: true
   # Every event that waited so long that nobody retries it any more (see STUCK_AFTER_MS in queue-core) moves to the dead-letter queue.
   giveUpStuck:
+    $type: http
     url: POST /api/modules/queue/pending/give-up-stuck
     confirm: Give up every stuck event? They move to the dead-letter queue and are no longer retried; you can replay or clear them there.
     successMessage: Stuck events moved to the dead-letter queue
@@ -20,6 +24,7 @@ $actions:
     reloadSources: true
   # For an event nobody retries any more (its retry job was never scheduled or was lost): it moves to the dead-letter queue, nothing is deleted.
   giveUpPending:
+    $type: http
     url: POST /api/modules/queue/pending/{id}/give-up
     confirm: Give up this event? It moves to the dead-letter queue and is no longer retried; you can replay or clear it there.
     successMessage: Moved to the dead-letter queue

@@ -3,10 +3,12 @@
 # directly (no daemon). The first one also records the waits that are over as lost, like `queue waiters`.
 $sources:
   waiters:
-    url: GET /api/modules/queue/waiters
+    $type: http
+    url: /api/modules/queue/waiters
     poll: 15s
   history:
-    url: GET /api/modules/queue/waiters/history
+    $type: http
+    url: /api/modules/queue/waiters/history
     poll: 15s
     params:
       page: $urlParam.page

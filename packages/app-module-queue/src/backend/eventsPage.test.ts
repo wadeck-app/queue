@@ -20,7 +20,8 @@ function allTypes(node: unknown): string[] {
     return node.flatMap(allTypes);
   }
   if (node !== null && typeof node === 'object') {
-    return Object.entries(node).flatMap(([key, value]) => (key === '$type' ? [String(value)] : allTypes(value)));
+    // $sources and $actions entries carry a $type of their own (http), which is not a node
+    return Object.entries(node).flatMap(([key, value]) => (key === '$sources' || key === '$actions' ? [] : key === '$type' ? [String(value)] : allTypes(value)));
   }
   return [];
 }
@@ -63,7 +64,7 @@ describe('events-page.yaml', () => {
 
   it('reads the events route and sends the filters of the URL to it', () => {
     const source = (doc['$sources'] as Record<string, Node>)['events'] as { url: string; params: Record<string, string> };
-    expect(source.url).toBe('GET /api/modules/queue/events');
+    expect(source.url).toBe('/api/modules/queue/events');
     expect(source.params).toEqual({ q: '$urlParam.q', source: '$urlParam.source', status: '$urlParam.status' });
   });
 

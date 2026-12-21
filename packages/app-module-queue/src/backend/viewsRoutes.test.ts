@@ -10,7 +10,7 @@ const viewsDir = join(backendDir, '../dsl-views');
 // "GET /status", "POST /dlq/:id/replay" ... as registered by the backend when it is activated
 const registered = new Set(registeredRoutes());
 
-// "GET /api/modules/queue/dlq/{id}/replay?x=1" in a view -> "GET /dlq/:id/replay"
+// `url: POST /api/modules/queue/dlq/{id}/replay?x=1` in a view -> "POST /dlq/:id/replay"; a url with no method (a source) is a GET
 function routeOf(method: string, path: string): string {
   return `${method} ${path.split('?')[0]!.replace(/\{[^}]+\}/g, ':param').replace(/:[A-Za-z]+/g, ':param')}`;
 }
@@ -20,7 +20,7 @@ const normalisedRegistered = new Set([...registered].map((route) => routeOf(rout
 describe('dsl-views call the routes the backend registers', () => {
   const calls = readdirSync(viewsDir)
     .filter((file) => /\.ya?ml$/.test(file))
-    .flatMap((file) => [...readFileSync(join(viewsDir, file), 'utf8').matchAll(/\b(GET|POST)\s+\/api\/modules\/queue(\/[^\s"']*)/g)].map((match) => ({ file, call: routeOf(match[1]!, match[2]!) })));
+    .flatMap((file) => [...readFileSync(join(viewsDir, file), 'utf8').matchAll(/\burl:\s+(?:(GET|POST)\s+)?\/api\/modules\/queue(\/[^\s"']*)/g)].map((match) => ({ file, call: routeOf(match[1] ?? 'GET', match[2]!) })));
 
   it('finds the calls of the views (the check itself works)', () => {
     expect(calls.length).toBeGreaterThan(10);

@@ -2,7 +2,8 @@
 # Needs dsl-ui >= 2026.10.19-117 (urlParam on SearchBar and CompactSelect).
 $sources:
   events:
-    url: GET /api/modules/queue/events
+    $type: http
+    url: /api/modules/queue/events
     params:
       q: $urlParam.q
       source: $urlParam.source

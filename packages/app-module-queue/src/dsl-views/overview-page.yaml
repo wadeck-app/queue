@@ -1,6 +1,7 @@
 $sources:
   overview:
-    url: GET /api/modules/queue/overview
+    $type: http
+    url: /api/modules/queue/overview
     params:
       range: $urlParam.range
 

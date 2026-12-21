@@ -25,7 +25,7 @@ describe('event-page.yaml', () => {
   const doc = load('event-page.yaml');
 
   it('reads the event named in the address (/events/:name)', () => {
-    expect(doc['$sources']).toMatchObject({ event: { url: 'GET /api/modules/queue/events/detail', params: { name: '$route.name' } } });
+    expect(doc['$sources']).toMatchObject({ event: { $type: 'http', url: '/api/modules/queue/events/detail', params: { name: '$route.name' } } });
   });
 
   it('edits the example in a monospace text area bound to a page variable seeded from the declared example', () => {

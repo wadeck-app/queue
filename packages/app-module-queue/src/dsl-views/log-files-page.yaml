@@ -2,27 +2,32 @@
 # `condition` on row actions (checked by running this page against app-core-cli dev, see backend.realServer.integration.test.ts).
 $sources:
   files:
-    url: GET /api/modules/queue/log-files
+    $type: http
+    url: /api/modules/queue/log-files
 
 # Kind, day and variant come from the clicked row (percent-encoded by the renderer). `confirm` is a static text, hence one delete action per kind.
 # The response `message` is what the toast shows (success and failure).
 $actions:
   pruneLogs:
+    $type: http
     url: POST /api/modules/queue/log-files/logs/prune
     confirm: Delete the log files that are past the retention (older than the last 91 days, then oldest first above 100 MB)? Today's file is never deleted. They cannot be recovered.
     errorPrefix: Could not prune the logs
     reloadSources: true
   pruneHistory:
+    $type: http
     url: POST /api/modules/queue/log-files/history/prune
     confirm: Delete the history files that are past the retention (older than the last 91 days, then oldest first above 200 MB)? Events of those days can no longer be replayed. Today's file is never deleted. They cannot be recovered.
     errorPrefix: Could not prune the history
     reloadSources: true
   deleteLogsFile:
+    $type: http
     url: POST /api/modules/queue/log-files/{kind}/{day}/{variant}/delete
     confirm: Delete this log file? It cannot be recovered. A launcher log held open by the running launcher cannot be deleted before the next local day or queue stop.
     errorPrefix: Could not delete the log file
     reloadSources: true
   deleteHistoryFile:
+    $type: http
     url: POST /api/modules/queue/log-files/{kind}/{day}/{variant}/delete
     confirm: Delete this history file? Its events can no longer be replayed. Counters of Overview and Activity drop for that day, and an event triggered that day whose retries survive stays without payload (replay answers "No payload recorded"). It cannot be recovered.
     errorPrefix: Could not delete the history file

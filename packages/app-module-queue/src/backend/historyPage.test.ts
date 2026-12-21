@@ -29,7 +29,7 @@ describe('history-page.yaml pagination structure', () => {
 
 	it('$sources.history.url resolves to GET endpoint', () => {
 		const historySource = asRecord(asRecord(doc.$sources).history);
-		expect(historySource.url).toBe('GET /api/modules/queue/history');
+		expect(historySource.url).toBe('/api/modules/queue/history');
 	});
 
 	it('$sources.history.params deep-equals page/limit from urlParam', () => {
@@ -245,7 +245,7 @@ describe('history-page.yaml filters', () => {
 		expect(select?.options).toBe('$sources.projects.options');
 		expect(select?.$if).toBe('$sources.projects.options.length');
 		const doc = yaml.load(readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../dsl-views/history-page.yaml'), 'utf-8')) as { $sources: Record<string, { url: string; params?: Record<string, string> }> };
-		expect(doc.$sources['projects']?.url).toBe('GET /api/modules/queue/projects');
+		expect(doc.$sources['projects']?.url).toBe('/api/modules/queue/projects');
 		expect(doc.$sources['history']?.params?.['project']).toBe('$urlParam.project');
 	});
 
@@ -270,8 +270,8 @@ describe('history-page.yaml project header (slot queue:project-header)', () => {
 	const sources = asRecord(doc.$sources);
 
 	it('reads the project of the URL through the project-scope route and the contributions through the slot route', () => {
-		expect(asRecord(sources.projectScope)).toEqual({ url: 'GET /api/modules/queue/project-scope', params: { project: '$urlParam.project' } });
-		expect(asRecord(sources.projectHeader)).toEqual({ url: 'GET /api/slots/queue:project-header' });
+		expect(asRecord(sources.projectScope)).toEqual({ $type: 'http', url: '/api/modules/queue/project-scope', params: { project: '$urlParam.project' } });
+		expect(asRecord(sources.projectHeader)).toEqual({ $type: 'http', url: '/api/slots/queue:project-header' });
 	});
 
 	it('embeds the ExtensionSlot once, shown only for a known project', () => {

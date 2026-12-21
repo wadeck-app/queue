@@ -1,7 +1,8 @@
 # Needs a shell built with dsl-ui and dsl-renderer >= 2026.10.14-094 (urlParam pagination, row expansion); maxHeight needs >= 2026.10.17-095.
 $sources:
   history:
-    url: GET /api/modules/queue/history
+    $type: http
+    url: /api/modules/queue/history
     params:
       page: $urlParam.page
       limit: $urlParam.size
@@ -10,18 +11,22 @@ $sources:
       status: $urlParam.status
       project: $urlParam.project
   projects:
-    url: GET /api/modules/queue/projects
+    $type: http
+    url: /api/modules/queue/projects
   # The project the page is scoped to by ?project=, and the contributions of other modules to queue:project-header (an empty list when nobody contributes)
   projectScope:
-    url: GET /api/modules/queue/project-scope
+    $type: http
+    url: /api/modules/queue/project-scope
     params:
       project: $urlParam.project
   projectHeader:
-    url: GET /api/slots/queue:project-header
+    $type: http
+    url: /api/slots/queue:project-header
 
 # {eventId} is the event id of the clicked row (the renderer percent-encodes it). The replay runs the subscribers again.
 $actions:
   replayEvent:
+    $type: http
     url: POST /api/modules/queue/history/{eventId}/replay
     confirm: Replay this event? Its subscribers run again with the recorded payload.
     successMessage: Replay started

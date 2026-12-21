@@ -1,28 +1,35 @@
 $sources:
   dlq:
-    url: GET /api/modules/queue/dlq
+    $type: http
+    url: /api/modules/queue/dlq
     params:
       project: $urlParam.project
   projects:
-    url: GET /api/modules/queue/projects
+    $type: http
+    url: /api/modules/queue/projects
   daemon:
-    url: GET /api/modules/queue/daemon
+    $type: http
+    url: /api/modules/queue/daemon
   # The project the page is scoped to by ?project=, and the contributions of other modules to queue:project-header (an empty list when nobody contributes)
   projectScope:
-    url: GET /api/modules/queue/project-scope
+    $type: http
+    url: /api/modules/queue/project-scope
     params:
       project: $urlParam.project
   projectHeader:
-    url: GET /api/slots/queue:project-header
+    $type: http
+    url: /api/slots/queue:project-header
 
 # {id} is the id of the clicked row (the renderer percent-encodes it).
 $actions:
   replayEntry:
+    $type: http
     url: POST /api/modules/queue/dlq/{id}/replay
     successMessage: Replay started
     errorPrefix: Could not replay
     reloadSources: true
   clearEntry:
+    $type: http
     url: POST /api/modules/queue/dlq/{id}/clear
     confirm: Remove this entry from the dead-letter queue? It cannot be recovered.
     successMessage: Entry removed

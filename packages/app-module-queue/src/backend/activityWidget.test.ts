@@ -14,8 +14,8 @@ const charts = items.filter((item) => item['$type'] === 'Chart');
 describe('activity-widget.yaml', () => {
   it('reads the activity route and the series route', () => {
     const sources = doc['$sources'] as Record<string, Node>;
-    expect(sources['activity']?.['url']).toBe('GET /api/modules/queue/activity');
-    expect(sources['series']?.['url']).toBe('GET /api/modules/queue/activity/series');
+    expect(sources['activity']?.['url']).toBe('/api/modules/queue/activity');
+    expect(sources['series']?.['url']).toBe('/api/modules/queue/activity/series');
   });
 
   // `items` is the key the stack reads (a `children` key renders blank)

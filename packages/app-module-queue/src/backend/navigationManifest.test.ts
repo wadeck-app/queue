@@ -36,7 +36,7 @@ describe('the relay badge in the navbar slot (next to the orchestrator job count
 
   it('shows "Relay connected" or "Relay disconnected" from the relay route, coloured by its tone', () => {
     const view = yaml.load(readFileSync(join(root, 'src/dsl-views/relay-badge.yaml'), 'utf-8')) as Node;
-    expect((view['$sources'] as Record<string, Node>)['relay']?.['url']).toBe('GET /api/modules/queue/relay');
+    expect((view['$sources'] as Record<string, Node>)['relay']?.['url']).toBe('/api/modules/queue/relay');
     expect(view['$type']).toBe('Badge');
     expect(view['label']).toBe('$sources.relay.label');
     expect(view['variant']).toBe('$sources.relay.tone');

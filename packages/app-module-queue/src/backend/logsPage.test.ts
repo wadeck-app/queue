@@ -15,7 +15,7 @@ const bar = sections.find((section) => section['$type'] === 'HorizontalStack' &&
 describe('logs-page.yaml', () => {
   it('sends the filters of the URL to the route', () => {
     const source = (doc['$sources'] as Record<string, Node>)['logs'] as { url: string; params: Record<string, string> };
-    expect(source.url).toBe('GET /api/modules/queue/logs');
+    expect(source.url).toBe('/api/modules/queue/logs');
     expect(source.params).toEqual({ limit: '$urlParam.size', date: '$urlParam.date', outcome: '$urlParam.outcome', event: '$urlParam.event' });
   });
 

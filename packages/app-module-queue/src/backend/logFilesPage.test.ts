@@ -27,7 +27,7 @@ function rowActions(table: { columns: Node[] }): Array<Record<string, unknown>> 
 
 describe('log-files-page.yaml', () => {
   it('reads the log-files route and names no other source (no index access: the DSL renders nothing for sections[0])', () => {
-    expect((doc['$sources'] as Record<string, { url: string }>)['files']?.url).toBe('GET /api/modules/queue/log-files');
+    expect((doc['$sources'] as Record<string, { url: string }>)['files']?.url).toBe('/api/modules/queue/log-files');
     expect(readFileSync(join(here, '../dsl-views/log-files-page.yaml'), 'utf-8')).not.toMatch(/\[\d+\]/);
   });
 

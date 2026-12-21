@@ -14,7 +14,7 @@ describe('top-events-widget.yaml', () => {
   const doc = load('top-events-widget.yaml');
 
   it('is a table of the events pushed most in the last 24 h, from the breakdown route', () => {
-    expect((doc['$sources'] as Record<string, Node>)['breakdown']?.['url']).toBe('GET /api/modules/queue/breakdown');
+    expect((doc['$sources'] as Record<string, Node>)['breakdown']?.['url']).toBe('/api/modules/queue/breakdown');
     const [table, other] = doc['items'] as Node[];
     expect(table).toMatchObject({ $type: 'DataTable', fill: true, rows: '$sources.breakdown.topEvents' });
     expect(columnKeys(table!)).toEqual(['event', 'count']);
@@ -57,7 +57,7 @@ describe('status-widget.yaml', () => {
     expect(doc['$type']).toBe('HorizontalStack');
     expect(tiles.length).toBeLessThanOrEqual(3);
     expect(tiles.map((tile) => tile['value'])).toEqual(['$sources.status.pendingCount', '$sources.pending.awaitingRetry', '$sources.status.dlqCount']);
-    expect((doc['$sources'] as Record<string, Node>)['pending']?.['url']).toBe('GET /api/modules/queue/pending');
+    expect((doc['$sources'] as Record<string, Node>)['pending']?.['url']).toBe('/api/modules/queue/pending');
   });
 });
 
@@ -79,7 +79,7 @@ describe('overview-page.yaml', () => {
 
   it('reads one source for the whole page, with the period of the URL', () => {
     const overview = (doc['$sources'] as Record<string, Node>)['overview'] as { url: string; params: Record<string, string> };
-    expect(overview.url).toBe('GET /api/modules/queue/overview');
+    expect(overview.url).toBe('/api/modules/queue/overview');
     expect(overview.params).toEqual({ range: '$urlParam.range' });
   });
 
@@ -174,7 +174,7 @@ describe('dlq-page.yaml', () => {
     expect(select['$type']).toBe('CompactSelect');
     expect(select['options']).toBe('$sources.projects.options');
     expect((sources['dlq']?.['params'] as Node)['project']).toBe('$urlParam.project');
-    expect(sources['projects']?.['url']).toBe('GET /api/modules/queue/projects');
+    expect(sources['projects']?.['url']).toBe('/api/modules/queue/projects');
   });
 
   it('confirms before dropping an entry and says what happened, on success and on failure', () => {

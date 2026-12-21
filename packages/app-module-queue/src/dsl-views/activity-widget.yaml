@@ -1,8 +1,10 @@
 $sources:
   activity:
-    url: GET /api/modules/queue/activity
+    $type: http
+    url: /api/modules/queue/activity
   series:
-    url: GET /api/modules/queue/activity/series
+    $type: http
+    url: /api/modules/queue/activity/series
 
 # Chosen among the A/B variants of 5b6f846: the three counts in one row, each chart under a caption that says what it plots.
 # variant and yFormat need dsl-ui >= 2026.10.19-117. An older shell draws full charts (hence 80 px), with black bars when a series

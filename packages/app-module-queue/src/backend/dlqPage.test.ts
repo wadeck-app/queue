@@ -13,14 +13,14 @@ const sections = doc['sections'] as Node[];
 describe('dlq-page.yaml', () => {
   it('is a PageContent whose table lists the entries of the dlq route', () => {
     expect(doc['$type']).toBe('PageContent');
-    expect(sources['dlq']).toEqual({ url: 'GET /api/modules/queue/dlq', params: { project: '$urlParam.project' } });
+    expect(sources['dlq']).toEqual({ $type: 'http', url: '/api/modules/queue/dlq', params: { project: '$urlParam.project' } });
     expect(sections.find((section) => section['$type'] === 'DataTable')?.['rows']).toBe('$sources.dlq.entries');
   });
 
   it('offers the registered projects, only when there are some, through the project URL param', () => {
     const select = sections.find((section) => section['$type'] === 'CompactSelect');
     expect(select).toMatchObject({ urlParam: 'project', options: '$sources.projects.options', $if: '$sources.projects.options.length' });
-    expect(sources['projects']?.url).toBe('GET /api/modules/queue/projects');
+    expect(sources['projects']?.url).toBe('/api/modules/queue/projects');
   });
 
   it('offers a replay and a clear action per row, each calling its DLQ route with the row id', () => {
@@ -31,8 +31,8 @@ describe('dlq-page.yaml', () => {
 
   describe('project header (slot queue:project-header)', () => {
     it('reads the project of the URL through the project-scope route and the contributions through the slot route', () => {
-      expect(sources['projectScope']).toEqual({ url: 'GET /api/modules/queue/project-scope', params: { project: '$urlParam.project' } });
-      expect(sources['projectHeader']).toEqual({ url: 'GET /api/slots/queue:project-header' });
+      expect(sources['projectScope']).toEqual({ $type: 'http', url: '/api/modules/queue/project-scope', params: { project: '$urlParam.project' } });
+      expect(sources['projectHeader']).toEqual({ $type: 'http', url: '/api/slots/queue:project-header' });
     });
 
     it('embeds the ExtensionSlot once, shown only for a known project', () => {

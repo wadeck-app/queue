@@ -15,7 +15,7 @@ const doc = yaml.load(readFileSync(join(dirname(fileURLToPath(import.meta.url)),
  */
 describe('relay-badge.yaml', () => {
   it('reads the relay route, polled', () => {
-    expect(doc['$sources']).toEqual({ relay: { url: 'GET /api/modules/queue/relay', poll: '30s' } });
+    expect(doc['$sources']).toEqual({ relay: { $type: 'http', url: '/api/modules/queue/relay', poll: '30s' } });
   });
 
   it('is shown only when the route answered a label: it is bound to the very field it displays', () => {

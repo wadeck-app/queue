@@ -1,6 +1,7 @@
 $sources:
   outcomes:
-    url: GET /api/modules/queue/outcomes
+    $type: http
+    url: /api/modules/queue/outcomes
 
 # Chosen among the A/B variants of 5b6f846: one row of three tiles under a caption that says the period. variant and yFormat need
 # dsl-ui >= 2026.10.19-117.

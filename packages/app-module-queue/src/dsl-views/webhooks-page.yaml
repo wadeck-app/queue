@@ -1,8 +1,10 @@
 $sources:
   webhooks:
-    url: GET /api/modules/queue/relay/webhooks
+    $type: http
+    url: /api/modules/queue/relay/webhooks
   deliveries:
-    url: GET /api/modules/queue/relay/deliveries
+    $type: http
+    url: /api/modules/queue/relay/deliveries
 
 $type: PageContent
 sections:

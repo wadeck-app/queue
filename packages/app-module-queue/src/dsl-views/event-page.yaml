@@ -2,7 +2,8 @@
 # Reached by link only (/events/<event name>), from the Events list, History, Subscribers and the Overview.
 $sources:
   event:
-    url: GET /api/modules/queue/events/detail
+    $type: http
+    url: /api/modules/queue/events/detail
     params:
       name: $route.name
 
@@ -14,11 +15,13 @@ $vars:
 # $validated: the push button is enabled only while the current text is the one that was validated, successfully. The push route validates again.
 $actions:
   validatePayload:
+    $type: http
     url: POST /api/modules/queue/events/{name}/validate-payload
     resultKey: validation
     requestKey: validated
     errorPrefix: Could not validate the payload
   pushTest:
+    $type: http
     url: POST /api/modules/queue/events/{name}/push-test
     confirm: Push this event with its example payload? It runs the real subscribers of this event.
     successMessage: Test event pushed

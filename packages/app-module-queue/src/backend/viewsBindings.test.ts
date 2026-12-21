@@ -53,8 +53,14 @@ const EXPECTED: Record<string, { sources: Record<string, string>; actions: Recor
 };
 
 const load = (file: string): Node => yaml.load(readFileSync(join(viewsDir, file), 'utf-8')) as Node;
-const urlsOf = (block: unknown): Record<string, string> =>
-  Object.fromEntries(Object.entries((block ?? {}) as Record<string, { url: string }>).map(([name, spec]) => [name, spec.url]));
+// Every entry names its type (the untyped url form was removed from dsl-renderer): `$type: http`. A source is read with GET, its url carries no method; an action's url starts with its method.
+const urlsOf = (block: unknown, prefix: string): Record<string, string> =>
+  Object.fromEntries(
+    Object.entries((block ?? {}) as Record<string, { $type?: string; url: string }>).map(([name, spec]) => {
+      expect(spec.$type, `${name} must be $type: http`).toBe('http');
+      return [name, `${prefix}${spec.url}`];
+    }),
+  );
 
 describe('each view calls the routes it was designed for', () => {
   it('lists every view file: a new view must be added to the table above', () => {
@@ -63,8 +69,8 @@ describe('each view calls the routes it was designed for', () => {
 
   it.each(Object.entries(EXPECTED))('%s', (file, expected) => {
     const doc = load(file);
-    expect(urlsOf(doc['$sources'])).toEqual(expected.sources);
-    expect(urlsOf(doc['$actions'])).toEqual(expected.actions);
+    expect(urlsOf(doc['$sources'], 'GET ')).toEqual(expected.sources);
+    expect(urlsOf(doc['$actions'], '')).toEqual(expected.actions);
   });
 });
 

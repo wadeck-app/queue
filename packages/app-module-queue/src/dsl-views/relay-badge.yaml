@@ -1,6 +1,7 @@
 $sources:
   relay:
-    url: GET /api/modules/queue/relay
+    $type: http
+    url: /api/modules/queue/relay
     poll: 30s
 
 # The navbar slot, next to the "N jobs" figures of the orchestrator module: the relay is either connected or it is not. The tone is

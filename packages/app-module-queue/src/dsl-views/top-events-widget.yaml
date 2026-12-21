@@ -1,6 +1,7 @@
 $sources:
   breakdown:
-    url: GET /api/modules/queue/breakdown
+    $type: http
+    url: /api/modules/queue/breakdown
 
 # The table fills the tile and scrolls inside it (fill); under it, what the top leaves out, with the way to all of it.
 $type: VerticalStack

@@ -1,10 +1,12 @@
 $sources:
   subscribers:
-    url: GET /api/modules/queue/subscribers
+    $type: http
+    url: /api/modules/queue/subscribers
     params:
       cwd: $urlParam.cwd
   breakdown:
-    url: GET /api/modules/queue/breakdown
+    $type: http
+    url: /api/modules/queue/breakdown
 
 $type: PageContent
 sections:

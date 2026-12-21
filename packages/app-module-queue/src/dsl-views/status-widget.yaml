@@ -1,8 +1,10 @@
 $sources:
   status:
-    url: GET /api/modules/queue/status
+    $type: http
+    url: /api/modules/queue/status
   pending:
-    url: GET /api/modules/queue/pending
+    $type: http
+    url: /api/modules/queue/pending
 
 # Each tile leads to the page where its events can be dealt with (drill-down). One row of three small tiles (a dashboard cell is about 270 px wide: more than three would wrap their labels). Chosen among
 # the A/B variants of 5b6f846. "Retry" counts the events that failed an attempt and wait for a retry (Queue Pending page); the

@@ -1,6 +1,7 @@
 $sources:
   logs:
-    url: GET /api/modules/queue/logs
+    $type: http
+    url: /api/modules/queue/logs
     params:
       limit: $urlParam.size
       date: $urlParam.date
