@@ -179,10 +179,31 @@ jobs:
                   test "$(uname -s)-$(uname -m)" = "Darwin-arm64" || { echo "expected an Apple silicon runner, got $(uname -s)-$(uname -m): the shim run tests would be skipped" >&2; exit 1; }
                   npm test --workspace=packages/queue-cli -- src/cli/binShim.template.test.ts src/cli/binShim.wait.integration.test.ts
 
+    # A matrix leg that never gets a runner (macOS: the job never starts and ends `cancelled` after 15 minutes) must not block the publish: at least one leg of each
+    # matrix passes and none fails (shared action of ci-templates, one step per matrix; a real failure still blocks).
+    gate:
+        needs: [sdk-cross-platform, packages-cross-platform]
+        if: ${{ !cancelled() }}
+        runs-on: ubuntu-latest
+        permissions:
+            actions: read
+        steps:
+            - uses: wadeck-app/ci-templates/.github/actions/matrix-gate@main
+              with:
+                  job: sdk-cross-platform
+            - uses: wadeck-app/ci-templates/.github/actions/matrix-gate@main
+              with:
+                  job: packages-cross-platform
+
     publish:
-        needs: [build-and-test, sdk-cross-platform, core-cli-windows, packages-cross-platform, shim-macos]
-        # Only main publishes, whether the run comes from a push or a manual dispatch (a dispatch on a branch or a tag must not publish)
-        if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        needs: [build-and-test, core-cli-windows, gate, shim-macos]
+        # Only main publishes, whether the run comes from a push or a manual dispatch (a dispatch on a branch or a tag must not publish).
+        # !cancelled() because shim-macos (one job, no matrix) may end `cancelled` with no macOS runner: that is tolerated, a `failure` of it is not; the other
+        # jobs must be a success (the matrices through `gate`).
+        if: >-
+            ${{ !cancelled() && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+            && needs.build-and-test.result == 'success' && needs.core-cli-windows.result == 'success' && needs.gate.result == 'success'
+            && needs.shim-macos.result != 'failure' }}
         runs-on: ubuntu-latest
         outputs:
             version: ${{ steps.version.outputs.version }}
