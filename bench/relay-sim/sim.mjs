@@ -35,11 +35,15 @@ export const PARAMS = {
   wake: true,
   // assumed: a sleeping machine that nobody wakes wakes up by itself (its user) this long after the start; used when the approach has wake `off` or `listeners`
   selfWakeMs: 1_800_000,
+  // v5, assumed: a HUMAN-DRIVEN sleeper is opened by its user at a uniform random time in [humanMinMs, humanMaxMs] after the start (5 min to 8 h) and stays awake humanSessionMs
+  humanMinMs: 300_000,
+  humanMaxMs: 28_800_000,
+  humanSessionMs: 1_800_000,
 };
 
 /** The assumed/measured status of every parameter, for the report. */
 export const PARAM_SOURCE = {
-  latMinMs: 'assumed', latMaxMs: 'assumed', wakeMs: 'measured (thinkcentre 7.9 s)', timeoutMs: 'measured (code)', loss: 'assumed', ack: 'assumed', failMs: 'assumed', idleSleepMs: 'assumed', gapMs: 'assumed', hopCap: 'assumed', gossipK: 'assumed', staggerMs: 'assumed', restartMs: 'assumed', wake: 'by design',
+  latMinMs: 'assumed', latMaxMs: 'assumed', wakeMs: 'measured (thinkcentre 7.9 s)', timeoutMs: 'measured (code)', loss: 'assumed', ack: 'assumed', failMs: 'assumed', idleSleepMs: 'assumed', gapMs: 'assumed', hopCap: 'assumed', gossipK: 'assumed', staggerMs: 'assumed', restartMs: 'assumed', selfWakeMs: 'assumed (v4 only, rejected by the user)', humanMinMs: 'assumed', humanMaxMs: 'assumed', humanSessionMs: 'assumed', wake: 'by design',
 };
 
 /**
@@ -124,13 +128,23 @@ export const SCENARIOS = {
   // v4: a sleeping machine that is NOT a registered listener (nobody wakes it), alone and with 20 events during its sleep
   S2N: { title: 'one sleeping machine that is not a registered listener, one event', seeds: 200, setup: (n) => sleepy(last(n), undefined, false), events: () => [ev(0, 0, 'e1')] },
   S2N20: { title: 'one sleeping machine that is not a registered listener, 20 events during its sleep (one every 30 s)', seeds: 100, setup: (n) => sleepy(last(n), undefined, false), events: () => Array.from({ length: 20 }, (_, i) => ev(i * 30_000, 0, `e${i}`)) },
+  // v5: the two kinds of sleeper of the user's network, 20 events (one every 30 s) during the first 10 minutes. PASSIVE never wakes by itself; HUMAN-DRIVEN wakes when its user opens it (random time).
+  P1: { title: 'PASSIVE sleeper, not a registered listener, 20 events', seeds: 200, setup: (n) => sleepy(last(n), undefined, false, 'passive'), events: () => twenty() },
+  P2: { title: 'PASSIVE sleeper, registered listener, 20 events', seeds: 200, setup: (n) => sleepy(last(n), undefined, true, 'passive'), events: () => twenty() },
+  H1: { title: 'HUMAN-DRIVEN sleeper, not a registered listener, 20 events', seeds: 200, setup: (n) => sleepy(last(n), undefined, false, 'human'), events: () => twenty() },
+  H2: { title: 'HUMAN-DRIVEN sleeper, registered listener, 20 events', seeds: 200, setup: (n) => sleepy(last(n), undefined, true, 'human'), events: () => twenty() },
+  P3: { title: 'PASSIVE sleeper, registered listener, 20 events one every 5 minutes (it falls asleep between them)', seeds: 200, setup: (n) => sleepy(last(n), undefined, true, 'passive'), events: () => Array.from({ length: 20 }, (_, i) => ev(i * 300_000, 0, `e${i}`)) },
   S8: { title: 'burst: 1000 events in 10 s, one sleeping machine', seeds: 5, setup: (n) => sleepy(last(n)), events: () => Array.from({ length: 1000 }, (_, i) => ev(i * 10, 0, `e${i}`)) },
 };
 
-function sleepy(node, wakeMs, listener = true) {
+const twenty = () => Array.from({ length: 20 }, (_, i) => ev(i * 30_000, 0, `e${i}`));
+
+/** `kind`: `passive` (never wakes by itself), `human` (its user wakes it at a random time), absent (v4: wakes by itself after selfWakeMs, a rejected assumption). */
+function sleepy(node, wakeMs, listener = true, kind = undefined) {
   node.sleepy = true;
   node.state = 'asleep';
   node.listener = listener;
+  node.kind = kind;
   if (wakeMs !== undefined) {
     node.wakeMs = wakeMs;
   }
@@ -466,15 +480,18 @@ export function runOne(c, scenarioId, seed, P = PARAMS) {
   // v4: a sleeper nobody woke is woken by its user after selfWakeMs; with catch-up `pull` it then asks one awake peer for what it missed (a request and an answer)
   if (c.wake === 'off' || c.wake === 'listeners') {
     for (const t of nodes) {
-      if (!t.sleepy) {
+      if (!t.sleepy || t.kind === 'passive') {
         continue;
       }
-      at(P.selfWakeMs, () => {
-        if (t.state !== 'asleep') {
+      const human = t.kind === 'human';
+      const wakeAt = human ? P.humanMinMs + (P.humanMaxMs - P.humanMinMs) * rand('human', t.i) : P.selfWakeMs;
+      at(wakeAt, () => {
+        // A human opens the machine even if a sender woke it earlier: the session lasts humanSessionMs
+        if (human ? t.state === 'dead' || t.state === 'offline' || t.state === 'waking' : t.state !== 'asleep') {
           return;
         }
         t.state = 'awake';
-        t.lastAct = now;
+        t.lastAct = human ? now + P.humanSessionMs - P.idleSleepMs : now;
         armSleep(t);
         if (c.catchup !== 'pull') {
           return;
@@ -558,8 +575,19 @@ export function runOne(c, scenarioId, seed, P = PARAMS) {
     }
   }
   const lgCount = t0.size;
+  // The last machine (the sleeper in the v5 scenarios): how many events it got and how long after their entry
+  let lastRecv = 0;
+  let lastLatSum = 0;
+  for (const [lg, start] of t0) {
+    const rec = nodes[N - 1].lg.get(lg);
+    if (rec !== undefined) {
+      lastRecv++;
+      lastLatSum += rec.t - start;
+    }
+  }
   return {
     key: cfgKey(c), scenario: scenarioId, nodes: N, seed,
+    lastRecv, lastLatMs: lastRecv === 0 ? null : lastLatSum / lastRecv,
     dupCons, dupWire: st.dupWire, missed, anyMiss: missed > 0 ? 1 : 0,
     msgsPerEvent: st.msgs / lgCount, pulls: st.pulls, wakes: st.wakes, extraWakes: st.extraWakes, dlq: st.dlq, hopViol: st.hopViol,
     latMs: latN === 0 ? null : latSum / latN, dedupePeak: Math.max(...nodes.map((n) => n.ids.size)), markerBytesMax: st.markerMax, endMs: now,
