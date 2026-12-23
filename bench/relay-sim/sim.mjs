@@ -31,8 +31,10 @@ export const PARAMS = {
   staggerMs: 2_000,
   // assumed: a crashed daemon is back after this long and resumes its pending deliveries from the WAL (scenario S7w)
   restartMs: 120_000,
-  // a sleeping machine is woken by the sender (`machine run` does it); false = nobody wakes it
+  // v3 compatibility: false forces "nobody wakes a sleeper" whatever the approach says
   wake: true,
+  // assumed: a sleeping machine that nobody wakes wakes up by itself (its user) this long after the start; used when the approach has wake `off` or `listeners`
+  selfWakeMs: 1_800_000,
 };
 
 /** The assumed/measured status of every parameter, for the report. */
@@ -83,7 +85,12 @@ export function combos() {
   return out;
 }
 
-export const cfgKey = (c) => `${c.send}/${c.forward}/${c.marker}/${c.delay}/r${c.retry}${c.dedupe ? '' : '/no-dedupe'}`;
+/**
+ * Added in v4 (absent in v3, where every sleeper was woken):
+ *  wake:    `off` (default of v4: nobody is woken), `listeners` (only machines registered as active listeners are woken by a sender), `all` (v3: every sleeper).
+ *  catchup: `none`, or `pull` (a machine that wakes up by itself asks one awake peer for the events it missed: 2 messages).
+ */
+export const cfgKey = (c) => `${c.send}/${c.forward}/${c.marker}/${c.delay}/r${c.retry}${c.dedupe ? '' : '/no-dedupe'}${c.wake === undefined ? '' : `/w:${c.wake}`}${c.catchup === undefined ? '' : `/c:${c.catchup}`}`;
 
 /** A short keyword name for the approach part of a row (retry is its own column). */
 export function cfgName(c) {
@@ -114,12 +121,16 @@ export const SCENARIOS = {
   S6: { title: 'one machine (the last) is off for the whole window', seeds: 200, setup: (n) => { last(n).state = 'offline'; }, events: () => [ev(0, 0, 'e1')] },
   S7: { title: 'entry machine dies for good right after its first send', seeds: 200, originDies: 0, events: () => [ev(0, 0, 'e1')] },
   S7w: { title: 'entry machine dies right after its first send, is back after 120 s and resumes its pending deliveries from the WAL', seeds: 200, originDies: 0, originRestart: true, events: () => [ev(0, 0, 'e1')] },
+  // v4: a sleeping machine that is NOT a registered listener (nobody wakes it), alone and with 20 events during its sleep
+  S2N: { title: 'one sleeping machine that is not a registered listener, one event', seeds: 200, setup: (n) => sleepy(last(n), undefined, false), events: () => [ev(0, 0, 'e1')] },
+  S2N20: { title: 'one sleeping machine that is not a registered listener, 20 events during its sleep (one every 30 s)', seeds: 100, setup: (n) => sleepy(last(n), undefined, false), events: () => Array.from({ length: 20 }, (_, i) => ev(i * 30_000, 0, `e${i}`)) },
   S8: { title: 'burst: 1000 events in 10 s, one sleeping machine', seeds: 5, setup: (n) => sleepy(last(n)), events: () => Array.from({ length: 1000 }, (_, i) => ev(i * 10, 0, `e${i}`)) },
 };
 
-function sleepy(node, wakeMs) {
+function sleepy(node, wakeMs, listener = true) {
   node.sleepy = true;
   node.state = 'asleep';
+  node.listener = listener;
   if (wakeMs !== undefined) {
     node.wakeMs = wakeMs;
   }
@@ -212,10 +223,10 @@ export function runOne(c, scenarioId, seed, P = PARAMS) {
   const at = (t, fn) => heap.push(t, fn);
   const rand = (...k) => hash(seed, ...k);
   const nodes = Array.from({ length: N }, (_, i) => ({
-    i, state: 'awake', sleepy: false, wakeMs: P.wakeMs, wakeEnd: 0, ids: new Set(), lg: new Map(), lastAct: 0, sleepTimer: false, conf: new Map(), known: new Map(), resume: [],
+    i, state: 'awake', sleepy: false, wakeMs: P.wakeMs, wakeEnd: 0, ids: new Set(), lg: new Map(), lastAct: 0, sleepTimer: false, conf: new Map(), known: new Map(), resume: [], lgOf: new Map(),
   }));
   scn.setup?.(nodes);
-  const st = { msgs: 0, dupWire: 0, wakes: 0, extraWakes: 0, dlq: 0, hopViol: 0, markerMax: 0 };
+  const st = { pulls: 0, msgs: 0, dupWire: 0, wakes: 0, extraWakes: 0, dlq: 0, hopViol: 0, markerMax: 0 };
   const maxAttempts = c.retry + 1;
   // Ring and random forwards stop only at the dedupe set, so their hop count is bounded by the mesh size
   const hopCap = c.forward === 'ring' || c.forward === 'ring2' || c.forward === 'random' ? Math.max(P.hopCap, N) : P.hopCap;
@@ -280,7 +291,10 @@ export function runOne(c, scenarioId, seed, P = PARAMS) {
     st.msgs++;
     const t = nodes[d.to];
     const sendT = now;
-    if (t.state === 'dead' || t.state === 'offline' || (t.state === 'asleep' && !P.wake)) {
+    // Nobody wakes a sleeper unless the approach says so: `all` (v3), or `listeners` for a machine registered as an active listener
+    const wakeMode = P.wake === false ? 'off' : (c.wake ?? 'all');
+    const canWake = wakeMode === 'all' || (wakeMode === 'listeners' && t.listener === true);
+    if (t.state === 'dead' || t.state === 'offline' || (t.state === 'asleep' && !canWake)) {
       retry(d, P.failMs);
       return;
     }
@@ -427,6 +441,7 @@ export function runOne(c, scenarioId, seed, P = PARAMS) {
       st.hopViol++;
     }
     t.ids.add(m.id);
+    t.lgOf.set(m.id, m.lg);
     consume(t, m.lg);
     if (c.forward === 'cover' && c.delay === 'stagger') {
       // Rank in ring order from the entry machine: the machine after it forwards first, the others wait to be told that they are covered
@@ -448,6 +463,42 @@ export function runOne(c, scenarioId, seed, P = PARAMS) {
     forward(t, m, d.from);
   };
 
+  // v4: a sleeper nobody woke is woken by its user after selfWakeMs; with catch-up `pull` it then asks one awake peer for what it missed (a request and an answer)
+  if (c.wake === 'off' || c.wake === 'listeners') {
+    for (const t of nodes) {
+      if (!t.sleepy) {
+        continue;
+      }
+      at(P.selfWakeMs, () => {
+        if (t.state !== 'asleep') {
+          return;
+        }
+        t.state = 'awake';
+        t.lastAct = now;
+        armSleep(t);
+        if (c.catchup !== 'pull') {
+          return;
+        }
+        const peer = pickRandom(peersOf(t.i), N, 'pull', t.i).map((j) => nodes[j]).find((p) => p.state === 'awake');
+        if (peer === undefined) {
+          return;
+        }
+        st.msgs += 2;
+        st.pulls++;
+        const lat = P.latMinMs + (P.latMaxMs - P.latMinMs) * rand('lat', 'pull', t.i);
+        at(now + 2 * lat, () => {
+          for (const id of peer.ids) {
+            if (!t.ids.has(id)) {
+              t.ids.add(id);
+              // The lg of a pulled event is the id of the peer's record
+              consume(t, peer.lgOf.get(id));
+            }
+          }
+        });
+      });
+    }
+  }
+
   const events = scn.events();
   const t0 = new Map();
   for (const e of events) {
@@ -462,6 +513,7 @@ export function runOne(c, scenarioId, seed, P = PARAMS) {
         return;
       }
       o.ids.add(e.id);
+      o.lgOf.set(e.id, e.lg);
       consume(o, e.lg);
       const base = { id: e.id, lg: e.lg, org: e.origin, hops: 0, seen: new Set([e.origin]) };
       if (c.delay === 'stagger') {
@@ -509,7 +561,7 @@ export function runOne(c, scenarioId, seed, P = PARAMS) {
   return {
     key: cfgKey(c), scenario: scenarioId, nodes: N, seed,
     dupCons, dupWire: st.dupWire, missed, anyMiss: missed > 0 ? 1 : 0,
-    msgsPerEvent: st.msgs / lgCount, wakes: st.wakes, extraWakes: st.extraWakes, dlq: st.dlq, hopViol: st.hopViol,
+    msgsPerEvent: st.msgs / lgCount, pulls: st.pulls, wakes: st.wakes, extraWakes: st.extraWakes, dlq: st.dlq, hopViol: st.hopViol,
     latMs: latN === 0 ? null : latSum / latN, dedupePeak: Math.max(...nodes.map((n) => n.ids.size)), markerBytesMax: st.markerMax, endMs: now,
   };
 }
