@@ -1,9 +1,9 @@
 // Runs the relay simulation: node bench/relay-sim/run.mjs [--budget-s 600] [--out <dir>] [--sens]
-// One process, one thread, no network. Stops before the full set if the projected time is over the budget.
+// One process, one thread, no network. Probes the cost first and stops if it is over the budget, or if the real run goes past 10x its own projection.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { PARAMS, SCENARIOS, VARIANTS, runOne } from './sim.mjs';
+import { PARAMS, SCENARIOS, VARIANTS, VARIANT_INFO, runOne } from './sim.mjs';
 
 const args = process.argv.slice(2);
 const opt = (name, fallback) => {
@@ -13,55 +13,61 @@ const opt = (name, fallback) => {
 const budgetS = Number(opt('--budget-s', '600'));
 const outDir = opt('--out', fileURLToPath(new URL('./results', import.meta.url)));
 const sens = args.includes('--sens');
+const SIZES = [3, 5, 8];
 if (!Number.isFinite(budgetS) || budgetS <= 0) {
   throw new Error(`--budget-s must be a positive number of seconds, got ${opt('--budget-s')}`);
 }
 mkdirSync(outDir, { recursive: true });
 
-const now = () => Number(process.hrtime.bigint()) / 1e9;
+const clock = () => Number(process.hrtime.bigint()) / 1e9;
+const withNodes = (nodes, extra = {}) => ({ ...PARAMS, nodes, ...extra });
 
 // Determinism: the same triple must give the same metrics
-const a = JSON.stringify(runOne('A2', 'S2', 7));
-const b = JSON.stringify(runOne('A2', 'S2', 7));
+const a = JSON.stringify(runOne('D5', 'S7w', 7, withNodes(5)));
+const b = JSON.stringify(runOne('D5', 'S7w', 7, withNodes(5)));
 if (a !== b) {
   throw new Error(`the simulation is not deterministic:\n${a}\n${b}`);
 }
 
-// Timing probe: S1 on every variant x 200 seeds, then S8 on one seed per variant
-let t = now();
-for (const v of VARIANTS) {
-  for (let s = 1; s <= SCENARIOS.S1.seeds; s++) {
-    runOne(v, 'S1', s);
+// Timing probe: 3 seeds of every (size, scenario, variant), extrapolated to the real seed counts
+let projected = 0;
+for (const n of SIZES) {
+  for (const [sid, scn] of Object.entries(SCENARIOS)) {
+    const t = clock();
+    const probeSeeds = sid === 'S8' ? 1 : 3;
+    for (const v of VARIANTS) {
+      for (let s = 1; s <= probeSeeds; s++) {
+        runOne(v, sid, s, withNodes(n));
+      }
+    }
+    projected += ((clock() - t) / probeSeeds) * scn.seeds;
   }
 }
-const s1 = now() - t;
-t = now();
-for (const v of VARIANTS) {
-  runOne(v, 'S8', 1);
-}
-const s8 = now() - t;
-const nScenarioSingle = Object.keys(SCENARIOS).filter((k) => k !== 'S8').length;
-const projected = s1 * nScenarioSingle + (s8 / VARIANTS.length) * VARIANTS.length * SCENARIOS.S8.seeds;
-console.log(`probe: S1 x ${VARIANTS.length} variants x ${SCENARIOS.S1.seeds} seeds = ${s1.toFixed(2)} s; S8 x ${VARIANTS.length} variants x 1 seed = ${s8.toFixed(2)} s; projected full set ${projected.toFixed(1)} s (budget ${budgetS} s)`);
+console.log(`probe: projected full set ${projected.toFixed(1)} s (budget ${budgetS} s, abort past ${(10 * projected).toFixed(0)} s)`);
 if (projected > budgetS) {
   throw new Error(`projected ${projected.toFixed(1)} s is over the budget of ${budgetS} s: stopped before the full set. Raise --budget-s only with the user's approval.`);
 }
 
 const rows = [];
-const started = now();
-for (const [sid, scn] of Object.entries(SCENARIOS)) {
-  for (const v of VARIANTS) {
-    for (let s = 1; s <= scn.seeds; s++) {
-      rows.push(runOne(v, sid, s));
+const started = clock();
+for (const n of SIZES) {
+  for (const [sid, scn] of Object.entries(SCENARIOS)) {
+    for (const v of VARIANTS) {
+      for (let s = 1; s <= scn.seeds; s++) {
+        rows.push(runOne(v, sid, s, withNodes(n)));
+      }
+      if (clock() - started > 10 * projected) {
+        throw new Error(`the run passed 10x its projection (${(10 * projected).toFixed(0)} s) at N=${n} ${sid} ${v}: stopped, no file written.`);
+      }
     }
   }
 }
-const elapsed = now() - started;
+const elapsed = clock() - started;
 
 // Sanity checks: a failure here is a bug of the model, never a result
 for (const r of rows) {
   if (r.variant !== 'A0' && r.scenario !== 'S4b' && r.dupCons !== 0) {
-    throw new Error(`model error: ${r.variant} ${r.scenario} seed ${r.seed} consumed an event ${r.dupCons + 1} times with a dedupe set`);
+    throw new Error(`model error: ${r.variant} ${r.scenario} N=${r.nodes} seed ${r.seed} consumed an event ${r.dupCons + 1} times with a dedupe set`);
   }
 }
 
@@ -74,39 +80,71 @@ const pct = (xs, p) => {
   return s[Math.min(s.length - 1, Math.ceil(p * s.length) - 1)];
 };
 const f = (x, d = 2) => (Number.isNaN(x) ? '-' : x.toFixed(d));
+const pick = (n, sid, v) => rows.filter((r) => r.nodes === n && r.scenario === sid && r.variant === v);
+const m = (n, sid, v, key) => mean(pick(n, sid, v).map((r) => r[key]));
+const missPct = (n, sid, v) => `${f(100 * m(n, sid, v, 'anyMiss'), 1)} %`;
+const latS = (n, sid, v) => f(mean(pick(n, sid, v).map((r) => r.latMs).filter((x) => x !== null)) / 1000);
 
-function table(rowsOfScenario) {
-  const head = '| variant | dup consumed (mean) | dup on wire (mean) | runs with a miss | missed (mean) | msgs/event | extra wakes | latency s mean / p95 | dedupe peak | marker B max | DLQ | re-forwarded |\n|---|---|---|---|---|---|---|---|---|---|---|---|';
+function detail(n, sid) {
+  const head = '| variant | consumed twice | wire dup | runs with a miss | missed | msgs/event | extra wakes | latency s mean / p95 | dedupe peak | marker B | DLQ |\n|---|---|---|---|---|---|---|---|---|---|---|';
   const lines = VARIANTS.map((v) => {
-    const r = rowsOfScenario.filter((x) => x.variant === v);
+    const r = pick(n, sid, v);
     const lat = r.map((x) => x.latMs).filter((x) => x !== null).map((x) => x / 1000);
-    return `| ${v} | ${f(mean(r.map((x) => x.dupCons)))} | ${f(mean(r.map((x) => x.dupWire)))} | ${f(100 * mean(r.map((x) => x.anyMiss)), 1)} % | ${f(mean(r.map((x) => x.missed)))} | ${f(mean(r.map((x) => x.msgsPerEvent)))} | ${f(mean(r.map((x) => x.extraWakes)))} | ${f(mean(lat))} / ${f(pct(lat, 0.95))} | ${Math.max(...r.map((x) => x.dedupePeak))} | ${Math.max(...r.map((x) => x.markerBytesMax))} | ${f(mean(r.map((x) => x.dlq)))} | ${f(mean(r.map((x) => x.hopViol)))} |`;
+    return `| ${v} | ${f(mean(r.map((x) => x.dupCons)))} | ${f(mean(r.map((x) => x.dupWire)))} | ${f(100 * mean(r.map((x) => x.anyMiss)), 1)} % | ${f(mean(r.map((x) => x.missed)))} | ${f(mean(r.map((x) => x.msgsPerEvent)))} | ${f(mean(r.map((x) => x.extraWakes)))} | ${f(mean(lat))} / ${f(pct(lat, 0.95))} | ${Math.max(...r.map((x) => x.dedupePeak))} | ${Math.max(...r.map((x) => x.markerBytesMax))} | ${f(mean(r.map((x) => x.dlq)))} |`;
   });
   return `${head}\n${lines.join('\n')}`;
 }
 
 const day = new Date().toISOString().slice(0, 10);
-let md = `# Relay simulation results (${day})\n\nGenerated by \`bench/relay-sim/run.mjs\`. ${rows.length} runs, ${elapsed.toFixed(1)} s on one thread. Parameters: \`${JSON.stringify(PARAMS)}\`. Raw rows: \`${day}_runs.jsonl\`.\n\nColumns: means over the seeds of a scenario; "runs with a miss" = share of runs where a reachable machine never got the event (the error rate); "missed" counts machine x event; latency = ingress to the last reachable machine; "re-forwarded" = an event forwarded again after the machine already had it (A0 only by design).\n`;
-for (const [sid, scn] of Object.entries(SCENARIOS)) {
-  md += `\n## ${sid}: ${scn.title} (${scn.seeds} seeds)\n\n${table(rows.filter((r) => r.scenario === sid))}\n`;
+let md = `# Relay simulation v2 results (${day})\n\nGenerated by \`bench/relay-sim/run.mjs\`. ${rows.length} runs, ${elapsed.toFixed(1)} s on one thread, machines N = ${SIZES.join(', ')}. Parameters: \`${JSON.stringify(PARAMS)}\` (\`nodes\` is swept). Raw rows: \`${day}_v2_runs.jsonl\`. Every variant keeps a local dedupe set (each machine consumes an event once) except A0.\n\n`;
+
+md += '## Variants\n\n| id | what it does |\n|---|---|\n';
+for (const v of VARIANTS) {
+  md += `| ${v} | ${VARIANT_INFO[v]} |\n`;
 }
 
-if (sens) {
-  md += '\n## Sensitivity: ack-loss rate (S1, S2, S6)\n';
-  for (const ack of [0, 0.02, 0.1]) {
-    const P = { ...PARAMS, ack };
-    const sr = [];
-    for (const sid of ['S1', 'S2', 'S6']) {
-      for (const v of VARIANTS) {
-        for (let s = 1; s <= SCENARIOS[sid].seeds; s++) {
-          sr.push(runOne(v, sid, s, P));
-        }
-      }
-    }
-    md += `\n### ack loss ${100 * ack} %\n\n${table(sr)}\n\n(S1, S2, S6 pooled)\n`;
+md += `\n## Recap (N = 5, 5 machines; means over the seeds)\n\nColumns: msgs/event and wire duplicates in S1 (all awake); consumed twice = mean over every scenario but S4b (the dedupe key is a design requirement there); miss = share of runs where a reachable machine never got the event, in S7 (ingress dies for good), S7w (ingress dies, WAL resume after 120 s), S3 (two machines wake late); DLQ = dead letters per event with one machine offline (S6); latency = ingress to the last machine, S1 / S3 (mean, seconds); memory = dedupe entries per machine in the 1000-event burst (S8) and the largest marker.\n\n`;
+md += '| variant | msgs/event S1 | wire dup S1 | consumed twice | miss S7 | miss S7w | miss S3 | DLQ S6 | latency S1 / S3 s | dedupe entries S8 | marker B max |\n|---|---|---|---|---|---|---|---|---|---|---|\n';
+for (const v of VARIANTS) {
+  const twice = mean(['S1', 'S2', 'S3', 'S4', 'S5', 'S6', 'S7', 'S7w', 'S8'].map((s) => m(5, s, v, 'dupCons')));
+  md += `| ${v} | ${f(m(5, 'S1', v, 'msgsPerEvent'))} | ${f(m(5, 'S1', v, 'dupWire'))} | ${f(twice)} | ${missPct(5, 'S7', v)} | ${missPct(5, 'S7w', v)} | ${missPct(5, 'S3', v)} | ${f(m(5, 'S6', v, 'dlq'))} | ${latS(5, 'S1', v)} / ${latS(5, 'S3', v)} | ${Math.max(...pick(5, 'S8', v).map((r) => r.dedupePeak))} | ${Math.max(...pick(5, 'S1', v).map((r) => r.markerBytesMax))} |\n`;
+}
+
+md += '\n## Scaling: msgs/event and wire duplicates in S1 (all awake), by number of machines\n\n| variant | N=3 msgs | N=3 dup | N=5 msgs | N=5 dup | N=8 msgs | N=8 dup |\n|---|---|---|---|---|---|---|\n';
+for (const v of VARIANTS) {
+  md += `| ${v} | ${SIZES.map((n) => `${f(m(n, 'S1', v, 'msgsPerEvent'))} | ${f(m(n, 'S1', v, 'dupWire'))}`).join(' | ')} |\n`;
+}
+md += '\n## Scaling: miss rate when the ingress dies for good (S7) / is back after 120 s (S7w), by number of machines\n\n| variant | N=3 S7 | N=3 S7w | N=5 S7 | N=5 S7w | N=8 S7 | N=8 S7w |\n|---|---|---|---|---|---|---|\n';
+for (const v of VARIANTS) {
+  md += `| ${v} | ${SIZES.map((n) => `${missPct(n, 'S7', v)} | ${missPct(n, 'S7w', v)}`).join(' | ')} |\n`;
+}
+
+for (const n of SIZES) {
+  md += `\n# Detail, N = ${n}\n`;
+  for (const [sid, scn] of Object.entries(SCENARIOS)) {
+    md += `\n## N=${n} ${sid}: ${scn.title} (${scn.seeds} seeds)\n\n${detail(n, sid)}\n`;
   }
 }
 
-writeFileSync(join(outDir, `${day}_runs.jsonl`), `${rows.map((r) => JSON.stringify(r)).join('\n')}\n`);
-writeFileSync(join(outDir, `${day}_summary.md`), md);
-console.log(`done: ${rows.length} runs in ${elapsed.toFixed(1)} s; wrote ${join(outDir, `${day}_summary.md`)}`);
+if (sens) {
+  md += '\n## Sensitivity: ack-loss rate (N=5; S1, S2, S6 pooled)\n\n| variant | ack 0 % msgs | ack 0 % wire dup | ack 2 % msgs | ack 2 % wire dup | ack 10 % msgs | ack 10 % wire dup |\n|---|---|---|---|---|---|---|\n';
+  const cells = {};
+  for (const ack of [0, 0.02, 0.1]) {
+    for (const v of VARIANTS) {
+      const sr = [];
+      for (const sid of ['S1', 'S2', 'S6']) {
+        for (let s = 1; s <= SCENARIOS[sid].seeds; s++) {
+          sr.push(runOne(v, sid, s, withNodes(5, { ack })));
+        }
+      }
+      cells[`${v}${ack}`] = `${f(mean(sr.map((x) => x.msgsPerEvent)))} | ${f(mean(sr.map((x) => x.dupWire)))}`;
+    }
+  }
+  for (const v of VARIANTS) {
+    md += `| ${v} | ${[0, 0.02, 0.1].map((ack) => cells[`${v}${ack}`]).join(' | ')} |\n`;
+  }
+}
+
+writeFileSync(join(outDir, `${day}_v2_runs.jsonl`), `${rows.map((r) => JSON.stringify(r)).join('\n')}\n`);
+writeFileSync(join(outDir, `${day}_v2_summary.md`), md);
+console.log(`done: ${rows.length} runs in ${elapsed.toFixed(1)} s (projected ${projected.toFixed(1)} s); wrote ${join(outDir, `${day}_v2_summary.md`)}`);

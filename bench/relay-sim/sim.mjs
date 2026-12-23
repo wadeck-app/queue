@@ -1,8 +1,10 @@
 // Seeded, deterministic, in-process simulation of a full mesh of queue machines relaying one event (QUEUE-10 benchmark).
 // No network, no real time: a virtual clock and a priority queue. Plan: .claude/plans/2026-12-23_relay-benchmark-plan.md
+// v2 (QUEUE-12): N machines (3, 5, 8), more variants (ring, random single forward, staggered delayed forward), ingress WAL resume.
 
 /** Every tunable of the model in one place. Values marked "assumed" are guesses, not measurements. */
 export const PARAMS = {
+  // machines in the mesh (the runner sweeps 3, 5, 8)
   nodes: 5,
   // assumed
   latMinMs: 50,
@@ -25,23 +27,44 @@ export const PARAMS = {
   gapMs: 100,
   hopCap: 3,
   gossipK: 2,
+  // assumed: D5 waits rank x this before forwarding, so the first forwarder's copy can cancel the others
+  staggerMs: 2_000,
+  // assumed: a crashed daemon is back after this long and resumes its pending deliveries from the WAL (scenario S7w)
+  restartMs: 120_000,
 };
 
-export const VARIANTS = ['A0', 'A1', 'A2', 'A2t', 'A3', 'A4'];
+export const VARIANTS = ['A0', 'A1', 'A2', 'A2t', 'A3', 'A4', 'R1', 'R2', 'K1', 'D5'];
+
+/** What each variant is, for the report. */
+export const VARIANT_INFO = {
+  A0: 'A2 without a dedupe set (reference: what the set is worth)',
+  A1: 'send to all, nobody forwards, no marker',
+  A2: 'marker = confirmed delivered, forward to peers not in it',
+  A2t: 'marker = all targets of the fan-out, forward to peers not in it',
+  A3: 'gossip: 2 random peers, marker = targets',
+  A4: 'naive flood: everyone forwards to all but the sender, no marker',
+  R1: 'send to all + each receiver forwards once to its ring successor, no marker',
+  R2: 'send to all + each receiver forwards once to ring successor AND predecessor, no marker',
+  K1: 'send to all + each receiver forwards once to 1 random peer, no marker',
+  D5: 'send to all with a minimal marker + staggered delayed forward (rank x 2 s) to peers no received marker covers',
+};
 
 const ev = (t, origin, id, lg = id) => ({ t, origin, id, lg });
+const last = (n) => n[n.length - 1];
+const beforeLast = (n) => n[n.length - 2];
 
-/** `seeds`: how many seeds the runner uses; `setup`: node properties; `events`: ingress events; `forceAckLoss`, `originDies`: failure injection. */
+/** `seeds`: seeds per run; `setup`: node properties (any mesh size); `events`: ingress events; `forceAckLoss`, `originDies`, `originRestart`: failure injection. */
 export const SCENARIOS = {
   S1: { title: 'all awake, one event', seeds: 200, events: () => [ev(0, 0, 'e1')] },
-  S2: { title: '1 sleeper, woken by the first send (8 s)', seeds: 200, setup: (n) => sleepy(n[4]), events: () => [ev(0, 0, 'e1')] },
-  S3: { title: '2 sleepers: wake 8 s and 60 s (cold boot)', seeds: 200, setup: (n) => { sleepy(n[3]); sleepy(n[4], 60_000); }, events: () => [ev(0, 0, 'e1')] },
+  S2: { title: '1 sleeper (the last machine), woken by the first send (8 s)', seeds: 200, setup: (n) => sleepy(last(n)), events: () => [ev(0, 0, 'e1')] },
+  S3: { title: '2 sleepers (the last two): wake 8 s and 60 s (cold boot)', seeds: 200, setup: (n) => { sleepy(beforeLast(n)); sleepy(last(n), 60_000); }, events: () => [ev(0, 0, 'e1')] },
   S4: { title: 'same event ingested by 2 machines at once, same dedupe key', seeds: 200, events: () => [ev(0, 0, 'e1'), ev(0, 1, 'e1')] },
   S4b: { title: 'same event ingested by 2 machines at once, DIFFERENT dedupe keys', seeds: 200, events: () => [ev(0, 0, 'e1#0', 'e1'), ev(0, 1, 'e1#1', 'e1')] },
-  S5: { title: 'lost ack: first send to node 2 is delivered, answer lost', seeds: 200, forceAckLoss: (d) => d.to === 2 && d.n === 0, events: () => [ev(0, 0, 'e1')] },
-  S6: { title: 'node 4 offline for the whole window', seeds: 200, setup: (n) => { n[4].state = 'offline'; }, events: () => [ev(0, 0, 'e1')] },
-  S7: { title: 'ingress dies right after its first send', seeds: 200, originDies: 0, events: () => [ev(0, 0, 'e1')] },
-  S8: { title: 'burst: 1000 events in 10 s, 1 sleeper', seeds: 20, setup: (n) => sleepy(n[4]), events: () => Array.from({ length: 1000 }, (_, i) => ev(i * 10, 0, `e${i}`)) },
+  S5: { title: 'lost ack: first send to machine 2 is delivered, answer lost', seeds: 200, forceAckLoss: (d) => d.to === 2 && d.n === 0, events: () => [ev(0, 0, 'e1')] },
+  S6: { title: 'the last machine is offline for the whole window', seeds: 200, setup: (n) => { last(n).state = 'offline'; }, events: () => [ev(0, 0, 'e1')] },
+  S7: { title: 'ingress dies for good right after its first send', seeds: 200, originDies: 0, events: () => [ev(0, 0, 'e1')] },
+  S7w: { title: 'ingress dies right after its first send, back after 120 s and resumes its deliveries from the WAL', seeds: 200, originDies: 0, originRestart: true, events: () => [ev(0, 0, 'e1')] },
+  S8: { title: 'burst: 1000 events in 10 s, 1 sleeper', seeds: 20, setup: (n) => sleepy(last(n)), events: () => Array.from({ length: 1000 }, (_, i) => ev(i * 10, 0, `e${i}`)) },
 };
 
 function sleepy(node, wakeMs) {
@@ -101,7 +124,7 @@ class Heap {
   pop() {
     const a = this.a;
     const top = a[0];
-    const last = a.pop();
+    const lastE = a.pop();
     if (a.length > 0) {
       const n = a.length;
       let i = 0;
@@ -113,19 +136,19 @@ class Heap {
         if (c + 1 < n && less(a[c + 1], a[c])) {
           c++;
         }
-        if (!less(a[c], last)) {
+        if (!less(a[c], lastE)) {
           break;
         }
         a[i] = a[c];
         i = c;
       }
-      a[i] = last;
+      a[i] = lastE;
     }
     return top;
   }
 }
 
-const MAX_STEPS = 20_000_000;
+const MAX_STEPS = 50_000_000;
 
 /** One run: returns its metrics. Throws on a model error (never a silent default). */
 export function runOne(variant, scenarioId, seed, P = PARAMS) {
@@ -136,16 +159,19 @@ export function runOne(variant, scenarioId, seed, P = PARAMS) {
   if (!VARIANTS.includes(variant)) {
     throw new Error(`unknown variant ${variant}`);
   }
+  const N = P.nodes;
   const dedupe = variant !== 'A0';
   const heap = new Heap();
   let now = 0;
   const at = (t, fn) => heap.push(t, fn);
   const rand = (...k) => hash(seed, ...k);
-  const nodes = Array.from({ length: P.nodes }, (_, i) => ({
-    i, state: 'awake', sleepy: false, wakeMs: P.wakeMs, wakeEnd: 0, ids: new Set(), lg: new Map(), lastAct: 0, sleepTimer: false, conf: new Map(),
+  const nodes = Array.from({ length: N }, (_, i) => ({
+    i, state: 'awake', sleepy: false, wakeMs: P.wakeMs, wakeEnd: 0, ids: new Set(), lg: new Map(), lastAct: 0, sleepTimer: false, conf: new Map(), known: new Map(), resume: [],
   }));
   scn.setup?.(nodes);
   const st = { msgs: 0, dupWire: 0, wakes: 0, extraWakes: 0, dlq: 0, hopViol: 0, markerMax: 0 };
+  // The ring and single forwards run until the dedupe set stops them, so their hop count is bounded by the mesh size
+  const hopCap = variant === 'R1' || variant === 'R2' || variant === 'K1' ? Math.max(P.hopCap, N) : P.hopCap;
 
   const armSleep = (t) => {
     if (!t.sleepy || t.sleepTimer || t.state !== 'awake') {
@@ -177,29 +203,56 @@ export function runOne(variant, scenarioId, seed, P = PARAMS) {
     }
   };
 
-  /** Who a machine sends to, in order, for a message it received (or created, `origin`). */
+  /** Who a machine sends to, in order, for a message it received (or created: `origin`). */
   const plan = (node, msg, origin, fromId) => {
     const peers = [];
-    for (let j = 0; j < P.nodes; j++) {
+    for (let j = 0; j < N; j++) {
       if (j !== node.i) {
         peers.push(j);
       }
     }
-    if (variant === 'A1') {
-      return origin ? peers : [];
+    if (origin) {
+      if (variant === 'A3') {
+        const c = peers.filter((j) => !msg.seen.has(j));
+        c.sort((a, b) => rand('g', msg.id, node.i, a) - rand('g', msg.id, node.i, b));
+        return c.slice(0, P.gossipK);
+      }
+      return peers;
     }
-    if (!origin && msg.hops + 1 > P.hopCap) {
+    if (msg.hops + 1 > hopCap) {
       return [];
     }
-    if (variant === 'A4') {
-      return peers.filter((j) => j !== fromId);
+    switch (variant) {
+      case 'A1':
+      case 'D5':
+        return [];
+      case 'A4':
+        return peers.filter((j) => j !== fromId);
+      case 'A3': {
+        const c = peers.filter((j) => !msg.seen.has(j));
+        c.sort((a, b) => rand('g', msg.id, node.i, a) - rand('g', msg.id, node.i, b));
+        return c.slice(0, P.gossipK);
+      }
+      case 'R1': {
+        const succ = (node.i + 1) % N;
+        return succ === msg.org ? [] : [succ];
+      }
+      case 'R2': {
+        const succ = (node.i + 1) % N;
+        const pred = (node.i + N - 1) % N;
+        return [succ, pred].filter((j) => j !== msg.org && j !== node.i);
+      }
+      case 'K1': {
+        const c = peers.filter((j) => j !== fromId && j !== msg.org);
+        if (c.length === 0) {
+          return [];
+        }
+        c.sort((a, b) => rand('k', msg.id, node.i, a) - rand('k', msg.id, node.i, b));
+        return [c[0]];
+      }
+      default:
+        return peers.filter((j) => !msg.seen.has(j));
     }
-    if (variant === 'A3') {
-      const c = peers.filter((j) => !msg.seen.has(j));
-      c.sort((a, b) => rand('g', msg.id, node.i, a) - rand('g', msg.id, node.i, b));
-      return c.slice(0, P.gossipK);
-    }
-    return peers.filter((j) => !msg.seen.has(j));
   };
 
   const retry = (d, delay) => {
@@ -213,6 +266,10 @@ export function runOne(variant, scenarioId, seed, P = PARAMS) {
   const attempt = (d) => {
     const s = nodes[d.from];
     if (s.state === 'dead') {
+      // With a WAL the delivery survives the crash and is resumed when the daemon is back
+      if (scn.originRestart) {
+        s.resume.push(() => attempt(d));
+      }
       return;
     }
     st.msgs++;
@@ -272,6 +329,16 @@ export function runOne(variant, scenarioId, seed, P = PARAMS) {
     const m = d.msg;
     t.lastAct = now;
     armSleep(t);
+    if (variant === 'D5') {
+      let k = t.known.get(m.id);
+      if (k === undefined) {
+        k = new Set();
+        t.known.set(m.id, k);
+      }
+      for (const x of m.seen) {
+        k.add(x);
+      }
+    }
     const had = t.ids.has(m.id);
     if (had) {
       st.dupWire++;
@@ -283,6 +350,34 @@ export function runOne(variant, scenarioId, seed, P = PARAMS) {
     }
     t.ids.add(m.id);
     consume(t, m.lg);
+    if (variant === 'D5') {
+      // Rank in ring order from the origin: the machine after the origin forwards first, the others wait to be told that they are covered
+      const rank = (t.i - m.org + N) % N;
+      at(now + rank * P.staggerMs, () => {
+        if (t.state === 'dead') {
+          return;
+        }
+        const known = t.known.get(m.id);
+        const targets = [];
+        for (let j = 0; j < N; j++) {
+          if (j !== t.i && !known.has(j)) {
+            targets.push(j);
+          }
+        }
+        if (targets.length === 0) {
+          return;
+        }
+        const seen = new Set([...known, t.i, ...targets]);
+        targets.forEach((to, idx) => at(now + idx * P.gapMs, () => {
+          if (t.state === 'dead') {
+            return;
+          }
+          st.markerMax = Math.max(st.markerMax, 80 + 37 * seen.size);
+          attempt({ from: t.i, to, msg: { id: m.id, lg: m.lg, org: m.org, hops: m.hops + 1, seen }, n: 0 });
+        }));
+      });
+      return;
+    }
     dispatch(t, m, false, d.from);
   };
 
@@ -290,10 +385,7 @@ export function runOne(variant, scenarioId, seed, P = PARAMS) {
     const targets = plan(node, msg, origin, fromId);
     const all = new Set(targets);
     targets.forEach((to, idx) => {
-      at(now + idx * P.gapMs, () => {
-        if (node.state === 'dead') {
-          return;
-        }
+      const fire = () => {
         let seen = new Set();
         if (variant === 'A0' || variant === 'A2') {
           const c = node.conf.get(msg.id);
@@ -303,12 +395,31 @@ export function runOne(variant, scenarioId, seed, P = PARAMS) {
           seen = new Set([...msg.seen, node.i, ...(c ?? [])]);
         } else if (variant === 'A2t' || variant === 'A3') {
           seen = new Set([...msg.seen, node.i, ...all]);
+        } else if (variant === 'D5') {
+          seen = new Set([node.i]);
         }
-        const out = { id: msg.id, lg: msg.lg, hops: origin ? 0 : msg.hops + 1, seen };
+        const out = { id: msg.id, lg: msg.lg, org: msg.org, hops: origin ? 0 : msg.hops + 1, seen };
         st.markerMax = Math.max(st.markerMax, 80 + 37 * seen.size);
         attempt({ from: node.i, to, msg: out, n: 0 });
+      };
+      at(now + idx * P.gapMs, () => {
+        if (node.state === 'dead') {
+          if (scn.originRestart) {
+            node.resume.push(fire);
+          }
+          return;
+        }
+        fire();
         if (origin && idx === 0 && scn.originDies === node.i) {
           at(now + 1, () => { node.state = 'dead'; });
+          if (scn.originRestart) {
+            at(now + 1 + P.restartMs, () => {
+              node.state = 'awake';
+              node.lastAct = now;
+              const todo = node.resume.splice(0);
+              todo.forEach((fn, k) => at(now + k * P.gapMs, fn));
+            });
+          }
         }
       });
     });
@@ -329,7 +440,12 @@ export function runOne(variant, scenarioId, seed, P = PARAMS) {
       }
       o.ids.add(e.id);
       consume(o, e.lg);
-      dispatch(o, { id: e.id, lg: e.lg, hops: 0, seen: new Set([e.origin]) }, true, undefined);
+      const base = { id: e.id, lg: e.lg, org: e.origin, hops: 0, seen: new Set([e.origin]) };
+      if (variant === 'D5') {
+        // D5 origin: unconditioned send to all with a marker of one entry; its own forward step is not needed
+        o.known.set(e.id, new Set([e.origin]));
+      }
+      dispatch(o, base, true, undefined);
     });
   }
 
@@ -348,7 +464,7 @@ export function runOne(variant, scenarioId, seed, P = PARAMS) {
   let latSum = 0;
   let latN = 0;
   for (const [lg, start] of t0) {
-    let last = -1;
+    let lastT = -1;
     for (const n of nodes) {
       if (n.state === 'offline') {
         continue;
@@ -358,17 +474,17 @@ export function runOne(variant, scenarioId, seed, P = PARAMS) {
         missed++;
       } else {
         dupCons += rec.n - 1;
-        last = Math.max(last, rec.t);
+        lastT = Math.max(lastT, rec.t);
       }
     }
-    if (last >= 0) {
-      latSum += last - start;
+    if (lastT >= 0) {
+      latSum += lastT - start;
       latN++;
     }
   }
   const lgCount = t0.size;
   return {
-    variant, scenario: scenarioId, seed,
+    variant, scenario: scenarioId, nodes: N, seed,
     dupCons, dupWire: st.dupWire, missed, anyMiss: missed > 0 ? 1 : 0,
     msgsPerEvent: st.msgs / lgCount, wakes: st.wakes, extraWakes: st.extraWakes, dlq: st.dlq, hopViol: st.hopViol,
     latMs: latN === 0 ? null : latSum / latN, dedupePeak: Math.max(...nodes.map((n) => n.ids.size)), markerBytesMax: st.markerMax, endMs: now,

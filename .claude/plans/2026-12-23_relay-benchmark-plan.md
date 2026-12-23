@@ -94,3 +94,17 @@ Caveats the model does not cover: in the real daemon the deliveries are persiste
 ## Real networked benchmark (separate, later; not requested yet)
 
 Prerequisites: the relay built (`relay receive/interest/status`), the manifest approved: ONE set per machine (see design note, Rollout v2). Scenarios: S1, S2 (thinkcentre asleep, woken by Wake-on-LAN), S5 (kill the answer on one machine), S6 (pc-wfollonier offline), S8 reduced (100 events). Metrics: same as above, read from `queue relay status --json` on each machine plus `queue wait` on the peers; wire duplicates and messages counted by the receivers. Load: at most 100 events and a few hundred `machine run` calls over minutes, on the user's machines: the plan with its expected load goes to the user for approval before any run. Entries: none beyond the 5-entry manifest.
+
+## Results v2 (QUEUE-12, run 2026-12-23)
+
+54 600 runs in 120.6 s (projected 85.7 s), N = 3, 5, 8, 10 variants, 10 scenarios (new: S7w ingress back after 120 s with its deliveries resumed from the WAL). Tables: `bench/relay-sim/results/2026-12-23_v2_summary.md` (recap, scaling, details, ack-loss sensitivity); raw rows `..._v2_runs.jsonl`. New variants: R1 ring successor, R2 ring successor + predecessor, K1 one random forward, D5 minimal marker + staggered delayed forward. Every variant keeps a local dedupe set (each machine consumes once); the wire may duplicate.
+
+Reading (model, not a decision; protocol-level, so valid wherever the relay lives, queue or machine):
+- Exactly-once local consumption is solved by the dedupe set alone; wire duplicates cost only messages, never double consumption (0 in 54 000 runs).
+- The marker (A2, A2t, A3) is not what saves messages. Cheap sends with no marker (A1) cost N-1 messages (4.1 at N=5, 7.3 at N=8). Adding ONE forward step buys resilience for a small price: R1 (ring) 7.2 / 13.4 messages at N=5 / 8, D5 7.3 / 13.8, against 16-50 for the flood A4 and 15-42 for A2.
+- Ingress dying for good (S7): A1/A2t/A3 lose the event for 100 % of runs; R1, R2, D5, A2, A4 miss in 0.5 %; K1 (one random forward) misses 53 % at N=5, 96 % at N=8 (a random single forward covers too little). With WAL resume (S7w) nobody misses, but A1/A2t deliver after the 120 s restart while R1/R2/A2/A4 deliver within seconds.
+- Offline machine: ring and D5 put 2 dead letters per event, the flood and A2 put 4, A1 puts 1.
+- Late wake (S3): no variant misses; a sleeper's 60 s cold boot sets the latency of every variant.
+- Memory: the same for all (one entry per event and machine; 1000 events = 1000 entries, about 80 KB); markers up to 265 B (D5, A2t, A3) against 80 B.
+- Opinion, not decided: R1 (send to all + ring-successor forward, no marker) gives the best cost/resilience ratio and is the simplest; D5 costs the same with slightly more machinery; R2 doubles the ring for 2-fault tolerance.
+- Caveat: "consumed twice" of A0 in the recap is the mean over all scenarios incl. the 1000-event burst.
