@@ -52,6 +52,15 @@ describe('readGithubRunEntries: one read of the runs of a commit', () => {
     expect(entries.map((entry) => entry.eventId)).toEqual(['github-api-15-1']);
   });
 
+  // Found by the real run: GitHub answers 0 runs, with no error, to an abbreviated head_sha
+  it('an abbreviated sha is never sent as the head_sha filter (GitHub needs the 40 characters): the recent runs are read and matched by prefix', async () => {
+    const f = fakeFetch(() => answer(200, { workflow_runs: [apiRun(16, 'CI', 'completed', 'success'), apiRun(17, 'CI', 'completed', 'success', { head_sha: 'ffffffffffffffffffffffffffffffffffffffff' })] }));
+    const entries = await readGithubRunEntries({ repo: 'o/r', sha: SHA.slice(0, 7), fetch: f.fetch, now: () => NOW });
+    expect(f.calls).toHaveLength(1);
+    expect(f.calls[0]!.url).toBe('https://api.github.com/repos/o/r/actions/runs?per_page=100');
+    expect(entries.map((entry) => entry.eventId)).toEqual(['github-api-16-1']);
+  });
+
   it('a limit reached without a token says when it resets and what to do', async () => {
     const reset = String(Math.floor(Date.parse('2026-12-24T17:29:29Z') / 1000));
     const f = fakeFetch(() => answer(403, { message: 'API rate limit exceeded for 1.2.3.4.' }, { 'x-ratelimit-remaining': '0', 'x-ratelimit-reset': reset }));

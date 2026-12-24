@@ -282,6 +282,11 @@ export interface QueueWaitDeps {
   pid?: number;
 }
 
+/** The 40-character sha of a commit of the current repository (what GitHub filters runs by); the sha as given when git does not know it. */
+function fullShaOf(git: GitPort, sha: string): string {
+  return git.read(['rev-parse', '--verify', `${sha}^{commit}`]) ?? sha;
+}
+
 export async function queueWaitCommand(configDir: string, args: string[], startRelay: StartRelay, deps: QueueWaitDeps = {}): Promise<number> {
   const git = deps.git ?? createGitPort();
   const target = args[0];
@@ -425,7 +430,7 @@ export async function queueWaitCommand(configDir: string, args: string[], startR
         }),
         // One read of GitHub itself, once the relay client is connected: a run that existed before it connected is never delivered to it. Without a repository there is nothing to ask.
         ...(deps.fetchGithubEntries !== undefined || options.repo !== undefined
-          ? { fetchGithubEntries: deps.fetchGithubEntries ?? (() => readGithubRunEntries({ repo: options.repo!, sha, token: githubTokenFrom(process.env) })) }
+          ? { fetchGithubEntries: deps.fetchGithubEntries ?? (() => readGithubRunEntries({ repo: options.repo!, sha: fullShaOf(git, sha), token: githubTokenFrom(process.env) })) }
           : {}),
         // Local, no network: the relay client says whether it is connected and how many times it connected, so the relay's history is read at each connection, not on a timer
         relayConnection: async () => {

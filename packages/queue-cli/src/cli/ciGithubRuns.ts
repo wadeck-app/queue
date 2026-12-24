@@ -52,7 +52,9 @@ const NO_TOKEN_FIX = 'Fix: set GITHUB_TOKEN (any token that can read the reposit
 export async function readGithubRunEntries(request: GithubRunsRequest): Promise<HistoryEntry[]> {
   const doFetch = request.fetch ?? fetch;
   const nowMs = (request.now ?? Date.now)();
-  const url = `https://api.github.com/repos/${request.repo}/actions/runs?head_sha=${request.sha}&per_page=100`;
+  // GitHub answers 0 runs, without an error, to an abbreviated head_sha: only a full sha is a filter, else the 100 latest runs are read and matched by prefix below
+  const isFullSha = /^[0-9a-f]{40}$/i.test(request.sha);
+  const url = `https://api.github.com/repos/${request.repo}/actions/runs?${isFullSha ? `head_sha=${request.sha}&` : ''}per_page=100`;
   const headers: Record<string, string> = { Accept: 'application/vnd.github+json', 'User-Agent': 'queue-cli (queue wait ci)', 'X-GitHub-Api-Version': '2022-11-28' };
   if (request.token !== undefined) {
     headers['Authorization'] = `Bearer ${request.token}`;
