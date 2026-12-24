@@ -23,3 +23,20 @@ describe('pushFailure (the stderr line when a push did not go through, or null w
     expect(pushFailure({ status: 'rejected' }, 'Replay')).toContain('[queue] Replay rejected (nothing was recorded): unknown reason');
   });
 });
+
+describe('pushFailure with an origin id (protocol 1.8.0: the exactly-once of a relayed event)', () => {
+  it('is fine when the daemon echoes the id, a first run or a duplicate', () => {
+    expect(pushFailure({ status: 'queued', originId: 'o-1' }, 'Event', 'o-1')).toBeNull();
+    expect(pushFailure({ status: 'queued', duplicate: true, originId: 'o-1', eventId: 'e-1' }, 'Event', 'o-1')).toBeNull();
+  });
+
+  it('fails loudly, with the fix, when the daemon ignored the id (it predates 1.8.0 and ran the event without the check)', () => {
+    const line = pushFailure({ status: 'queued', subscriberCount: 1 }, 'Event', 'o-1');
+    expect(line).toContain('WITHOUT the exactly-once check');
+    expect(line).toContain('queue stop');
+  });
+
+  it('has nothing to say about a push that carried no origin id', () => {
+    expect(pushFailure({ status: 'queued' }, 'Event')).toBeNull();
+  });
+});

@@ -17,6 +17,8 @@ export interface PushRequest {
   project?: string;
   /** Since 1.4.0: where the event propagates from its project (`to-parents` by default, `to-children`, or both). */
   direction?: string[];
+  /** Since 1.8.0: the id the event had on the machine that first pushed it; a second push with the same id is answered `queued` with `duplicate: true` and runs nothing. */
+  originId?: string;
 }
 
 export type PushStatus = 'dispatched' | 'queued' | 'aborted' | 'rejected';

@@ -16,6 +16,8 @@ export interface EventMeta {
    * read from the wire; the per-root emission budget (MAX_ACTION_EMISSIONS_PER_ROOT) counts against it. It survives the WAL, the DLQ, retry and dlq-replay.
    */
   rootEventId?: string;
+  /** Protocol 1.8.0: the id the event had on the machine that first pushed it (a relayed copy). The daemon runs an origin id once and answers a second copy `duplicate`; it survives the WAL, the DLQ, retry and dlq-replay. */
+  originId?: string;
   /** Id of the push that created the event, set at the first push. The WAL id differs per subscriber, so `{{ id }}` of an action template renders this one: the same for every subscriber of the push, and kept by a retry and a dlq-replay (a `queue replay` is a new push, hence a new id). */
   eventId?: string;
   /**

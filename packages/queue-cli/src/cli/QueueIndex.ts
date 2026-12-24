@@ -163,7 +163,7 @@ Concepts:
               with what outcome; spans all available days
 
 Usage:
-  queue push <event> <json> | queue push <event> --stdin [--project <name|alias|id>] [--direction to-parents|to-children]... [--timeout <duration>]   (--stdin reads the JSON payload from the standard input; QUEUE_PROJECT is the default project of a push)
+  queue push <event> <json> | queue push <event> --stdin [--project <name|alias|id>] [--direction to-parents|to-children]... [--timeout <duration>] [--origin-id <id>]   (--stdin reads the JSON payload from the standard input; QUEUE_PROJECT is the default project of a push)
   queue retry --event <id>
   queue replay <eventId> [--cwd <directory>]   Resubmit a past event's payload (from 'queue history') as a new event,
                              tagged replayOf <eventId>, run in the directory recorded with it (--cwd names another). For manual testing, not delivery guarantees.
@@ -1000,7 +1000,7 @@ async function main(): Promise<void> {
     const jsonArg = pushArgs[1];
 
     if (!event || (!jsonArg && !payloadFromStdin)) {
-      process.stderr.write('Usage: queue push <event> <json> | queue push <event> --stdin [--project <name|alias|id>] [--direction to-parents|to-children]... [--timeout <duration>]\n');
+      process.stderr.write('Usage: queue push <event> <json> | queue push <event> --stdin [--project <name|alias|id>] [--direction to-parents|to-children]... [--timeout <duration>] [--origin-id <id>]\n');
       process.exit(1);
     }
     if (payloadFromStdin && jsonArg) {
@@ -1048,6 +1048,12 @@ async function main(): Promise<void> {
       process.stderr.write(`[fail] ${directionFlag.error}\n`);
       process.exit(1);
     }
+    // --origin-id: a relayed copy; the daemon runs one origin id once (protocol 1.8.0)
+    const originIdFlag = readFlagValue(rest, '--origin-id', 'the id of the event on the machine that first pushed it, e.g. --origin-id 0b5c7d2e-...');
+    if ('error' in originIdFlag) {
+      process.stderr.write(`[fail] ${originIdFlag.error}\n`);
+      process.exit(1);
+    }
     const target = resolvePushProject({ argv: rest, cwd: process.cwd(), registryDir: defaultRegistryDir(process.env), env: process.env });
     if (!target.ok) {
       process.stderr.write(`[fail] ${target.message}\n`);
@@ -1057,9 +1063,9 @@ async function main(): Promise<void> {
     await ensureDaemon(configDir);
     const client = createQueueClient(configDir);
 
-    const response = await client.send('push', { event, payload, timeout, ...(target.cwd !== undefined || target.project === undefined ? { cwd: target.cwd ?? process.cwd() } : {}), ...(target.project !== undefined && { project: target.project }), ...(directionFlag.value !== undefined && { direction: directionFlag.value }) });
+    const response = await client.send('push', { event, payload, timeout, ...(target.cwd !== undefined || target.project === undefined ? { cwd: target.cwd ?? process.cwd() } : {}), ...(target.project !== undefined && { project: target.project }), ...(directionFlag.value !== undefined && { direction: directionFlag.value }), ...(originIdFlag.value !== undefined && { originId: originIdFlag.value }) });
 
-    const failure = pushFailure(response, 'Event');
+    const failure = pushFailure(response, 'Event', originIdFlag.value);
     if (failure) {
       process.stderr.write(failure + '\n');
       process.exit(1);

@@ -83,5 +83,10 @@
     "name": "1.7.0: the answer of a push says who was waiting for the event at that moment (nobody here: 0 and an empty list)",
     "request": { "event": "on.contract.waiters", "payload": {}, "protocol": "1.7.0" },
     "response": { "status": "queued", "eventId": "present", "waiterCount": 0, "waiters": [] }
+  },
+  {
+    "name": "1.8.0: a push with an originId (the id of a relayed event on its first machine) is accepted and runs once; a second push of the same id is tested in queue-core",
+    "request": { "event": "on.contract.origin", "payload": {}, "protocol": "1.8.0", "originId": "contract-origin-1" },
+    "response": { "status": "queued", "eventId": "present", "waiterCount": 0, "waiters": [] }
   }
 ]

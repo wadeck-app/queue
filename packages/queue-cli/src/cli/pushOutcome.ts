@@ -1,13 +1,17 @@
 import { describeWaiting, type PushResponse } from '@wadeck-app/queue-core';
 
 /** The stderr line for a push that did not go through, or null when it did. `action` is how the command names it ("Event", "Replay"). */
-export function pushFailure(response: PushResponse, action: 'Event' | 'Replay'): string | null {
+export function pushFailure(response: PushResponse, action: 'Event' | 'Replay', sentOriginId?: string): string | null {
   if (response.status === 'aborted') {
     return `[queue] ${action} aborted: ${response.reason ?? 'unknown reason'}`;
   }
   if (response.status === 'rejected') {
     const accepted = response.supported ? ` The daemon accepts clients ${response.supported}.` : '';
     return `[queue] ${action} rejected (nothing was recorded): ${response.reason ?? 'unknown reason'}.${accepted} Update queue-cli so the CLI and the daemon agree.`;
+  }
+  // An older daemon ignores `originId`: the event ran with no dedupe, which the caller of a relay must hear (a retry would run it twice)
+  if (sentOriginId !== undefined && response.status === 'queued' && response.originId !== sentOriginId) {
+    return `[queue] ${action} queued, but this daemon ignores --origin-id (it predates push protocol 1.8.0): the event ran WITHOUT the exactly-once check, so a second copy would run again. Fix: queue stop (the next command starts the updated daemon), then push only after that.`;
   }
   return null;
 }
@@ -23,6 +27,9 @@ export interface PushMessage {
  * is then only a warning when nobody waits either. An answer without them (a daemon older than 1.7.0, or one that could not look) keeps the text it always had.
  */
 export function pushMessage(event: string, response: PushResponse): PushMessage {
+  if (response.duplicate === true) {
+    return { stream: 'stdout', text: `[ok] duplicate - origin id ${response.originId ?? '?'} was already run here${response.eventId !== undefined ? ` (event ${response.eventId})` : ''}; nothing ran\n` };
+  }
   const subscribers = response.subscriberCount ?? 0;
   const waiting = response.waiterCount;
   if (waiting === undefined) {

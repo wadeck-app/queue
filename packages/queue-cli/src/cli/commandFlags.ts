@@ -24,13 +24,13 @@ const NONE: FlagSpec = { values: [] };
 export const COMMAND_FLAGS: Readonly<Record<string, CommandFlags>> = {
   push: {
     spec: {
-      values: [...PROJECT_FLAGS, '--direction', '--timeout'],
+      values: [...PROJECT_FLAGS, '--direction', '--timeout', '--origin-id'],
       switches: ['--stdin'],
       repeatable: ['--direction'],
-      needs: { ...PROJECT_NEEDS, '--direction': 'to-parents or to-children (repeat the flag to give both)', '--timeout': 'a duration, e.g. --timeout 30s (30s, 5m, 1h)' },
+      needs: { ...PROJECT_NEEDS, '--direction': 'to-parents or to-children (repeat the flag to give both)', '--timeout': 'a duration, e.g. --timeout 30s (30s, 5m, 1h)', '--origin-id': 'the id of the event on the machine that first pushed it, e.g. --origin-id 0b5c7d2e-... (a second push with the same id runs nothing)' },
     },
     maxPositionals: 2,
-    usage: 'queue push <event> <json> | queue push <event> --stdin [--project <name|alias|id>] [--direction to-parents|to-children]... [--timeout <duration>]',
+    usage: 'queue push <event> <json> | queue push <event> --stdin [--project <name|alias|id>] [--direction to-parents|to-children]... [--timeout <duration>] [--origin-id <id>]',
     equalsForm: ['--project'],
   },
   retry: { spec: { values: ['--event'], needs: { '--event': 'a WAL id, e.g. --event <id> (the Pending page of the dashboard shows it)' } }, maxPositionals: 0, usage: 'queue retry --event <id>' },

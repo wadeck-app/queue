@@ -33,3 +33,12 @@ describe('pushMessage', () => {
     expect(text).toBe('[ok] queued (0 subscribers, 1 waiting: a[31m.b)\n');
   });
 });
+
+describe('pushMessage for a duplicate (protocol 1.8.0)', () => {
+  it('says that nothing ran, with the origin id and the first run', () => {
+    expect(pushMessage('onX', { status: 'queued', duplicate: true, originId: 'o-1', eventId: 'e-1', subscriberCount: 0 })).toEqual({
+      stream: 'stdout',
+      text: '[ok] duplicate - origin id o-1 was already run here (event e-1); nothing ran\n',
+    });
+  });
+});

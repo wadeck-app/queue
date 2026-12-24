@@ -41,6 +41,7 @@ export type { AbandonResult, AbandonDetailed, DlqChanges } from './operations.js
 export type { QueueCounts } from './operations.js';
 // Wal: the one way to write the WAL under its lock; a test that needs an in-flight entry must not append to wal.ndjson itself (the daemon rewrites the file whole)
 export { Wal } from './storage/Wal.js';
+export { OriginSeenStore, originIdProblem, ORIGIN_SEEN_TTL_MS, ORIGIN_ID_MAX_LENGTH } from './storage/OriginSeenStore.js';
 export type { WalEntry } from './storage/Wal.js';
 export { LogFormatter } from './storage/LogFormatter.js';
 export { readLogTail, logFilePath, isLogDate, readDispatchDurations } from './storage/LogReader.js';

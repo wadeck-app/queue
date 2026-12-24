@@ -18,12 +18,14 @@ import {
   isReservedEventName,
   WAITERS_MIN_VERSION,
   daemonReportsWaiters,
+  daemonDedupesOrigin,
+  ORIGIN_ID_MIN_VERSION,
 } from './protocol.js';
 import { satisfies } from './semver.js';
 
 describe('protocol constants', () => {
   it('start at 1.1.0 and are consistent with each other', () => {
-    expect(PROTOCOL_VERSION).toBe('1.7.0');
+    expect(PROTOCOL_VERSION).toBe('1.8.0');
     expect(satisfies(PROTOCOL_VERSION, DAEMON_ACCEPTS)).toBe(true);
     expect(satisfies(PROTOCOL_VERSION, SDK_UNDERSTANDS)).toBe(true);
   });
@@ -226,5 +228,19 @@ describe('reserved event namespace (protocol 1.5.0)', () => {
     expect(isReservedEventName('queuex.dlq')).toBe(false);
     expect(isReservedEventName('myapp.queue.done')).toBe(false);
     expect(isReservedEventName('onQueue.x')).toBe(false);
+  });
+});
+
+describe('daemonDedupesOrigin (originId and duplicate need protocol 1.8.0)', () => {
+  it('the constant is 1.8.0', () => {
+    expect(ORIGIN_ID_MIN_VERSION).toBe('1.8.0');
+  });
+
+  it.each([
+    ['1.7.0', false],
+    ['1.8.0', true],
+    ['1.9.3', true],
+  ])('a daemon speaking %s: %s', (version, expected) => {
+    expect(daemonDedupesOrigin(version)).toBe(expected);
   });
 });

@@ -1,6 +1,7 @@
 import { join } from 'node:path';
 import { LogGuard } from '../dispatch/LogGuard.js';
 import { Wal } from '../storage/Wal.js';
+import { OriginSeenStore, originIdProblem } from '../storage/OriginSeenStore.js';
 import { DlqStore, type DlqEntry } from '../storage/DlqStore.js';
 import { EventLogger } from '../storage/EventLogger.js';
 import { HistoryLog, projectRefsOf, type CausedBy } from '../storage/HistoryLog.js';
@@ -210,6 +211,7 @@ export function createQueueService(configDir: string, options: QueueServiceOptio
   // The log and history writes of a push are not fatal (see LogGuard)
   const pushLogs = new LogGuard(eventLogger, 'QueueDaemon.push', 'the push');
   // The daemon's stderr is ignored: what the queue files have to say (unreadable lines kept aside, a full DLQ) goes to the daemon log, where `queue logs` shows it
+  const originSeen = new OriginSeenStore(join(configDir, 'origin-seen.ndjson'), { onDiagnostic: (diagnostic) => eventLogger.logDiagnostic(diagnostic) });
   const wal = new Wal(join(configDir, 'wal.ndjson'), { onDiagnostic: (diagnostic) => eventLogger.logDiagnostic(diagnostic) });
   const dlq = new DlqStore(join(configDir, 'dlq.ndjson'), undefined, { onDiagnostic: (diagnostic) => eventLogger.logDiagnostic(diagnostic) });
   // History retention runs when a new day's file is created; what it reports lands in the daemon log (queue logs)
@@ -588,6 +590,16 @@ export function createQueueService(configDir: string, options: QueueServiceOptio
     if (toChildren && req.event.startsWith('before')) {
       return { status: 'rejected', reason: "a 'before*' event is dispatched synchronously and answers once: it cannot propagate to-children. Fix: push it without direction (to-parents), or use an 'on*' event; the event was not recorded" };
     }
+    // The origin id (protocol 1.8.0) is the key of the exactly-once of a relayed event: refused when unusable, never guessed
+    if (req.originId !== undefined) {
+      const problem = originIdProblem(req.originId);
+      if (problem !== undefined) {
+        return { status: 'rejected', reason: `${problem}; the event was not recorded` };
+      }
+      if (req.event.startsWith('before')) {
+        return { status: 'rejected', reason: "a 'before*' event is dispatched synchronously and answers once: it cannot be relayed with an originId. Fix: use an 'on*' event; the event was not recorded" };
+      }
+    }
     // An explicit project is checked before anything is recorded: a wrong id must not file the event under nothing, silently
     let explicit: ProjectLookup | undefined;
     if (req.project !== undefined) {
@@ -602,6 +614,16 @@ export function createQueueService(configDir: string, options: QueueServiceOptio
     // Without a working directory the project is the only thing that says where the event comes from: a virtual project has no folder
     if (req.cwd === undefined && req.project === undefined) {
       return { status: 'rejected', reason: "the push has neither a 'cwd' nor a 'project': the daemon cannot tell which project the event belongs to. Fix: send the working directory, or name the project (queue push --project <name|alias|id>)" };
+    }
+    // Claimed here, after every refusal and before the first await: two copies arriving together cannot both run. Given back unless the event was recorded.
+    let claimedOrigin: string | undefined;
+    if (typeof req.originId === 'string') {
+      const claim = originSeen.claim(req.originId);
+      if (!claim.claimed) {
+        eventLogger.logDiagnostic({ source: 'QueueDaemon.push', level: 'info', message: `event ${req.event}: origin id ${req.originId} was already run here${claim.eventId !== undefined ? ` (event ${claim.eventId})` : ' (still being recorded)'}; this copy is dropped, nothing runs` });
+        return { status: 'queued', subscriberCount: 0, duplicate: true, originId: req.originId, ...(claim.eventId !== undefined && { eventId: claim.eventId }) };
+      }
+      claimedOrigin = req.originId;
     }
     activeDispatches++;
 
@@ -629,6 +651,7 @@ export function createQueueService(configDir: string, options: QueueServiceOptio
           ...(lookup?.kind === 'registered' && { projectId: lookup.project.id }),
           // The id of this first push: the WAL id is one per subscriber (and a `queue replay` is a new push), so an action template renders this one, shared by all the subscribers of the push and kept by a retry and a dlq-replay
           eventId,
+          ...(typeof req.originId === 'string' && { originId: req.originId }),
           ...(internal.hops > 0 && { hops: internal.hops }),
           ...(internal.rootEventId !== undefined && { rootEventId: internal.rootEventId }),
           ...(internal.origin !== undefined && { origin: internal.origin }),
@@ -766,6 +789,11 @@ export function createQueueService(configDir: string, options: QueueServiceOptio
         throw new Error(`the event ${req.event} was not recorded: the WAL could not be written (${reason}). Nothing was recorded or dispatched, so pushing it again does not duplicate anything. Fix: check that nothing locks or protects wal.ndjson in the queue config directory (antivirus, read-only attribute) and that the disk has room`, { cause: err });
       }
 
+      // Recorded: the origin id is now run for good, a later copy is dropped (a copy that arrives before this point sees the claim)
+      if (claimedOrigin !== undefined) {
+        originSeen.commit(claimedOrigin, envelope.id);
+      }
+
       // Fire and forget
       const groups = new Map<EventEnvelope, ResolvedSubscriber[]>();
       for (const sub of filtered) {
@@ -778,8 +806,11 @@ export function createQueueService(configDir: string, options: QueueServiceOptio
         });
       }
 
-      return { status: 'queued', subscriberCount: filtered.length, ...waiting, eventId: envelope.id };
+      return { status: 'queued', subscriberCount: filtered.length, ...waiting, ...(claimedOrigin !== undefined && { originId: claimedOrigin }), eventId: envelope.id };
     } finally {
+      if (claimedOrigin !== undefined) {
+        originSeen.release(claimedOrigin);
+      }
       activeDispatches--;
     }
 }
