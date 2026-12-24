@@ -19,7 +19,7 @@ function fail(message) {
 }
 
 function run(command, args, input) {
-  const result = spawnSync(command, args, { encoding: 'utf-8', input, timeout: 120_000, shell: process.platform === 'win32' && command === 'queue' });
+  const result = spawnSync(command, args, { encoding: 'utf-8', input, timeout: 120_000, shell: process.platform === 'win32' });
   if (result.error) {
     fail(`${command} ${args.join(' ')} could not run: ${result.error.message}`);
   }

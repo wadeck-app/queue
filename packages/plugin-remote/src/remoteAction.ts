@@ -111,7 +111,7 @@ export function createRemoteAction(runner: MachineRunner): ActionPlugin {
       }
       if (outcome.kind === 'failed') {
         if (outcome.code === 'refused:not-allowed' || outcome.code === 'refused:input-not-allowed' || outcome.code === 'refused:input-declaration-missing') {
-          return { success: false, error: `${peer} does not allow this command yet (${outcome.code}). Fix: send the whole set once with \`${manifestPipeline(peer)}\` (the admin of ${peer} signs it with \`machine admin allow-set\`), or on the admin machine of ${peer} run: ${allowLine(peer, PUSH_ALLOW_ENTRY, true)}` };
+          return { success: false, error: `${peer} does not allow this command yet (${outcome.code}). Fix: send the whole set once with \`${manifestPipeline(peer)}\` (the admin of ${peer} signs it with \`machine admin allow-set\`), or on the admin machine of ${peer} run: ${allowLine(peer, PUSH_ALLOW_ENTRY, true)}\nIf the entries are already signed and it still refuses, the shell differs: 'machine run' uses the default shell set for ${peer} on this machine (else this platform's, 'cmd' on Windows), and an entry is signed for one shell. Compare 'machine allowed ${peer}' with it; set it with 'machine peer connect ${peer} --shell sh|bash|ps|cmd'.` };
         }
         const permanent = outcome.code === 'unknown-machine' || outcome.code === 'usage' || outcome.code === 'target-too-old' || outcome.code === 'refused:input-too-large' || outcome.code === 'refused:input-chars' || outcome.code === 'refused:input-format';
         const hint = outcome.code === 'unknown-machine' ? ' Fix: check the peer name with `machine peer list`.' : outcome.code === 'target-too-old' ? ' Fix: update machine on the peer (machine cli update).' : '';

@@ -61,6 +61,10 @@ machine admin allow <peer> -- queue wait <e:name(dot)> --when payload.taskId=<v:
 
 The peer needs queue 2026.11.29-325 or later for `--after-id`, and one later still for `queue push --stdin`; an older queue answers an unknown option, and the message says to update it.
 
+## The shell of the entries
+
+An allow entry is signed for one shell (`sh`, `bash`, `ps`, `cmd`). `queue` never passes `--shell` to `machine run`, so the shell is the default set for the peer on THIS machine (`machine peer connect <peer> --shell sh`), else this platform's: `cmd` on a Windows caller, whatever the peer runs. An entry signed for `sh` does not cover a call made as `cmd`: the call is refused as not listed although `machine allowed <peer>` shows the entry. First real run (yoga6 Windows to mac-m2, 2026-12-24): the push sent with `--shell sh` passed, the wait slices sent without it were refused; the refusal now says so. Fix: set the default shell of the peer, or sign the entries for the shell of the caller.
+
 ## Limits
 
 - No store-and-forward in machine: nothing is sent while the peer is unreachable except by the retry of the action and the window of the wait.
