@@ -1,8 +1,10 @@
 // Real-peer test of the remote mode (QUEUE-1): ONE event pushed on a peer with `machine run ... queue push --stdin`, seen by `queue wait --remote`.
 // Usage: node bench/remote-real/run.mjs <peer> [--check-only]
-// Needs the set of `queue remote manifest` signed on the peer (the script checks it first and says what is missing). No loop, no repetition:
+// Needs the set of bench/remote-real/manifest.json signed on the peer (2 entries: push and wait of the ONE event remote.test.real, nothing generic) (the script checks it first and says what is missing). No loop, no repetition:
 // at most 1 `queue --version`, 1 push and 2 wait slices run on the peer, under 2 minutes in total. Nothing is installed or written on the peer.
 import { spawn, spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
 
 const peer = process.argv[2];
 const checkOnly = process.argv.includes('--check-only');
@@ -25,15 +27,12 @@ function run(command, args, input) {
 }
 
 // 1. The set must be granted: every entry allowed, else say which one waits
-const manifest = run('queue', ['remote', 'manifest', '--cli-foreground']);
-if (manifest.status !== 0) {
-  fail(`queue remote manifest failed: ${manifest.stderr}`);
-}
+const manifest = { stdout: readFileSync(new URL('./manifest.json', import.meta.url), 'utf-8') };
 // Exit 0 only when every entry is allowed (batch-allow --wait polls the status; 4 partly allowed, 5 denied, 6 expired, 7 withdrawn, 8 nothing allowed)
 const status = run('machine', ['batch-allow', peer, '--manifest', '-', '--shell', 'sh', '--status', '--wait', '10s'], manifest.stdout);
 process.stdout.write(status.stdout);
 if (status.status !== 0) {
-  fail(`the set is not fully allowed on ${peer} (machine batch-allow exit ${status.status}: 0 allowed, 4 partly, 5 denied, 6 expired, 7 withdrawn, 8 nothing allowed yet, 255 unreachable or too old). ${status.stderr}\nFix: send the set (queue remote manifest | machine batch-allow ${peer} --manifest - --shell sh), then the admin signs it: machine requests ${peer}, machine admin allow-set ${peer} <set-id> --all-entries`);
+  fail(`the set is not fully allowed on ${peer} (machine batch-allow exit ${status.status}: 0 allowed, 4 partly, 5 denied, 6 expired, 7 withdrawn, 8 nothing allowed yet, 255 unreachable or too old). ${status.stderr}\nFix: send the set (machine batch-allow ${peer} --manifest bench/remote-real/manifest.json --shell sh), then the admin signs it: machine requests ${peer}, machine admin allow-set ${peer} <set-id> --all-entries`);
 }
 if (checkOnly) {
   console.log('[ok] set allowed, nothing run (--check-only)');
@@ -48,8 +47,10 @@ if (version.status !== 0) {
 console.log(`[ok] queue on ${peer}: ${version.stdout.trim()}`);
 
 // 3. One wait (remote) and one push on the peer
-const event = `remote.test.t${Date.now()}`;
-const probe = { probe: 'remote-test', from: 'queue-owner', n: 1 };
+// The event name is fixed by the signed entries; a run id in the payload tells this run's event from an older one inside the --since window
+const event = 'remote.test.real';
+const runId = randomUUID();
+const probe = { probe: 'remote-test', from: 'queue-owner', runId };
 const startedAt = Date.now();
 const waiter = spawn('queue', ['wait', event, '--remote', peer, '--since', '1m', '--timeout', '55s', '--name', 'queue-owner.remote-test', '--json', '--cli-foreground'], { shell: process.platform === 'win32', stdio: ['ignore', 'pipe', 'pipe'] });
 let out = '';
@@ -73,7 +74,7 @@ if (code !== 0) {
   fail(`the remote wait did not match (exit ${code}; 0 matched, 2 timeout, 1 machine failure): ${err.trim() || out.trim()}`);
 }
 const document = JSON.parse(out);
-if (document.matched !== true || document.remote !== peer) {
-  fail(`unexpected wait answer: ${out.trim()}`);
+if (document.matched !== true || document.remote !== peer || !out.includes(runId)) {
+  fail(`the wait matched something else than this run's event (an older remote.test.real inside the 1 minute window?) or the answer is not the expected one: ${out.trim()}`);
 }
 console.log(`[ok] the event ${event} pushed on ${peer} was seen by 'queue wait --remote' (payload ${JSON.stringify(document.payload ?? document.event?.payload ?? null)})`);

@@ -1,0 +1,17 @@
+{
+  "v": 1,
+  "name": "queue remote real test",
+  "entries": [
+    {
+      "id": "push",
+      "text": "queue push remote.test.real --stdin --cli-foreground",
+      "why": "real-peer test of queue remote mode: push the ONE test event remote.test.real, payload on stdin",
+      "stdin": { "format": "json", "chars": ["utf8-text"], "max": "4k" }
+    },
+    {
+      "id": "wait",
+      "text": "queue wait remote.test.real --since <d:duration(1,3600)> --timeout <t:duration(1,60)> --name queue-owner.remote-test --json --cli-foreground",
+      "why": "real-peer test of queue remote mode: read-only wait for the test event remote.test.real"
+    }
+  ]
+}
