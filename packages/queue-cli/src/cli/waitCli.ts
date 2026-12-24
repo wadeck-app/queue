@@ -10,6 +10,7 @@ import { readRelayHistoryEntries } from './ciWaitRelayHistory.js';
 import { loadRelayConfig } from '@wadeck-app/queue-relay-client/dist/config.js';
 import { createRelayApiClient } from '@wadeck-app/queue-relay-client/dist/relayApi.js';
 import { ciWaitCommand, parseGithubRepo, type CiWaitCommandOptions } from './ciWaitCommand.js';
+import { readGithubRunEntries, githubTokenFrom } from './ciGithubRuns.js';
 import { createGitPort, inspectRepository, type GitPort } from './ciGit.js';
 import { eventWaitCommand, type EventWaitTarget } from './eventWaitCommand.js';
 import { followRemote, createNodeMachineRunner, type MachineRunner } from '@wadeck-app/plugin-remote';
@@ -273,6 +274,8 @@ export interface QueueWaitDeps {
   sleep?: (ms: number) => Promise<void>;
   /** The relay's own webhook history for `queue wait ci` (in memory, nothing is pushed); default: the relay named in relay.yml, over its HTTP API. */
   fetchRelayEntries?: () => Promise<HistoryEntry[]>;
+  /** The one read of the runs GitHub holds for the commit (`queue wait ci`); default: the GitHub API with GITHUB_TOKEN / GH_TOKEN when set. Needs the repository (--repo or the origin remote). */
+  fetchGithubEntries?: () => Promise<HistoryEntry[]>;
   /** The runner of `machine run` for `--remote`; tests pass a fake, the CLI spawns the real machine CLI. */
   machineRunner?: MachineRunner;
   /** The pid an unnamed wait is called after (`anon.<pid>`). */
@@ -371,6 +374,9 @@ export async function queueWaitCommand(configDir: string, args: string[], startR
     json: parsedArgs.json,
   };
 
+  if (options.repo === undefined && deps.fetchGithubEntries === undefined) {
+    process.stderr.write('[info] No repository known (no --repo, no GitHub origin remote): GitHub is not asked for the runs of this commit, only the relay deliveries count.\n');
+  }
   const reader = deps.historyReader ?? recentHistoryOf(configDir);
   const relay = createRelayClient(configDir);
   const now = deps.now ?? (() => Date.now());
@@ -417,6 +423,10 @@ export async function queueWaitCommand(configDir: string, args: string[], startR
           const sinceMs = Math.max(now() - options.lookbackMs, Number.isFinite(committedMs) ? committedMs : Number.NEGATIVE_INFINITY);
           return (await readRelayHistoryEntries(createRelayApiClient({ relayUrl: config.relayUrl, token: config.token }), sinceMs, options.repo)).map((entry) => keepOfCommit(entry as unknown as Record<string, unknown>) as unknown as HistoryEntry);
         }),
+        // One read of GitHub itself, once the relay client is connected: a run that existed before it connected is never delivered to it. Without a repository there is nothing to ask.
+        ...(deps.fetchGithubEntries !== undefined || options.repo !== undefined
+          ? { fetchGithubEntries: deps.fetchGithubEntries ?? (() => readGithubRunEntries({ repo: options.repo!, sha, token: githubTokenFrom(process.env) })) }
+          : {}),
         // Local, no network: the relay client says whether it is connected and how many times it connected, so the relay's history is read at each connection, not on a timer
         relayConnection: async () => {
           const status = (await relay.send('status', undefined)) as { connected?: boolean; connections?: number } | null;

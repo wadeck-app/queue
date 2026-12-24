@@ -34,6 +34,12 @@ export interface CiWaitDeps {
    * back, which is when the relay's history is read again. Absent: connected, count 0 (one read).
    */
   relayConnection?: () => Promise<{ connected: boolean; connections: number }>;
+  /**
+   * The runs GitHub itself holds for the commit, as history entries (in memory, never pushed): ONE read per wait, made once the relay client is connected, so what is
+   * created from then on arrives live and what existed before is read here. The relay never replays a delivery to a client that was not connected and its history keeps no
+   * payload to recover it from. Absent: only the local history and the relay's count. A failure is warned about once, then the wait goes on with the live deliveries.
+   */
+  fetchGithubEntries?: () => Promise<HistoryEntry[]>;
   /** How often `relayConnection` is asked while the wait is pending; default 5 s. */
   relayProbeEveryMs?: number;
 }
@@ -92,12 +98,15 @@ export async function ciWaitCommand(options: CiWaitCommandOptions, deps: CiWaitD
   let relayReadConnections = -1;
   let relayReadWarned = false;
   let relayReadOk = false;
+  // GitHub is read once per wait: 'not yet', then 'read' (it found something or nothing) or 'failed'
+  let githubRead: 'not-yet' | 'read' | 'failed' = 'not-yet';
+  let githubEntries: HistoryEntry[] = [];
   const relayProbeEveryMs = deps.relayProbeEveryMs ?? 5_000;
 
   for (;;) {
     const nowMs = deps.now();
     const localEntries = deps.readEntries(nowMs - options.lookbackMs);
-    let entries = [...localEntries, ...relayEntries];
+    let entries = [...localEntries, ...relayEntries, ...githubEntries];
     let verdict = evaluateRuns(collectRuns(entries, options), options, nowMs);
 
     if (verdict.state !== 'pending') {
@@ -116,6 +125,25 @@ export async function ciWaitCommand(options: CiWaitCommandOptions, deps: CiWaitD
       }
     }
 
+    // Only a wait that is not over reads GitHub: once, as soon as the relay client is connected (what is created later is delivered live, what existed before is read here)
+    if (deps.fetchGithubEntries !== undefined && githubRead === 'not-yet') {
+      const link = deps.relayConnection === undefined ? { connected: true, connections: 0 } : await deps.relayConnection().catch(() => null);
+      if (link !== null && link.connected) {
+        try {
+          githubEntries = await deps.fetchGithubEntries();
+          githubRead = 'read';
+        } catch (err) {
+          githubRead = 'failed';
+          io.stderr.write(`[warn] The runs of this commit could not be read from GitHub (${getErrorMessage(err)}). Only the live deliveries of the relay are counted: a run created before this wait connected is missed.\n`);
+        }
+        entries = [...localEntries, ...relayEntries, ...githubEntries];
+        verdict = evaluateRuns(collectRuns(entries, options), options, nowMs);
+        if (verdict.state !== 'pending') {
+          return report(verdict.state, verdict.runs, verdict.state === 'failed' ? verdict.failed : [], options, io);
+        }
+      }
+    }
+
     // Only a wait that is not over reads the relay's history (a CI that already finished locally costs no request), once per connection of the relay client: what it was not
     // connected for is there, and once it is connected the live socket sees the rest. The connection is asked about every few seconds (local, no network).
     if (deps.fetchRelayEntries !== undefined && nowMs - relayProbeAtMs >= relayProbeEveryMs) {
@@ -128,7 +156,7 @@ export async function ciWaitCommand(options: CiWaitCommandOptions, deps: CiWaitD
           const known = new Set(relayEntries.map((entry) => entry.eventId));
           relayEntries = [...relayEntries, ...(await deps.fetchRelayEntries()).filter((entry) => !known.has(entry.eventId))];
           relayReadOk = true;
-          entries = [...localEntries, ...relayEntries];
+          entries = [...localEntries, ...relayEntries, ...githubEntries];
           verdict = evaluateRuns(collectRuns(entries, options), options, nowMs);
         } catch (err) {
           if (!relayReadWarned) {
@@ -153,6 +181,7 @@ export async function ciWaitCommand(options: CiWaitCommandOptions, deps: CiWaitD
           `${verdict.reason} after ${Math.round(elapsedMs / 1000)}s. ${deliveryHint(options.repo, entries, window)}Likely causes: the workflow has a path/branch filter that skips this commit, ` +
           `GitHub did not deliver the webhook (see "queue relay webhook history"), or the relay does not forward workflow_run events. ` +
           `A delivery that came while this machine's relay client was not connected is not replayed to it${!relayReadOk ? '' : ' (the relay\'s own webhook history was read too and holds nothing for this commit)'}. ` +
+          (githubRead === 'read' ? 'GitHub itself was asked and knows no run of this commit: the workflow did not start (a path/branch filter, a skipped event, or the push is not there). ' : '') +
           `Cross-check with "gh run list --commit ${options.sha}". ` +
           // The commit's date is unknown here (no git): a run older than the window is indistinguishable from a run that never came
           `Only relayed events of the last ${window} were read (--since); if the commit is older, re-run with --since <duration> back past its push.`;

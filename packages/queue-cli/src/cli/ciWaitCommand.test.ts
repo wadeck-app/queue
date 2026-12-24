@@ -305,3 +305,93 @@ describe('ciWaitCommand: what the relay client was not connected for (the relay 
     expect(h.err.join('')).toContain("the relay's own webhook history was read too and holds nothing for this commit");
   });
 });
+
+describe('ciWaitCommand: the runs GitHub itself knows (one read per wait, after the relay client is connected)', () => {
+  const apiEntry = (status: string, conclusion: string | null = null, name = 'CI', id = 1): HistoryEntry => {
+    const entry = runEntry(T0, status, conclusion, name);
+    const payload = entry.payload as { workflow_run: Record<string, unknown> };
+    return { ...entry, eventId: `github-api-${id}-1`, payload: { ...payload, workflow_run: { ...payload.workflow_run, id } } };
+  };
+
+  it('finds a run that was already completed when the wait started, though no delivery ever reached this machine', async () => {
+    const h = harness(() => []);
+    h.deps.fetchGithubEntries = async () => [apiEntry('completed', 'success')];
+    expect(await ciWaitCommand({ ...base, settleMs: 0 }, h.deps)).toBe(CI_EXIT.PASSED);
+    expect(h.out.join('')).toContain('CI passed');
+  });
+
+  it('a failed run read from GitHub gives exit 1 like a delivered one', async () => {
+    const h = harness(() => []);
+    h.deps.fetchGithubEntries = async () => [apiEntry('completed', 'failure')];
+    expect(await ciWaitCommand({ ...base, settleMs: 0 }, h.deps)).toBe(CI_EXIT.FAILED);
+  });
+
+  it('a run created before the listener connected is known as running, and the live completion ends the wait with it counted once', async () => {
+    const h = harness((now) => (now >= T0 + 40_000 ? [runEntry(T0 + 40_000, 'completed', 'success')] : []));
+    h.deps.fetchGithubEntries = async () => [apiEntry('in_progress')];
+    expect(await ciWaitCommand({ ...base, settleMs: 0 }, h.deps)).toBe(CI_EXIT.PASSED);
+    expect(h.err.join('')).toContain('still running: "CI" (in_progress)');
+    expect(h.out.join('').match(/success/g)).toHaveLength(1);
+  });
+
+  it('with several workflows, one read finds the runs of all of them (Publish running, Cross-OS pending)', async () => {
+    const h = harness(() => []);
+    h.deps.fetchGithubEntries = async () => [apiEntry('in_progress', null, 'CI / Publish', 1), apiEntry('pending', null, 'Cross-OS (advisory)', 2)];
+    const code = await ciWaitCommand({ ...base, workflows: ['CI / Publish', 'Cross-OS (advisory)'], timeoutMs: 30_000 }, h.deps);
+    expect(code).toBe(CI_EXIT.TIMEOUT);
+    expect(h.err.join('')).toContain('still running');
+    expect(h.err.join('')).not.toContain('no run seen yet');
+  });
+
+  it('reads once, never on a timer, and not before the relay client is connected', async () => {
+    const h = harness(() => []);
+    let reads = 0;
+    let readsWhenConnected = -1;
+    h.deps.fetchGithubEntries = async () => { reads++; return []; };
+    h.deps.relayConnection = async () => {
+      const connected = h.clock.now >= T0 + 30_000;
+      if (connected && readsWhenConnected === -1) {
+        readsWhenConnected = reads;
+      }
+      return { connected, connections: connected ? 1 : 0 };
+    };
+    await ciWaitCommand({ ...base, startGraceMs: 300_000 }, h.deps);
+    expect(readsWhenConnected).toBe(0);
+    expect(reads).toBe(1);
+  });
+
+  it('does not read again after a reconnection (one read per wait)', async () => {
+    const h = harness(() => []);
+    let reads = 0;
+    h.deps.fetchGithubEntries = async () => { reads++; return []; };
+    h.deps.relayConnection = async () => ({ connected: true, connections: h.clock.now >= T0 + 100_000 ? 2 : 1 });
+    await ciWaitCommand({ ...base, startGraceMs: 300_000 }, h.deps);
+    expect(reads).toBe(1);
+  });
+
+  it('never reads when the local history already says the CI is over', async () => {
+    const h = harness(() => [runEntry(T0 - 3600_000, 'completed', 'success')]);
+    let reads = 0;
+    h.deps.fetchGithubEntries = async () => { reads++; return []; };
+    expect(await ciWaitCommand(base, h.deps)).toBe(CI_EXIT.PASSED);
+    expect(reads).toBe(0);
+  });
+
+  it('a read that fails is said once with its reason and what to do, and the live deliveries still decide', async () => {
+    const h = harness((now) => (now >= T0 + 30_000 ? [runEntry(T0 + 30_000, 'completed', 'success')] : []));
+    h.deps.fetchGithubEntries = async () => { throw new Error("GitHub's limit of 60 requests an hour without a token is used up until 17:29:29Z. Set GITHUB_TOKEN"); };
+    h.deps.relayConnection = async () => ({ connected: true, connections: h.clock.now < T0 + 10_000 ? 1 : 2 });
+    expect(await ciWaitCommand({ ...base, settleMs: 0 }, h.deps)).toBe(CI_EXIT.PASSED);
+    const warnings = h.err.join('').split('\n').filter((line) => line.startsWith('[warn] The runs of this commit could not be read from GitHub'));
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toContain('GITHUB_TOKEN');
+    expect(warnings[0]).toContain('live deliveries');
+  });
+
+  it('exit 3 after a successful read that held nothing says so, so the cause is not the delivery', async () => {
+    const h = harness(() => []);
+    h.deps.fetchGithubEntries = async () => [];
+    expect(await ciWaitCommand({ ...base, startGraceMs: 30_000 }, h.deps)).toBe(CI_EXIT.NO_RUN);
+    expect(h.err.join('')).toContain('GitHub itself was asked and knows no run of this commit');
+  });
+});
