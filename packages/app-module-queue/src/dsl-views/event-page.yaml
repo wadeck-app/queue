@@ -149,9 +149,13 @@ sections:
       - { key: "type", label: "Type" }
       - { key: "requiredText", label: "Presence" }
   - $type: PageHeader
-    $if: $sources.event.waitText
+    $if: $sources.event.waitCommand
     title: Wait for it
-    subtitle: Blocks until this event is pushed; adapt the filter.
+    subtitle: Blocks until this event is pushed.
+  - $type: CodeBlock
+    $if: $sources.event.waitCommand
+    text: $sources.event.waitCommand
+    copyable: true
   - $type: Markdown
-    $if: $sources.event.waitText
-    text: $sources.event.waitText
+    $if: $sources.event.waitHint
+    text: $sources.event.waitHint

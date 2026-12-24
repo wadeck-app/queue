@@ -35,7 +35,8 @@ describe('subscribers-page.yaml, last 24 hours table', () => {
 
 describe('subscribers-page.yaml, configured subscribers table', () => {
   const sections = load('subscribers-page.yaml')['sections'] as Node[];
-  const [header, table] = sections as [Node, Node];
+  const header = sections[0]!;
+  const table = sections.find((section) => section['$type'] === 'DataTable')!;
 
   it('has a Problem column, last, for a subscriber that cannot run', () => {
     expect(columnKeys(table).at(-1)).toBe('problem');

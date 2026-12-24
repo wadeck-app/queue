@@ -36,13 +36,10 @@ import { resolveProjectCwd } from './projectCwd.js';
 
 interface QueryParams { [key: string]: string | string[] | undefined }
 
-/** 400 bad query, 503 relay not configured here, 502 the remote relay failed or refused, 500 anything else. */
+/** 400 bad query, 502 the remote relay failed or refused, 500 anything else. */
 function relayErrorStatus(err: unknown): number {
   if (err instanceof InvalidQueryError) {
     return 400;
-  }
-  if (err instanceof RelayNotConfiguredError) {
-    return 503;
   }
   return err instanceof RelayApiError ? 502 : 500;
 }
@@ -352,10 +349,14 @@ export default function (ctx: ModuleContext): void {
     }
   });
 
+  // A relay that is not configured here is a state the page explains (200 + problem), not an error that leaves it on "Loading"
   ctx.registerRoute('GET', '/relay/webhooks', async (_req, reply) => {
     try {
       return reply.code(200).send(await listWebhooks(configDir));
     } catch (err) {
+      if (err instanceof RelayNotConfiguredError) {
+        return reply.code(200).send({ webhooks: [], problem: getErrorMessage(err) });
+      }
       return reply.code(relayErrorStatus(err)).send({ error: getErrorMessage(err) });
     }
   });
@@ -365,6 +366,9 @@ export default function (ctx: ModuleContext): void {
     try {
       return reply.code(200).send(await listDeliveries(configDir, query));
     } catch (err) {
+      if (err instanceof RelayNotConfiguredError) {
+        return reply.code(200).send({ deliveries: [], problem: getErrorMessage(err) });
+      }
       return reply.code(relayErrorStatus(err)).send({ error: getErrorMessage(err) });
     }
   });

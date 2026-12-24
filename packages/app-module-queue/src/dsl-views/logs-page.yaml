@@ -34,7 +34,7 @@ sections:
           - { value: info, label: info }
   - $type: Badge
     $if: $sources.logs.omitted
-    label: Older matching records of this day are not shown (raise the size, or use queue logs).
+    label: Older matching records of this day are not shown (raise the page size with the selector below, or use `queue logs`).
     variant: info
   # One short row per record; the whole record (target, duration, error, captured output, filter reason) is in the expanded row,
   # like the payload in the History page. `row` is not injected into the expansion: pass it with $ctx.row.

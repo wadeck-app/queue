@@ -107,11 +107,11 @@ describe('log-files-page.yaml', () => {
     }
   });
 
-  it('shows "Prune by policy" only when something would be pruned, once per directory', () => {
+  it('shows "Prune by policy" once per directory, greyed out with its reason when nothing would be pruned', () => {
     const buttons = sections.filter((s) => s['$type'] === 'ActionButton');
     expect(buttons).toEqual([
-      expect.objectContaining({ action: 'pruneLogs', $if: '$sources.files.logs.prunableCount', label: 'Prune by policy' }),
-      expect.objectContaining({ action: 'pruneHistory', $if: '$sources.files.history.prunableCount', label: 'Prune by policy' }),
+      expect.objectContaining({ action: 'pruneLogs', disabled: '!$sources.files.logs.prunableCount', disabledReason: expect.stringContaining('Nothing is past the retention'), label: 'Prune by policy' }),
+      expect.objectContaining({ action: 'pruneHistory', disabled: '!$sources.files.history.prunableCount', disabledReason: expect.stringContaining('Nothing is past the retention'), label: 'Prune by policy' }),
     ]);
   });
 

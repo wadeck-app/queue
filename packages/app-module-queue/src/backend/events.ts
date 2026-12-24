@@ -60,6 +60,18 @@ function parseStatus(query: QueryParams): EventStatus | undefined {
 
 const EXCERPT_LENGTH = 110;
 
+/** The runnable wait command (no --when, whose value is a placeholder) and the sentence that explains how to filter. */
+export function waitPartsOf(example: string): { waitCommand: string; waitHint: string } {
+  const match = / --when "([^"]*)"/.exec(example);
+  if (match === null) {
+    return { waitCommand: example, waitHint: '' };
+  }
+  return {
+    waitCommand: example.replace(match[0], ''),
+    waitHint: `Runs as is for any push of this event. To wait for one value, add \`--when "${match[1]}"\` and replace the placeholder.`,
+  };
+}
+
 /** The one line of a description that fits a table cell: its first sentence, as plain text, cut at 110 characters. */
 export function excerptOf(description: string | undefined): string {
   const firstLine = (description ?? '').split('\n').map((line) => line.trim()).find((line) => line !== '') ?? '';
@@ -283,8 +295,10 @@ export interface EventPageResponse {
   canPushTest: boolean;
   filterable: Array<{ path: string; type: string; requiredText: string }>;
   waitExample: string;
-  /** Markdown code block of the wait command, for the page. */
-  waitText: string;
+  /** The wait command as it runs: the example without its --when filter (its value is a placeholder to fill in). */
+  waitCommand: string;
+  /** Markdown sentence telling how to filter on one value, empty when the example has no filter. */
+  waitHint: string;
   /** The dispatches of this event in the History page. */
   historyHref: string;
 }
@@ -312,7 +326,8 @@ const NOT_FOUND: Omit<EventPageResponse, 'message' | 'name'> = {
   canPushTest: false,
   filterable: [],
   waitExample: '',
-  waitText: '',
+  waitCommand: '',
+  waitHint: '',
   historyHref: '',
 };
 
@@ -378,7 +393,7 @@ export function getEventPage(configDir: string, name: string, nowMs: number = Da
     canPushTest: entry.declared && hasExample && reservedPushProblem(entry.name) === undefined,
     filterable: detail.filterable.map((field) => ({ path: field.path, type: field.type, requiredText: field.required ? 'required' : 'optional' })),
     waitExample: detail.waitExample,
-    waitText: `\`\`\`\n${detail.waitExample}\n\`\`\``,
+    ...waitPartsOf(detail.waitExample),
     historyHref: `/modules/queue/history?event=${encodeURIComponent(entry.name)}`,
   };
 }

@@ -37,7 +37,7 @@ $type: PageContent
 sections:
   - $type: PageHeader
     title: Log files
-    subtitle: Size, date and retention of the dispatch logs and of the history. Retention runs by itself when the file of a new day is created; here you can run it now or delete one file.
+    subtitle: Size, date and retention of the dispatch logs and of the history. Retention runs by itself when the file of a new day is created; "Prune by policy" runs it now (greyed out while nothing is past the retention); you can also delete one file.
   - $type: Markdown
     text: $sources.files.note
 
@@ -70,10 +70,11 @@ sections:
     $if: $sources.files.logs.warning
     label: $sources.files.logs.warning
     variant: warning
-  # Shown only when the policy would delete something now; the server recomputes the list when you click, it does not delete "what was shown".
+  # Greyed out (with its reason) when the policy would delete nothing now; the server recomputes the list when you click, it does not delete "what was shown".
   - $type: ActionButton
-    $if: $sources.files.logs.prunableCount
     action: pruneLogs
+    disabled: "!$sources.files.logs.prunableCount"
+    disabledReason: Nothing is past the retention, so there is nothing to prune.
     label: Prune by policy
     icon: trash
     variant: danger-outline
@@ -121,10 +122,11 @@ sections:
     $if: $sources.files.history.warning
     label: $sources.files.history.warning
     variant: warning
-  # Shown only when the policy would delete something now; the server recomputes the list when you click, it does not delete "what was shown".
+  # Greyed out (with its reason) when the policy would delete nothing now; the server recomputes the list when you click, it does not delete "what was shown".
   - $type: ActionButton
-    $if: $sources.files.history.prunableCount
     action: pruneHistory
+    disabled: "!$sources.files.history.prunableCount"
+    disabledReason: Nothing is past the retention, so there is nothing to prune.
     label: Prune by policy
     icon: trash
     variant: danger-outline
@@ -146,7 +148,10 @@ sections:
   # The WAL and the dead-letter queue hold events not yet delivered or given up: shown for information, there is no way to delete them here.
   - $type: PageHeader
     title: Queue files
-    subtitle: Information only. Use queue dlq clear or the DLQ page to remove entries.
+    subtitle: Information only. A file that does not exist yet shows as absent. Remove DLQ entries from the DLQ page or with the command below.
+  - $type: CodeBlock
+    text: queue dlq clear
+    copyable: true
   - $type: DataTable
     rows: $sources.files.queueFiles
     emptyMessage: No queue file

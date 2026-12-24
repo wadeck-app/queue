@@ -51,7 +51,7 @@ sections:
     columns:
       - { key: "name", label: "Name", mono: true, nowrap: true, href: "/modules/queue/events/{name}" }
       - { key: "source", label: "Source", nowrap: true }
-      - { key: "descriptionExcerpt", label: "Description", truncate: true }
+      - { key: "descriptionExcerpt", label: "Description", truncate: true, title: "{description}" }
       - { key: "count24h", label: "24 h" }
       - { key: "lastSeenText", label: "Last seen", mono: true, nowrap: true, title: "Last seen {lastSeenAt}" }
       - { key: "status", label: "Status", nowrap: true, badge: { declared: success, undeclared: warning } }

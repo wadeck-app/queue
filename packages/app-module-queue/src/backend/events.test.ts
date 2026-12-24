@@ -309,7 +309,8 @@ describe('getEventPage', () => {
       ['payload.attempts', 'number', 'optional'],
     ]);
     expect(page.waitExample).toContain('queue wait job.completed');
-    expect(page.waitText).toBe(`\`\`\`\n${page.waitExample}\n\`\`\``);
+    expect(page.waitCommand).toBe('queue wait job.completed --since 5m --json');
+    expect(page.waitHint).toContain('--when "payload.jobId=<jobId>"');
     expect(page.historyHref).toBe('/modules/queue/history?event=job.completed');
   });
 

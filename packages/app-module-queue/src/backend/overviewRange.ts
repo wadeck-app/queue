@@ -47,6 +47,8 @@ export interface OverviewRange {
   totals: { events: number; delivered: number; failedAttempts: number; givenUp: number };
   /** Whether any attempt failed or was given up in the period: the failures chart has nothing to draw otherwise. */
   hasFailures: boolean;
+  /** Events were pushed but nothing was dispatched to anyone: usually no subscriber is configured. */
+  nothingDispatched: boolean;
   /** Events pushed per slice, oldest first; the last slice is the current, partial one. */
   events: OverviewEventPoint[];
   /** Failures per slice, same slices as `events`. */
@@ -92,6 +94,7 @@ export function getOverviewRange(configDir: string, range: string | undefined, n
     sliceLabel: spec.sliceLabel,
     totals,
     hasFailures: totals.failedAttempts + totals.givenUp > 0,
+    nothingDispatched: totals.events > 0 && totals.delivered + totals.failedAttempts + totals.givenUp === 0 && breakdown.subscribers.length === 0,
     events: pushed.counts.map((events, i) => ({ label: labelAt(i), events })),
     failures: outcomes.failed.map((failedAttempts, i) => ({ label: labelAt(i), failedAttempts, givenUp: outcomes.dlq[i]! })),
     topEvents: breakdown.topEvents,

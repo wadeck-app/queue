@@ -45,6 +45,11 @@ sections:
         label: Given up (DLQ)
         value: $sources.overview.totals.givenUp
         href: "/modules/queue/dlq"
+  # Events came in but no dispatch happened: say why it is probably so, instead of a row of zeros.
+  - $type: Badge
+    $if: $sources.overview.nothingDispatched
+    label: Events were pushed but none was dispatched in this period. Probably no subscriber matches them; list the subscribers with `queue sub list`, add one with `queue sub add`.
+    variant: warning
   - $type: PageHeader
     title: Events pushed
     subtitle: Per slice of the period; the last bar is the current, partial one.
@@ -83,7 +88,7 @@ sections:
     subtitle: Busiest first. Durations come from the dispatch log.
   - $type: DataTable
     rows: $sources.overview.subscribers
-    emptyMessage: No dispatch in this period
+    emptyMessage: No dispatch in this period (no subscriber ran; `queue sub add` adds one)
     columns:
       - { key: "subscriberId", label: "Subscriber", mono: true, href: "/modules/queue/history?subscriber={subscriberId}" }
       - { key: "delivered", label: "Delivered" }

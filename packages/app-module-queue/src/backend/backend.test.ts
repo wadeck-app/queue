@@ -1245,7 +1245,6 @@ describe('backend', () => {
 
   it.each([
     ['a bad query', new InvalidQueryError('limit must be an integer between 1 and 200, got: "0"'), 400],
-    ['a relay that is not configured here', new RelayNotConfiguredError('No relay.yml in /cfg.'), 503],
     ['a remote relay that refuses or fails', new RelayApiError('The relay refused the token', 401, 'unauthorized'), 502],
     ['anything else', new Error('boom'), 500],
   ])('GET /relay/deliveries answers the right status for %s', async (_name, error, status) => {
@@ -1258,13 +1257,24 @@ describe('backend', () => {
     expect(reply.send).toHaveBeenCalledWith({ error: getErrorMessage(error) });
   });
 
-  it('GET /relay/webhooks uses the same status mapping', async () => {
+  it('GET /relay/webhooks says that the relay is not configured with a 200 and a problem', async () => {
     const { routes, ctx } = collectRoutes();
     backend(ctx);
     mockListWebhooks.mockRejectedValueOnce(new RelayNotConfiguredError('No relay.yml in /cfg.'));
     const reply = fakeReply();
     await routes.get('GET /relay/webhooks')!(fakeReq(), asReply(reply));
-    expect(reply.code).toHaveBeenCalledWith(503);
+    expect(reply.code).toHaveBeenCalledWith(200);
+    expect(reply.send).toHaveBeenCalledWith({ webhooks: [], problem: 'No relay.yml in /cfg.' });
+  });
+
+  it('GET /relay/deliveries answers 200 with the problem when the relay is not configured here', async () => {
+    const { routes, ctx } = collectRoutes();
+    backend(ctx);
+    mockListDeliveries.mockRejectedValueOnce(new RelayNotConfiguredError('No relay.yml in /cfg.'));
+    const reply = fakeReply();
+    await routes.get('GET /relay/deliveries')!(fakeReq({ query: {} }), asReply(reply));
+    expect(reply.code).toHaveBeenCalledWith(200);
+    expect(reply.send).toHaveBeenCalledWith({ deliveries: [], problem: 'No relay.yml in /cfg.' });
   });
 
   it('POST /retry/:eventId answers 200 with the daemon answer when the retry was enqueued', async () => {
