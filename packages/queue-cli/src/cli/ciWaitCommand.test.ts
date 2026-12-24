@@ -50,6 +50,35 @@ const base: CiWaitCommandOptions = {
   json: false,
 };
 
+describe('ciWaitCommand: advisory workflows', () => {
+  const withId = (entry: HistoryEntry, id: number): HistoryEntry => {
+    const payload = entry.payload as { workflow_run: Record<string, unknown> };
+    return { ...entry, eventId: `${entry.eventId}-${id}`, payload: { ...payload, workflow_run: { ...payload.workflow_run, id } } };
+  };
+
+  it('exit 0 when the blocking workflow passed and the advisory one failed; the advisory failure is printed as information', async () => {
+    const h = harness(() => [
+      withId(runEntry(T0 - 3600_000, 'completed', 'success', 'CI / Publish'), 1),
+      withId(runEntry(T0 - 3600_000, 'completed', 'failure', 'Cross-OS (advisory)'), 2),
+    ]);
+    expect(await ciWaitCommand(base, h.deps)).toBe(CI_EXIT.PASSED);
+    expect(h.out.join('')).toContain('CI passed');
+    expect(h.out.join('')).toContain('Advisory (does not decide the result)');
+    expect(h.err.join('')).toContain('[info] advisory failed: "Cross-OS (advisory)" (failure)');
+  });
+
+  it('--json carries the advisory runs apart from the blocking ones', async () => {
+    const h = harness(() => [
+      withId(runEntry(T0 - 3600_000, 'completed', 'success', 'CI / Publish'), 1),
+      withId(runEntry(T0 - 3600_000, 'completed', 'failure', 'Cross-OS (advisory)'), 2),
+    ]);
+    expect(await ciWaitCommand({ ...base, json: true }, h.deps)).toBe(CI_EXIT.PASSED);
+    const result = JSON.parse(h.out.join('')) as { runs: { name: string }[]; advisory: { name: string }[] };
+    expect(result.runs.map((r) => r.name)).toEqual(['CI / Publish']);
+    expect(result.advisory.map((r) => r.name)).toEqual(['Cross-OS (advisory)']);
+  });
+});
+
 describe('ciWaitCommand', () => {
   it('returns 0 immediately when the CI already finished before the command started', async () => {
     const h = harness(() => [runEntry(T0 - 3600_000, 'completed', 'success')]);

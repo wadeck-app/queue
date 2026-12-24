@@ -91,6 +91,39 @@ describe('evaluateRuns', () => {
     expect(evaluateRuns([done(1, 'CI', 'timed_out')], options, at('2026-10-17T11:00:00Z')).state).toBe('failed');
   });
 
+  describe('advisory workflows (name ends with "(advisory)")', () => {
+    it('a failed advisory run does not fail the wait; it is listed apart', () => {
+      const verdict = evaluateRuns([done(1, 'CI / Publish', 'success'), done(2, 'Cross-OS (advisory)', 'failure')], options, at('2026-10-17T11:00:00Z'));
+      expect(verdict.state).toBe('passed');
+      expect(verdict.runs.map((r) => r.name)).toEqual(['CI / Publish']);
+      expect((verdict as { advisory: { name: string }[] }).advisory.map((r) => r.name)).toEqual(['Cross-OS (advisory)']);
+    });
+
+    it('an advisory run still in progress is not waited for', () => {
+      const running = collectRuns([entry('2026-10-17T10:00:00Z', { id: 2, name: 'Cross-OS (advisory)', status: 'in_progress' })], options);
+      const verdict = evaluateRuns([done(1, 'CI / Publish', 'success'), ...running], options, at('2026-10-17T11:00:00Z'));
+      expect(verdict.state).toBe('passed');
+      expect((verdict as { advisory: { status: string }[] }).advisory[0]!.status).toBe('in_progress');
+    });
+
+    it('only advisory runs seen: still pending (no blocking run yet), with a reason that says so', () => {
+      const verdict = evaluateRuns([done(2, 'Cross-OS (advisory)', 'success')], options, at('2026-10-17T11:00:00Z'));
+      expect(verdict.state).toBe('pending');
+      expect((verdict as { reason: string }).reason).toContain('advisory');
+    });
+
+    it('a blocking failure still fails, and the advisory run is listed apart', () => {
+      const verdict = evaluateRuns([done(1, 'CI', 'failure'), done(2, 'Cross-OS (advisory)', 'success')], options, at('2026-10-17T11:00:00Z'));
+      expect(verdict.state).toBe('failed');
+      expect((verdict as { failed: { name: string }[] }).failed.map((r) => r.name)).toEqual(['CI']);
+    });
+
+    it('a workflow named with --workflow is blocking even with the suffix', () => {
+      const named: CiWaitOptions = { ...options, workflows: ['Cross-OS (advisory)'] };
+      expect(evaluateRuns([done(2, 'Cross-OS (advisory)', 'failure')], named, at('2026-10-17T11:00:00Z')).state).toBe('failed');
+    });
+  });
+
   describe('with --workflow', () => {
     const named: CiWaitOptions = { ...options, workflows: ['CI'] };
 

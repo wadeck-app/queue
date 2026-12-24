@@ -17,7 +17,7 @@ import type { HistoryEntry } from '@wadeck-app/queue-core';
 export const WORKFLOW_RUN_EVENT = 'on.github.workflow_run';
 
 /** Conclusions that count as a green CI. */
-const PASSING_CONCLUSIONS = new Set(['success', 'skipped', 'neutral']);
+export const PASSING_CONCLUSIONS = new Set(['success', 'skipped', 'neutral']);
 
 export const CI_EXIT = {
   PASSED: 0,
@@ -51,7 +51,12 @@ export interface CiWaitOptions {
 
 export type CiVerdict =
   | { state: 'pending'; runs: CiRun[]; reason: string }
-  | { state: 'passed' | 'failed'; runs: CiRun[]; failed: CiRun[] };
+  | { state: 'passed' | 'failed'; runs: CiRun[]; failed: CiRun[]; /** Runs of "(advisory)" workflows: reported, never decisive, never waited for. */ advisory: CiRun[] };
+
+/** A workflow whose name ends with "(advisory)" (e.g. "Cross-OS (advisory)") is information: it neither fails nor delays the wait unless it is named with --workflow. */
+export function isAdvisoryName(name: string): boolean {
+  return /\(advisory\)\s*$/i.test(name);
+}
 
 interface WorkflowRunPayload {
   action?: string;
@@ -221,7 +226,9 @@ export function collectRuns(entries: HistoryEntry[], options: Pick<CiWaitOptions
 
 export function evaluateRuns(runs: CiRun[], options: CiWaitOptions, nowMs: number): CiVerdict {
   const required = options.workflows;
-  const relevant = required.length > 0 ? runs.filter((r) => required.includes(r.name)) : runs;
+  // With an explicit list, the list is the blocking set (named = blocking, whatever the name); else everything not advisory is
+  const advisory = required.length > 0 ? [] : runs.filter((r) => isAdvisoryName(r.name));
+  const relevant = required.length > 0 ? runs.filter((r) => required.includes(r.name)) : runs.filter((r) => !isAdvisoryName(r.name));
 
   if (required.length > 0) {
     const missing = required.filter((name) => !relevant.some((r) => r.name === name));
@@ -229,7 +236,11 @@ export function evaluateRuns(runs: CiRun[], options: CiWaitOptions, nowMs: numbe
       return { state: 'pending', runs: relevant, reason: `no run seen yet for workflow(s): ${missing.map((m) => `"${m}"`).join(', ')}` };
     }
   } else if (relevant.length === 0) {
-    return { state: 'pending', runs: relevant, reason: 'no workflow run seen yet for this commit' };
+    return {
+      state: 'pending',
+      runs: relevant,
+      reason: advisory.length > 0 ? `only advisory run(s) seen (${advisory.map((r) => `"${r.name}"`).join(', ')}), no blocking workflow run seen yet for this commit` : 'no workflow run seen yet for this commit',
+    };
   }
 
   const running = relevant.filter((r) => r.status !== 'completed');
@@ -252,7 +263,7 @@ export function evaluateRuns(runs: CiRun[], options: CiWaitOptions, nowMs: numbe
   }
 
   const failed = relevant.filter((r) => !PASSING_CONCLUSIONS.has(r.conclusion ?? ''));
-  return { state: failed.length === 0 ? 'passed' : 'failed', runs: relevant, failed };
+  return { state: failed.length === 0 ? 'passed' : 'failed', runs: relevant, failed, advisory };
 }
 
 export function formatDuration(run: CiRun): string {

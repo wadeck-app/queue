@@ -5,7 +5,7 @@
  */
 
 import { getErrorMessage, type HistoryEntry } from '@wadeck-app/queue-core';
-import { CI_EXIT, collectRuns, evaluateRuns, formatRunLine, repositoriesSeen, type CiRun, type CiWaitOptions } from './ciWait.js';
+import { CI_EXIT, PASSING_CONCLUSIONS, collectRuns, evaluateRuns, formatRunLine, repositoriesSeen, type CiRun, type CiVerdict, type CiWaitOptions } from './ciWait.js';
 
 export interface WaitIO {
   stdout: { write: (s: string) => void };
@@ -110,7 +110,7 @@ export async function ciWaitCommand(options: CiWaitCommandOptions, deps: CiWaitD
     let verdict = evaluateRuns(collectRuns(entries, options), options, nowMs);
 
     if (verdict.state !== 'pending') {
-      return report(verdict.state, verdict.runs, verdict.state === 'failed' ? verdict.failed : [], options, io);
+      return report(verdict, options, io);
     }
 
     // Nothing can arrive if the relay is down: say it right away instead of waiting for the timeout
@@ -139,7 +139,7 @@ export async function ciWaitCommand(options: CiWaitCommandOptions, deps: CiWaitD
         entries = [...localEntries, ...relayEntries, ...githubEntries];
         verdict = evaluateRuns(collectRuns(entries, options), options, nowMs);
         if (verdict.state !== 'pending') {
-          return report(verdict.state, verdict.runs, verdict.state === 'failed' ? verdict.failed : [], options, io);
+          return report(verdict, options, io);
         }
       }
     }
@@ -165,7 +165,7 @@ export async function ciWaitCommand(options: CiWaitCommandOptions, deps: CiWaitD
           }
         }
         if (verdict.state !== 'pending') {
-          return report(verdict.state, verdict.runs, verdict.state === 'failed' ? verdict.failed : [], options, io);
+          return report(verdict, options, io);
         }
       }
     }
@@ -218,17 +218,25 @@ function noRun(result: 'no-run' | 'relay-not-running', reason: string, runs: CiR
 }
 
 function report(
-  state: 'passed' | 'failed',
-  runs: CiRun[],
-  failed: CiRun[],
+  verdict: Extract<CiVerdict, { state: 'passed' | 'failed' }>,
   options: CiWaitCommandOptions,
   io: WaitIO,
 ): number {
+  const { state, runs, failed, advisory } = verdict;
   if (options.json) {
-    io.stdout.write(JSON.stringify({ sha: options.sha, result: state, runs, failed }, null, 2) + '\n');
+    io.stdout.write(JSON.stringify({ sha: options.sha, result: state, runs, failed, advisory }, null, 2) + '\n');
   } else {
     io.stdout.write(`CI ${state === 'passed' ? 'passed' : 'FAILED'} for ${options.sha.slice(0, 12)}:\n`);
     for (const run of runs) io.stdout.write(formatRunLine(run) + '\n');
+    // Advisory workflows never decide the exit code; their state is information
+    if (advisory.length > 0) {
+      io.stdout.write('Advisory (does not decide the result):\n');
+      for (const run of advisory) io.stdout.write(formatRunLine(run) + '\n');
+      const bad = advisory.filter((run) => run.status === 'completed' && !PASSING_CONCLUSIONS.has(run.conclusion ?? ''));
+      if (bad.length > 0) {
+        io.stderr.write(`[info] advisory failed: ${bad.map((run) => `"${run.name}" (${run.conclusion})`).join(', ')}; the blocking result is unchanged. Read the jobs: ${bad.map((run) => run.url).filter((url) => url !== '').join(' ')}\n`);
+      }
+    }
   }
   return state === 'passed' ? CI_EXIT.PASSED : CI_EXIT.FAILED;
 }
