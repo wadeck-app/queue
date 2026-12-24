@@ -73,15 +73,9 @@ Recommendation: B2 (5 entries). In both cases the receiver verifies `MACHINE_CAL
 
 Recommendation: W2. The event is always SENT to every peer (awake ones consume it), only the wake is conditional.
 
-## Point 1: may a relayed event trigger `cli` / `agent-wake` subscribers?
+## Point 1: decided by the user (2026-12-24), no opt-in
 
-| Option | Pro | Con |
-|---|---|---|
-| A. Visible and waitable only | Safest: a compromised peer cannot run commands here | Remote machines cannot react (wake an agent), which is the stated use case |
-| **B. Per-subscriber opt-in `accept-relayed: true`, default false** | Explicit, per subscriber, any type; existing subscribers unchanged | One more field; the user must add it where wanted |
-| C. All subscribers fire | Zero config | A relayed event runs every `cli` subscriber of that name: injection by any peer |
-
-Recommendation: B.
+A relayed event triggers subscribers like any other event; `accept-relayed` is dropped. The machine network (MACH-119/171) guarantees delivery at least once; the plugins (queue, task, flow) run a command once, by idempotency on the event id: in queue, the dedupe set keyed on the origin event id (7 d TTL) of section A. Carriers are on by default for every trusted peer; wake is off by default.
 
 ## Point 2: how a machine declares its interest
 
