@@ -138,11 +138,11 @@ export function aliasDefinition(input: { nodePath: string; shimPath: string; mac
   const shim = input.shimPath.replace(/\\/g, '/');
   const problem = wordProblem('the Node path', node) ?? wordProblem('the queue install path', shim);
   if (problem !== undefined) {
-    throw new DistributeCommandError(`${problem} Fix: use a Node and a global install whose path has no space (--node <path> names another Node).`);
+    throw new DistributeCommandError(`${problem} Fix: use a Node and a global install whose path has no space (--node <path> and --bin <path> name others).`);
   }
   for (const [label, path] of [['Node path', node], ['queue install path', shim]] as const) {
     if (/\/v?\d+\.\d+(\.\d+)?(\/|$)/.test(path) && input.allowVersionedNode !== true) {
-      throw new DistributeCommandError(`the ${label} ${JSON.stringify(path)} holds a version number: it moves at the next Node upgrade, and the signed alias would be stale on every node. Fix: give a stable path (--node <path>, e.g. a link that survives upgrades), or --allow-versioned-node to sign it anyway.`);
+      throw new DistributeCommandError(`the ${label} ${JSON.stringify(path)} holds a version number: it moves at the next Node upgrade, and the signed alias would be stale on every node. Fix: give a stable path (--node <path> / --bin <path>, e.g. through a link that survives upgrades), or --allow-versioned-node to sign it anyway.`);
     }
   }
   const text = `${node} ${shim} plugin distribute`;

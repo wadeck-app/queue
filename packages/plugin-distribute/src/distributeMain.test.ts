@@ -186,3 +186,13 @@ it('help and unknown subcommand', () => {
   expect(run([]).out).toContain('queue plugin distribute');
   expect(run(['nope']).err).toContain('Usage: queue plugin distribute');
 });
+
+describe('alias --bin', () => {
+  it('names the install through a stable path, and the versioned real path is refused', () => {
+    const env = { QUEUE_CLI_SHIM: '/n/v24.13.0/node_modules/@wadeck-app/queue-cli/bin/queue.js' };
+    expect(run(['alias'], env).code).toBe(1);
+    const ok = run(['alias', '--machine', 'm', '--bin', '/n/current/node_modules/@wadeck-app/queue-cli/bin/queue.js'], env);
+    expect(ok.code).toBe(0);
+    expect(ok.out).toContain('"/usr/local/bin/node /n/current/node_modules/@wadeck-app/queue-cli/bin/queue.js plugin distribute"');
+  });
+});

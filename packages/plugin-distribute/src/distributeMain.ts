@@ -24,7 +24,7 @@ export interface MainDeps {
 export const DISTRIBUTE_HELP = `queue plugin distribute - Run queue events replicated by 'machine distribute'
 Usage:
   queue plugin distribute manifest
-  queue plugin distribute alias [--machine <name>] [--node <path>] [--allow-versioned-node] [--check "<signed alias text>"]
+  queue plugin distribute alias [--machine <name>] [--node <path>] [--bin <path>] [--allow-versioned-node] [--check "<signed alias text>"]
   queue plugin distribute missed
   queue plugin distribute apply push <event> --stdin --apply-schema <n>     (run by 'machine distribute' on every node, not by hand)
 
@@ -33,6 +33,7 @@ Usage:
   alias      Prints the 'machine admin cmd-alias set' line that defines <@queue> on THIS node: this Node, the bin/queue.js of THIS (global) install, 'plugin distribute'.
              The alias is signed: if the install moves (another Node version folder, another prefix), the alias is signed again, nothing compensates.
              --machine <name>  this node's name in machine (default: a placeholder to replace)
+             --bin <path>      another path to this install's bin/queue.js (e.g. through the stable link of the Node folder: C:/App/nodejs/node_modules/@wadeck-app/queue-cli/bin/queue.js)
              --node <path>     another Node (default: the one running this command); a path holding a version number is refused unless --allow-versioned-node
              --check "<text>"  the text of the alias as signed (machine admin cmd-alias list): says whether it still matches this install, else prints the line to sign again
   missed     Lists the events this node recorded as replayed in the last 7 days (age, event, eventId): no subscriber ran for them. Run one: queue replay <eventId>.
@@ -44,7 +45,7 @@ Exit codes: 0 done | 1 usage or local error | for apply (read by machine): 10 re
 
 const REPLAYED_WINDOW_MS = 7 * 86_400_000;
 
-const USAGE = 'Usage: queue plugin distribute manifest | alias [--machine <name>] [--node <path>] [--allow-versioned-node] [--check "<signed alias text>"] | missed | apply push <event> --stdin --apply-schema <n>';
+const USAGE = 'Usage: queue plugin distribute manifest | alias [--machine <name>] [--node <path>] [--bin <path>] [--allow-versioned-node] [--check "<signed alias text>"] | missed | apply push <event> --stdin --apply-schema <n>';
 
 export function distributeMain(args: string[], deps: MainDeps): number {
   const out = (text: string): void => void deps.io.stdout.write(text);
@@ -86,17 +87,19 @@ export function distributeMain(args: string[], deps: MainDeps): number {
     let nodePath = deps.nodePath;
     let allowVersionedNode = false;
     let signed: string | undefined;
+    let binPath: string | undefined;
     for (let index = 0; index < tail.length; index += 1) {
       const flag = tail[index]!;
       if (flag === '--allow-versioned-node') {
         allowVersionedNode = true;
-      } else if (flag === '--machine' || flag === '--node' || flag === '--check') {
+      } else if (flag === '--machine' || flag === '--node' || flag === '--bin' || flag === '--check') {
         const value = tail[index + 1];
         if (value === undefined || value.startsWith('--')) {
           return fail(`${flag} needs a value.\n${USAGE}`);
         }
         if (flag === '--machine') machine = value;
         else if (flag === '--check') signed = value;
+        else if (flag === '--bin') binPath = value;
         else nodePath = value;
         index += 1;
       } else {
@@ -107,7 +110,7 @@ export function distributeMain(args: string[], deps: MainDeps): number {
       return fail("this queue is not an installed package (no bin/queue.js next to its bundle): the alias would point at nothing. Fix: run it from the globally installed 'queue' ('npm install -g @wadeck-app/queue-cli').");
     }
     try {
-      const alias = aliasDefinition({ nodePath, shimPath: shim, allowVersionedNode, ...(machine !== undefined && { machine }) });
+      const alias = aliasDefinition({ nodePath, shimPath: binPath ?? shim, allowVersionedNode, ...(machine !== undefined && { machine }) });
       if (signed !== undefined) {
         const mismatch = aliasMismatch(alias.text, signed);
         if (mismatch === undefined) {

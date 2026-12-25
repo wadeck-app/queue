@@ -47,7 +47,7 @@ queue plugin distribute manifest --cli-foreground | machine batch-allow <peer> -
 ```
 
 - The alias is signed and points at the GLOBAL npm install of queue (`<node> <install>/bin/queue.js plugin distribute`, like the `<@mver>` alias of machine-cli). No generated file, no rewrite after `queue cli update`: an update keeps the path. If the install moves (another Node version folder or npm prefix) the old alias fails before queue starts; the only fix is to sign the new text again, which `alias --check "<signed text>"` prints.
-- Paths hold only `[A-Za-z0-9._/:@+-]`: no space. A Node or install path with a version number is refused unless `--allow-versioned-node` (it moves at the next upgrade).
+- Paths hold only `[A-Za-z0-9._/:@+-]`: no space. A Node or install path with a version number is refused unless `--allow-versioned-node` (it moves at the next upgrade). The real global path often holds the Node version (nvm): give the stable link of the Node folder instead, with `--node <link>/node.exe --bin <link>/node_modules/@wadeck-app/queue-cli/bin/queue.js` (yoga6: `C:/App/nodejs`, a junction to `C:/App/nvm/v24.13.0`).
 - Nothing here signs or grants: the admin picks the entries.
 
 ## Propose side (not usable yet)
