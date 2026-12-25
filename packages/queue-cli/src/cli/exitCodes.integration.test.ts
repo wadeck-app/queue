@@ -70,6 +70,8 @@ const ROWS: Row[] = [
   { command: 'wait ci', args: ['wait', 'ci', '--name', 'Bad.Name'], expected: 4, says: 'must look like <who>.<what>' },
   { command: 'remote', args: ['remote', 'manifest'], expected: 0, says: '"queue push <e:name(dot)> --stdin --cli-foreground"' },
   { command: 'remote', args: ['remote', 'manifest', '--when', 'taskId'], expected: 1, says: '--when needs a payload path' },
+  { command: 'distribute', args: ['distribute', 'manifest'], expected: 0, says: '--apply-schema 1' },
+  { command: 'distribute', args: ['distribute', 'bogus'], expected: 1, says: 'Unknown distribute subcommand' },
   { command: 'waiters', args: ['waiters', '--json'], expected: 0, says: '[]' },
   { command: 'waiters', args: ['waiters', '--history'], expected: 0, says: 'timeout' },
   { command: 'waiters', args: ['waiters', '--histroy'], expected: 1, says: "did you mean '--history'?" },
