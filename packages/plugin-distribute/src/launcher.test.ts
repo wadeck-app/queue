@@ -36,7 +36,7 @@ describe('writeLauncher', () => {
 
 describe('launcherProblem', () => {
   it('names the missing file and the fix', () => {
-    expect(launcherProblem(dir, '/a')).toContain("queue distribute launcher");
+    expect(launcherProblem(dir, '/a')).toContain("queue plugin distribute launcher");
   });
   it('names a stale target', () => {
     writeLauncher(dir, '/old/bin/queue.js');
@@ -54,7 +54,7 @@ describe('the launcher run by node', () => {
     const { path } = writeLauncher(dir, fakeBin());
     const result = spawnSync(process.execPath, [path, 'push', 'ev', '--stdin'], { input: '{"a":1}', encoding: 'utf8', env: { ...process.env, MACHINE_LOG_PROPOSAL_ID: 'p-1', EXIT_WITH: '3' } });
     expect(result.status).toBe(3);
-    expect(JSON.parse(result.stdout)).toEqual({ args: ['push', 'ev', '--stdin'], env: 'p-1', stdin: '{"a":1}' });
+    expect(JSON.parse(result.stdout)).toEqual({ args: ['plugin', 'distribute', 'push', 'ev', '--stdin'], env: 'p-1', stdin: '{"a":1}' });
   });
   it('says what to do when the target cannot run, and exits 1', () => {
     const { path } = writeLauncher(dir, join(dir, 'missing.js'));

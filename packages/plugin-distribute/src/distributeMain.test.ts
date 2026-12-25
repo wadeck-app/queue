@@ -1,0 +1,150 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { distributeMain } from './distributeMain.js';
+
+const NOW = Date.parse('2026-12-25T12:00:00Z');
+const DAY = 86_400_000;
+let dir: string;
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), 'queue-distmain-'));
+});
+afterEach(() => {
+  rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+});
+
+interface Run { code: number; out: string; err: string; pushes: Array<{ bundle: string; args: string[] }> }
+
+function run(args: string[], env: NodeJS.ProcessEnv = {}, nodePath = '/usr/local/bin/node'): Run {
+  const result: Run = { code: 0, out: '', err: '', pushes: [] };
+  result.code = distributeMain(args, {
+    env: { QUEUE_CONFIG_DIR: dir, QUEUE_CLI_BUNDLE: '/pkg/queue.cjs', ...env },
+    nowMs: () => NOW,
+    nodePath,
+    io: { stdout: { write: (t) => (result.out += t) }, stderr: { write: (t) => (result.err += t) } },
+    pushToQueue: (bundle, pushArgs) => {
+      result.pushes.push({ bundle, args: pushArgs });
+      return 0;
+    },
+  });
+  return result;
+}
+
+const at = (ageMs: number): string => String(Math.floor((NOW - ageMs) / 1000));
+const applyArgs = ['apply', 'push', 'on.thing', '--stdin', '--apply-schema', '1', '--cli-foreground'];
+
+describe('manifest', () => {
+  it('prints only the JSON manifest on stdout', () => {
+    const result = run(['manifest']);
+    expect(result.code).toBe(0);
+    expect(result.err).toBe('');
+    expect(JSON.parse(result.out).entries[0].text).toBe('<@queue> apply push <e:name(dot)> --stdin --apply-schema 1 --cli-foreground');
+  });
+  it('refuses an extra argument', () => expect(run(['manifest', 'x']).code).toBe(1));
+});
+
+describe('launcher and post-update', () => {
+  it('launcher writes the file, then says it is up to date; it needs the installed shim', () => {
+    const env = { QUEUE_CLI_SHIM: '/pkg/bin/queue.js' };
+    expect(run(['launcher'], env).out).toContain('written');
+    expect(existsSync(join(dir, 'launcher', 'queue-launch.js'))).toBe(true);
+    expect(run(['launcher'], env).out).toContain('already up to date');
+    const noShim = run(['launcher']);
+    expect(noShim.code).toBe(1);
+    expect(noShim.err).toContain('not an installed package');
+  });
+  it('post-update creates nothing when nobody used distribute here', () => {
+    expect(run(['post-update'], { QUEUE_CLI_SHIM: '/pkg/bin/queue.js' }).code).toBe(0);
+    expect(existsSync(join(dir, 'launcher'))).toBe(false);
+  });
+  it('post-update points an existing launcher at the new install', () => {
+    run(['launcher'], { QUEUE_CLI_SHIM: '/old/bin/queue.js' });
+    const result = run(['post-update'], { QUEUE_CLI_SHIM: '/new/bin/queue.js' });
+    expect(result.out).toContain('written');
+  });
+  it('post-update of a build without shim does nothing and succeeds', () => expect(run(['post-update']).code).toBe(0));
+});
+
+describe('alias', () => {
+  it('prints the admin line for this node, warns about the placeholder and a stale launcher', () => {
+    const result = run(['alias'], { QUEUE_CLI_SHIM: '/pkg/bin/queue.js' });
+    expect(result.code).toBe(0);
+    expect(result.out).toMatch(/^machine admin cmd-alias set <this-machine> queue "\/usr\/local\/bin\/node .*queue-launch\.js"\n$/);
+    expect(result.err).toContain('does not exist');
+    expect(result.err).toContain('--machine');
+  });
+  it('is quiet on stderr when the launcher is right and the machine is named', () => {
+    const env = { QUEUE_CLI_SHIM: '/pkg/bin/queue.js' };
+    run(['launcher'], env);
+    const result = run(['alias', '--machine', 'yoga6'], env);
+    expect(result.err).toBe('');
+    expect(result.out).toContain('cmd-alias set yoga6 queue');
+  });
+  it('refuses a versioned Node with the fix, accepts it when told', () => {
+    const versioned = '/opt/nvm/v24.13.0/bin/node';
+    const refused = run(['alias', '--node', versioned]);
+    expect(refused.code).toBe(1);
+    expect(refused.err).toContain('--allow-versioned-node');
+    expect(run(['alias', '--node', versioned, '--allow-versioned-node']).code).toBe(0);
+  });
+  it('refuses a flag without value and an unknown flag', () => {
+    expect(run(['alias', '--node']).code).toBe(1);
+    expect(run(['alias', '--bogus']).code).toBe(1);
+  });
+});
+
+describe('apply push', () => {
+  it('a live entry: the proposal id is the origin id, no --replayed, nothing on stderr', () => {
+    const result = run(applyArgs, { MACHINE_LOG_PROPOSAL_ID: 'prop-1', MACHINE_LOG_AT: at(60_000) });
+    expect(result.code).toBe(0);
+    expect(result.pushes).toEqual([{ bundle: '/pkg/queue.cjs', args: ['push', 'on.thing', '--stdin', '--origin-id', 'prop-1'] }]);
+    expect(result.err).toBe('');
+  });
+  it('an old entry: --replayed, and a WARNING that no subscriber ran', () => {
+    const result = run(applyArgs, { MACHINE_LOG_PROPOSAL_ID: 'prop-2', MACHINE_LOG_AT: at(7 * DAY) });
+    expect(result.pushes[0]!.args).toEqual(['push', 'on.thing', '--stdin', '--origin-id', 'prop-2', '--replayed']);
+    expect(result.err).toContain('[warn]');
+    expect(result.err).toContain('NO subscriber ran');
+  });
+  it('the exit code of queue push is the result', () => {
+    const result: { code: number } = { code: -1 };
+    result.code = distributeMain(applyArgs, {
+      env: { QUEUE_CONFIG_DIR: dir, QUEUE_CLI_BUNDLE: '/pkg/queue.cjs', MACHINE_LOG_PROPOSAL_ID: 'p', MACHINE_LOG_AT: at(1000) },
+      nowMs: () => NOW,
+      nodePath: 'node',
+      io: { stdout: { write: () => undefined }, stderr: { write: () => undefined } },
+      pushToQueue: () => 7,
+    });
+    expect(result.code).toBe(7);
+  });
+  it.each([
+    [['apply', 'push', 'on.thing', '--stdin', '--cli-foreground'], /--apply-schema is missing/],
+    [['apply', 'push', 'on.thing', '--stdin', '--apply-schema', '2'], /queue cli update/],
+    [['apply', 'push', 'on.thing', '--apply-schema', '1'], /--stdin is missing/],
+    [['apply', 'push', 'queue.x', '--stdin', '--apply-schema', '1'], /reserved/],
+    [['apply', 'push', 'on.thing', '--stdin', '--apply-schema', '1', '--origin-id', 'x'], /unexpected argument '--origin-id'/],
+    [['apply', 'pull', 'on.thing'], /apply needs 'push <event>'/],
+  ])('refuses %j without pushing anything', (args, message) => {
+    const result = run(args, { MACHINE_LOG_PROPOSAL_ID: 'p', MACHINE_LOG_AT: at(1000) });
+    expect(result.code).toBe(1);
+    expect(result.err).toMatch(message);
+    expect(result.pushes).toEqual([]);
+  });
+  it('a missing MACHINE_LOG variable is refused naming it; a far-future date too', () => {
+    const missing = run(applyArgs);
+    expect(missing.err).toContain('MACHINE_LOG_PROPOSAL_ID');
+    const future = run(applyArgs, { MACHINE_LOG_PROPOSAL_ID: 'p', MACHINE_LOG_AT: at(-DAY) });
+    expect(future.err).toContain('in the future');
+    expect(future.pushes).toEqual([]);
+  });
+  it('without QUEUE_CLI_BUNDLE or QUEUE_CONFIG_DIR it says how it must be started', () => {
+    expect(run(applyArgs, { QUEUE_CLI_BUNDLE: '' }).err).toContain('QUEUE_CLI_BUNDLE');
+    expect(run(applyArgs, { QUEUE_CONFIG_DIR: '' }).err).toContain('QUEUE_CONFIG_DIR');
+  });
+});
+
+it('help and unknown subcommand', () => {
+  expect(run([]).out).toContain('queue plugin distribute');
+  expect(run(['nope']).err).toContain('Usage: queue plugin distribute');
+});

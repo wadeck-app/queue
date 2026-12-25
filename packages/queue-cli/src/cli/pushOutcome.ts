@@ -13,7 +13,7 @@ export function pushFailure(response: PushResponse, action: 'Event' | 'Replay', 
   if (sentOriginId !== undefined && response.status === 'queued' && response.originId !== sentOriginId) {
     return `[queue] ${action} queued, but this daemon ignores --origin-id (it predates push protocol 1.8.0): the event ran WITHOUT the exactly-once check, so a second copy would run again. Fix: queue stop (the next command starts the updated daemon), then push only after that.`;
   }
-  // An older daemon ignores `replayed` too: the subscribers of an old event ran, which the caller of a replicated log must hear
+  // An older daemon ignores `replayed` too: the subscribers of an old event ran, which the caller must hear
   if (sentReplayed === true && response.status === 'queued' && response.duplicate !== true && response.replayed !== true) {
     return `[queue] ${action} queued, but this daemon ignores a replay (it predates push protocol 1.9.0): the subscribers of an OLD event ran. Fix: queue stop (the next command starts the updated daemon), then apply the entry again after that.`;
   }

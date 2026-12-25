@@ -19,7 +19,7 @@ export interface PushRequest {
   direction?: string[];
   /** Since 1.8.0: the id the event had on the machine that first pushed it; a second push with the same id is answered `queued` with `duplicate: true` and runs nothing. */
   originId?: string;
-  /** Since 1.9.0: true for an old entry of a replicated log applied by a node that did not see it live: the event is recorded and its `originId` claimed, no subscriber runs. Needs `originId`. */
+  /** Since 1.9.0: true for an old event seen again applied by a node that did not see it live: the event is recorded and its `originId` claimed, no subscriber runs. Needs `originId`. */
   replayed?: boolean;
 }
 

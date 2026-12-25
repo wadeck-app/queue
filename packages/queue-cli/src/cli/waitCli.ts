@@ -117,10 +117,12 @@ export interface HistoryRead {
 function recentHistoryOf(configDir: string): HistoryRead {
   const reader = new HistoryReader(pathJoin(configDir, 'history'));
   return {
+    // A replayed record is an OLD event seen again (recorded, no subscriber ran): it must not release a wait, which is for something that happens now
     read: ({ event, pattern, sinceMs, reduce }) =>
-      event !== undefined || pattern === undefined
+      (event !== undefined || pattern === undefined
         ? reader.readRecent({ ...(event !== undefined && { event }), sinceMs, ...(reduce !== undefined && { reduce }) })
-        : reader.readRecent({ match: { key: pattern, test: (name) => name !== ORPHAN_EVENT_NAME && EventMatcher.matches(pattern, name) }, sinceMs, ...(reduce !== undefined && { reduce }) }),
+        : reader.readRecent({ match: { key: pattern, test: (name) => name !== ORPHAN_EVENT_NAME && EventMatcher.matches(pattern, name) }, sinceMs, ...(reduce !== undefined && { reduce }) })
+      ).filter((entry) => entry.replayed !== true),
   };
 }
 

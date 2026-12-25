@@ -27,6 +27,7 @@ cat > "$dir/package.json" <<PKG
     "${CLI}-updater.cjs",
     "${CLI}-daemon.cjs",
     "${CLI}-relay-daemon.cjs",
+    "plugins/",
     "app-module/",
     "package.json"
   ],

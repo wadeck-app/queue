@@ -35,7 +35,7 @@ export interface TriggerHistoryEntry {
   direction?: string[];
   /** Set when an action subscriber emitted this event (absent for every pushed event). */
   causedBy?: CausedBy;
-  /** Set when the push was a replay of an old entry of a replicated log (protocol 1.9.0): recorded, and no subscriber ran. */
+  /** Set when the push was a replay of an old event seen again (protocol 1.9.0): recorded, and no subscriber ran. */
   replayed?: true;
 }
 

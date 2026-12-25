@@ -44,7 +44,7 @@ export interface HistoryEntry {
   direction?: string[];
   /** Set when an action subscriber emitted this event (machine-generated): the event and the subscriber that caused it. Absent for a pushed event. */
   causedBy?: CausedBy;
-  /** True when the push was a replay of an old entry of a replicated log (protocol 1.9.0): recorded, and no subscriber ran. Absent otherwise. */
+  /** True when the push was a replay of an old event seen again (protocol 1.9.0): recorded, and no subscriber ran. Absent otherwise. */
   replayed?: true;
 }
 

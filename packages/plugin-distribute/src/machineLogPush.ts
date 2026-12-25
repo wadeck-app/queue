@@ -18,6 +18,9 @@ export function resolveMachineLogPush(env: NodeJS.ProcessEnv, configDir: string,
     }
     throw error;
   }
-  const verdict = replayVerdict(read.context, nowMs, config.replayMaxAgeMs);
+  const verdict = replayVerdict(read.context, nowMs, { maxAgeMs: config.replayMaxAgeMs, futureToleranceMs: config.futureToleranceMs });
+  if (verdict.kind === 'refused') {
+    return { ok: false, message: verdict.message };
+  }
   return { ok: true, originId: read.context.proposalId, replayed: verdict.replayed, audit: verdict.audit };
 }

@@ -57,32 +57,46 @@ describe('readMachineLogContext: what machine sets for an alias command of the r
 
 describe('replayVerdict: an entry older than the setting is a replay, whatever machine says', () => {
   const context = (ageMs: number, catchup?: boolean): MachineLogContext => ({ proposalId: 'p', atMs: NOW - ageMs, ...(catchup !== undefined && { catchup }) });
+  const limits = { maxAgeMs: 6 * DAY, futureToleranceMs: 5 * 60_000 };
 
   it('younger than the limit is live', () => {
-    expect(replayVerdict(context(6 * DAY), NOW, 7 * DAY)).toMatchObject({ replayed: false });
+    expect(replayVerdict(context(5 * DAY), NOW, limits)).toMatchObject({ kind: 'live', replayed: false });
   });
 
   it('older than the limit is a replay', () => {
-    expect(replayVerdict(context(8 * DAY), NOW, 7 * DAY)).toMatchObject({ replayed: true });
+    expect(replayVerdict(context(7 * DAY), NOW, limits)).toMatchObject({ kind: 'replayed', replayed: true });
   });
 
-  it('exactly the limit is still live (the dedupe set still remembers it)', () => {
-    expect(replayVerdict(context(7 * DAY), NOW, 7 * DAY)).toMatchObject({ replayed: false });
+  it('exactly the limit is still live', () => {
+    expect(replayVerdict(context(6 * DAY), NOW, limits)).toMatchObject({ replayed: false });
   });
 
   it('the catch-up hint never decides: a catch-up entry of today is live, a non-catch-up old one is a replay', () => {
-    expect(replayVerdict(context(1000, true), NOW, 7 * DAY).replayed).toBe(false);
-    expect(replayVerdict(context(8 * DAY, false), NOW, 7 * DAY).replayed).toBe(true);
+    expect(replayVerdict(context(1000, true), NOW, limits).replayed).toBe(false);
+    expect(replayVerdict(context(7 * DAY, false), NOW, limits).replayed).toBe(true);
   });
 
-  it('the audit line says the age, the limit and the hint', () => {
-    const verdict = replayVerdict(context(8 * DAY, true), NOW, 7 * DAY);
-    expect(verdict.audit).toContain('8d');
-    expect(verdict.audit).toContain('7d');
-    expect(verdict.audit).toContain('catch-up');
+  it('the audit of a replay says the age, the limit, the hint, that NO subscriber ran and what a live entry means', () => {
+    const verdict = replayVerdict(context(7 * DAY, true), NOW, limits);
+    expect(verdict.kind).toBe('replayed');
+    const audit = (verdict as { audit: string }).audit;
+    expect(audit).toContain('7d');
+    expect(audit).toContain('6d');
+    expect(audit).toContain('catch-up');
+    expect(audit).toContain('NO subscriber ran');
+    expect(audit).toContain('clock of the proposer is behind');
   });
 
-  it('an entry dated in the future (clock skew) is live, never a replay', () => {
-    expect(replayVerdict(context(-3600_000), NOW, 7 * DAY).replayed).toBe(false);
+  it('a date in the future within the tolerance is live', () => {
+    expect(replayVerdict(context(-60_000), NOW, limits)).toMatchObject({ kind: 'live' });
+  });
+
+  it('a date in the future beyond the tolerance is refused, naming the variable and the fix', () => {
+    const verdict = replayVerdict(context(-3600_000), NOW, limits);
+    expect(verdict.kind).toBe('refused');
+    const message = (verdict as { message: string }).message;
+    expect(message).toContain('MACHINE_LOG_AT');
+    expect(message).toContain('1h');
+    expect(message).toContain('futureTolerance');
   });
 });

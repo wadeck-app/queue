@@ -41,7 +41,7 @@ describe('pushFailure with an origin id (protocol 1.8.0: the exactly-once of a r
   });
 });
 
-describe('pushFailure with a replay (protocol 1.9.0: an old entry of a replicated log runs no subscriber)', () => {
+describe('pushFailure with a replay (protocol 1.9.0: an old event seen again runs no subscriber)', () => {
   it('is fine when the daemon says it replayed', () => {
     expect(pushFailure({ status: 'queued', originId: 'o-1', replayed: true }, 'Event', 'o-1', true)).toBeNull();
   });

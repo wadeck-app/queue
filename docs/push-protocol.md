@@ -173,18 +173,13 @@ The network that relays events between machines delivers at least once; the queu
 
 ## Replay of an old event
 
-`queue push <event> --stdin --from-machine-log --apply-schema <n>` is the entry point of `machine distribute` (the replicated log of machine): the command takes its origin id from `MACHINE_LOG_PROPOSAL_ID` and the age of the entry from `MACHINE_LOG_AT` (epoch seconds, set by the proposer), and refuses loudly when one is missing, or when `--apply-schema` is missing or unknown to this queue (see [distribute.md](distribute.md)). Excludes `--origin-id`.
-
-- Entry older than `replayMaxAge` (`<configDir>/distribute.yml`, e.g. `3d`; default and maximum 7 days, the dedupe TTL): pushed with `replayed: true`. State (history, dedupe) is updated, no subscriber runs, an `[info]` line on stderr says why.
-- Younger: pushed like any event (a node that was off still fires its subscribers).
-- The age decides; `MACHINE_LOG_CATCHUP` is only quoted in the `[info]` line, it cannot tell "decided while off" from "history of a new node".
-- `MACHINE_LOG_AT` is the proposer's clock, not certified.
+`queue push <event> --origin-id <id> --replayed` (protocol 1.9.0) records an OLD event seen again, for a program that relays or replays events and knows an event is old (the distribute plugin, [distribute.md](distribute.md), is one). The event goes into the history (`replayed: true`, no subscriber matched) and its origin id is claimed; nothing is written to the WAL, no subscriber runs and no `queue wait` is released or counted. `--replayed` needs `--origin-id`: the id is what stops the next catch-up from recording it again. A daemon older than 1.9.0 would run the subscribers: `queue push` fails loudly then.
 
 ## History
 
 | Version | Change |
 |---|---|
-| 1.9.0 | Additive (MINOR): the optional `replayed: true` of a push and, in the `queued` answer, `replayed: true` (an old replicated event recorded without running any subscriber). A daemon older than 1.9.0 ignores the request field and runs the subscribers (`daemonHonoursReplayed`; `queue push` fails loudly in that case). Recorded in `packages/queue-sdk/contract/protocol-1.json` (the replay itself is tested in queue-core) |
+| 1.9.0 | Additive (MINOR): the optional `replayed: true` of a push and, in the `queued` answer, `replayed: true` (an old event seen again recorded without running any subscriber). A daemon older than 1.9.0 ignores the request field and runs the subscribers (`daemonHonoursReplayed`; `queue push` fails loudly in that case). Recorded in `packages/queue-sdk/contract/protocol-1.json` (the replay itself is tested in queue-core) |
 | 1.8.0 | Additive (MINOR): the optional `originId` of a push and, in the `queued` answer, `duplicate` and the echoed `originId` (exactly-once of a relayed event, 7 days, restart included). A daemon older than 1.8.0 ignores the request field and runs every copy (`daemonDedupesOrigin`). Recorded in `packages/queue-sdk/contract/protocol-1.json` (the duplicate itself is tested in queue-core) |
 | 1.7.0 | Additive (MINOR): `waiterCount` and `waiters` in the `queued` and `dispatched` answers of `push` (who was waiting for the event). No request change, no new command, `accepts` unchanged. A daemon older than 1.7.0 sends neither: check `queueProtocol.version` before relying on them (`daemonReportsWaiters`). Recorded in `packages/queue-sdk/contract/protocol-1.json` |
 | 1.6.0 | Additive (MINOR): two new `rejected` reasons on `push`, a missing `payload` (it was documented as required but never checked) and a payload over 1 MiB (`MAX_PUSH_PAYLOAD_BYTES`); the `timeout` of a `before*` event is one budget for the whole event, not per subscriber. No field is added or removed; a client that sends a payload under 1 MiB is unaffected. A daemon older than 1.6.0 accepts both: check `queueProtocol.version` before relying on it. Recorded in `packages/queue-sdk/contract/protocol-1.json` (a case with a `null` payload; the SDK cannot send the refused ones, they are tested in queue-core) |

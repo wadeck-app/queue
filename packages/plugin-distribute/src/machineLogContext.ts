@@ -75,10 +75,20 @@ export function readMachineLogContext(env: NodeJS.ProcessEnv): MachineLogContext
   return { ok: true, context };
 }
 
-export interface ReplayVerdict {
-  replayed: boolean;
-  /** The line for the audit (the daemon log / the command's output): the age, the limit, and the catch-up hint when machine gave one. */
-  audit: string;
+export type ReplayVerdict =
+  | {
+    kind: 'live' | 'replayed';
+    replayed: boolean;
+    /** The line for the audit: the age, the limit, and the catch-up hint when machine gave one. */
+    audit: string;
+  }
+  | { kind: 'refused'; replayed: false; message: string };
+
+export interface ReplayLimits {
+  /** An entry older than this is a replay. */
+  maxAgeMs: number;
+  /** An entry dated further in the future than this is refused. */
+  futureToleranceMs: number;
 }
 
 /** `1d 3h`-style text of a duration, for a human reading the audit. */
@@ -96,16 +106,25 @@ function spell(ms: number): string {
 
 /**
  * An entry is a REPLAY when it is older than `maxAgeMs`: the node then records it (history, dedupe) and runs no subscriber. The age decides, not MACHINE_LOG_CATCHUP,
- * which cannot tell an entry decided while this node was off (its subscribers must run) from the old history of a new node. An entry dated in the future (clock skew) is live.
+ * which cannot tell an entry decided while this node was off (its subscribers must run) from the old history of a new node. A date in the future is skew: within the
+ * tolerance the entry is live, beyond it the entry is REFUSED (a far-future date would stay "live" and run again once the dedupe memory forgot it).
  */
-export function replayVerdict(context: MachineLogContext, nowMs: number, maxAgeMs: number): ReplayVerdict {
+export function replayVerdict(context: MachineLogContext, nowMs: number, limits: ReplayLimits): ReplayVerdict {
   const ageMs = nowMs - context.atMs;
-  const replayed = ageMs > maxAgeMs;
+  if (-ageMs > limits.futureToleranceMs) {
+    return {
+      kind: 'refused',
+      replayed: false,
+      message: `MACHINE_LOG_AT is ${spell(-ageMs)} in the future (this node accepts ${spell(limits.futureToleranceMs)}): the clock of the proposer or of this node is off, and a date in the future would keep the entry "live" past the dedupe memory. Fix: correct the clock; futureTolerance of distribute.yml widens the limit.`,
+    };
+  }
+  const replayed = ageMs > limits.maxAgeMs;
   const hint = context.catchup === undefined ? '' : context.catchup ? ' (machine: catch-up)' : ' (machine: not a catch-up)';
   return {
+    kind: replayed ? 'replayed' : 'live',
     replayed,
     audit: replayed
-      ? `entry ${context.proposalId} is ${spell(ageMs)} old, over the replay limit of ${spell(maxAgeMs)}: recorded as a replay, no subscriber runs${hint}`
-      : `entry ${context.proposalId} is ${ageMs < 0 ? 'dated in the future' : `${spell(ageMs)} old`}, within the replay limit of ${spell(maxAgeMs)}: runs like a live event${hint}`,
+      ? `entry ${context.proposalId} is ${spell(ageMs)} old, over the replay limit of ${spell(limits.maxAgeMs)}: recorded as a replay, NO subscriber ran${hint}. If this entry is live, the clock of the proposer is behind: fix it, or raise replayMaxAge in distribute.yml`
+      : `entry ${context.proposalId} is ${ageMs < 0 ? 'dated in the future (within the tolerance)' : `${spell(ageMs)} old`}, within the replay limit of ${spell(limits.maxAgeMs)}: runs like a live event${hint}`,
   };
 }

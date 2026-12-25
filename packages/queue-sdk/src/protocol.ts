@@ -124,7 +124,7 @@ export function daemonDedupesOrigin(daemonProtocolVersion: string): boolean {
   return satisfies(daemonProtocolVersion, `>=${ORIGIN_ID_MIN_VERSION}`);
 }
 
-/** The protocol version from which a push may carry `replayed: true` (an old entry of a replicated log: recorded in the history and its `originId` claimed, no subscriber runs); an older daemon ignores the field and RUNS the subscribers. */
+/** The protocol version from which a push may carry `replayed: true` (an old event seen again: recorded in the history and its `originId` claimed, no subscriber runs); an older daemon ignores the field and RUNS the subscribers. */
 export const REPLAYED_MIN_VERSION = '1.9.0';
 
 /** Whether a daemon that implements protocol `daemonProtocolVersion` honours `replayed: true` (a caller that sends it to an older daemon would run the subscribers of an old event). */

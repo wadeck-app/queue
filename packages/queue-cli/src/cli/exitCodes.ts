@@ -27,7 +27,7 @@ export const COMMAND_EXIT_CODES: readonly CommandExitCodes[] = [
   { command: 'events', codes: { 0: 'listed, shown or registered', 1: 'declaration rejected, unreadable file, old daemon', 4: 'invalid usage, unknown event name' } },
   { command: 'waiters', codes: { 0: 'listed (also when nobody waits or nothing was recorded)', 1: 'invalid flags, or the waiters folder cannot be read' } },
   { command: 'remote', codes: { 0: 'manifest printed', 1: 'invalid flags, invalid --when, unknown subcommand' } },
-  { command: 'distribute', codes: { 0: 'manifest, alias or launcher done', 1: 'invalid flags, a path an alias cannot hold, a launcher that cannot be written, unknown subcommand' } },
+  { command: 'plugin', codes: { 0: 'the plugin finished', 1: 'unknown plugin, or the plugin failed (its own exit code is passed through)' } },
   { command: 'wait', codes: { 0: 'matched', 2: 'timeout', 4: 'invalid usage (including an invalid or taken --name), or --strict on an undeclared event' } },
   { command: 'wait ci', codes: { 0: 'CI passed', 1: 'CI failed', 2: 'timeout', 3: 'no run seen, or the relay is not running', 4: 'invalid usage (including an invalid or taken --name)' } },
   { command: 'unknown', codes: { 1: 'not a queue command (any other word after queue): the usage is printed' } },

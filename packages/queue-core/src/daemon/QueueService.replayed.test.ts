@@ -7,7 +7,7 @@ import { HistoryReader } from '../storage/HistoryReader.js';
 import { Wal } from '../storage/Wal.js';
 import { waitFor } from '../waitFor.testUtil.js';
 
-// Push protocol 1.9.0: a REPLAYED push (an old entry of a replicated log, applied by a node that did not see it live) updates the state (history, dedupe) and runs no subscriber.
+// Push protocol 1.9.0: a REPLAYED push (an old event seen again, e.g. by a node that did not see it live) updates the state (history, dedupe) and runs no subscriber.
 let configDir: string;
 let projectDir: string;
 

@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { ORIGIN_SEEN_TTL_MS } from '@wadeck-app/queue-core';
-import { DistributeConfigError, loadDistributeConfig } from './distributeConfig.js';
+import { DistributeConfigError, loadDistributeConfig, REPLAY_MAX_AGE_LIMIT_MS } from './distributeConfig.js';
 
 let dir: string;
 beforeEach(() => {
@@ -23,9 +23,12 @@ const problem = (): string => {
   throw new Error('expected loadDistributeConfig to throw');
 };
 
+const DAY = 86_400_000;
+
 describe('loadDistributeConfig (distribute.yml of the config directory)', () => {
-  it('without the file the replay limit is the dedupe TTL of the queue', () => {
-    expect(loadDistributeConfig(dir)).toEqual({ replayMaxAgeMs: ORIGIN_SEEN_TTL_MS });
+  it('without the file: replay limit = dedupe TTL minus one day, future tolerance 5 minutes', () => {
+    expect(loadDistributeConfig(dir)).toEqual({ replayMaxAgeMs: ORIGIN_SEEN_TTL_MS - DAY, futureToleranceMs: 5 * 60_000 });
+    expect(REPLAY_MAX_AGE_LIMIT_MS).toBe(6 * DAY);
   });
 
   it('reads replayMaxAge in minutes, hours or days', () => {
@@ -34,26 +37,41 @@ describe('loadDistributeConfig (distribute.yml of the config directory)', () => 
     write('replayMaxAge: 90m\n');
     expect(loadDistributeConfig(dir).replayMaxAgeMs).toBe(90 * 60_000);
     write('replayMaxAge: 2d\n');
-    expect(loadDistributeConfig(dir).replayMaxAgeMs).toBe(2 * 24 * 3600_000);
+    expect(loadDistributeConfig(dir).replayMaxAgeMs).toBe(2 * DAY);
+  });
+
+  it('reads futureTolerance', () => {
+    write('futureTolerance: 20m\n');
+    expect(loadDistributeConfig(dir).futureToleranceMs).toBe(20 * 60_000);
   });
 
   it('an empty file is the defaults', () => {
     write('');
-    expect(loadDistributeConfig(dir).replayMaxAgeMs).toBe(ORIGIN_SEEN_TTL_MS);
+    expect(loadDistributeConfig(dir).replayMaxAgeMs).toBe(6 * DAY);
   });
 
-  it('a limit over the dedupe TTL is refused: an entry the dedupe set forgot would run again', () => {
-    write('replayMaxAge: 8d\n');
+  it('a limit over TTL minus one day is refused: the margin absorbs the clock skew of the proposer', () => {
+    write('replayMaxAge: 7d\n');
     const message = problem();
-    expect(message).toContain('8d');
     expect(message).toContain('7d');
+    expect(message).toContain('6d');
     expect(message).toContain('distribute.yml');
     expect(message).toMatch(/Fix:/);
   });
 
+  it('a limit under one hour is refused: a clock a little behind would turn live entries into replays', () => {
+    write('replayMaxAge: 30m\n');
+    expect(problem()).toContain('minimum of 1h');
+  });
+
+  it.each(['futureTolerance: 10s', 'futureTolerance: 2h', 'futureTolerance: soon'])('%s is refused with a fix', (line) => {
+    write(`${line}\n`);
+    expect(problem()).toMatch(/futureTolerance/);
+  });
+
   it.each(['replayMaxAge: soon', 'replayMaxAge: 0d', 'replayMaxAge: -1d', 'replayMaxAge: 7', 'replayMaxAge: [1]', 'replayMaxAge: 1.5d'])('%s is refused with a fix', (line) => {
     write(`${line}\n`);
-    expect(problem()).toMatch(/replayMaxAge.*\nFix:|Fix:/s);
+    expect(problem()).toMatch(/Fix:/);
   });
 
   it('an unknown key is refused (a typo must not silently keep the default)', () => {

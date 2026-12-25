@@ -21,8 +21,8 @@ describe('resolveMachineLogPush: how `queue push --from-machine-log` pushes', ()
     expect(result).toMatchObject({ ok: true, originId: 'prop-1', replayed: false });
   });
 
-  it('an entry older than the default limit (7 d) is replayed, with its audit line', () => {
-    const result = resolveMachineLogPush(env(8 * DAY, { MACHINE_LOG_CATCHUP: '1' }), dir, NOW);
+  it('an entry older than the default limit (6 d) is replayed, with its audit line', () => {
+    const result = resolveMachineLogPush(env(7 * DAY, { MACHINE_LOG_CATCHUP: '1' }), dir, NOW);
     expect(result).toMatchObject({ ok: true, originId: 'prop-1', replayed: true });
     expect((result as { audit: string }).audit).toContain('replay');
   });
@@ -31,6 +31,12 @@ describe('resolveMachineLogPush: how `queue push --from-machine-log` pushes', ()
     writeFileSync(join(dir, 'distribute.yml'), 'replayMaxAge: 1d\n');
     expect(resolveMachineLogPush(env(2 * DAY), dir, NOW)).toMatchObject({ ok: true, replayed: true });
     expect(resolveMachineLogPush(env(DAY / 2), dir, NOW)).toMatchObject({ ok: true, replayed: false });
+  });
+
+  it('an entry dated far in the future is refused, naming the variable', () => {
+    const result = resolveMachineLogPush(env(-3600_000), dir, NOW);
+    expect(result).toMatchObject({ ok: false });
+    expect((result as { message: string }).message).toContain('MACHINE_LOG_AT');
   });
 
   it('a missing variable is a failure with the message to print', () => {

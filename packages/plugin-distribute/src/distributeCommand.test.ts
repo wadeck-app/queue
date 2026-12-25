@@ -3,8 +3,8 @@ import { aliasDefinition, applySchemaProblem, distributeEventProblem, distribute
 
 describe('pushCommandText', () => {
   it('is the typed entry with the event name in place of the type', () => {
-    expect(pushCommandText('on.thing.done')).toBe('<@queue> push on.thing.done --stdin --from-machine-log --apply-schema 1 --cli-foreground');
-    expect(PUSH_ALLOW_ENTRY).toBe('<@queue> push <e:name(dot)> --stdin --from-machine-log --apply-schema 1 --cli-foreground');
+    expect(pushCommandText('on.thing.done')).toBe('<@queue> apply push on.thing.done --stdin --apply-schema 1 --cli-foreground');
+    expect(PUSH_ALLOW_ENTRY).toBe('<@queue> apply push <e:name(dot)> --stdin --apply-schema 1 --cli-foreground');
   });
 
   it.each(['', 'a b', 'a;b', 'queue.start', 'queue', `x${'y'.repeat(70)}`, 'a..b'])('refuses the event %j', (event) => {

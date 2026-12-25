@@ -606,7 +606,7 @@ export function createQueueService(configDir: string, options: QueueServiceOptio
         return { status: 'rejected', reason: `'replayed' must be true or absent, got ${JSON.stringify(req.replayed)}; the event was not recorded` };
       }
       if (typeof req.originId !== 'string') {
-        return { status: 'rejected', reason: "a replayed push needs an originId: it is the key that stops the same entry from being recorded again by the next catch-up. Fix: send the originId of the replicated entry; the event was not recorded" };
+        return { status: 'rejected', reason: "a replayed push needs an originId: it is the key that stops the same event from being recorded again by the next catch-up. Fix: send the originId the event had where it first ran; the event was not recorded" };
       }
       if (req.event.startsWith('before')) {
         return { status: 'rejected', reason: "a 'before*' event answers synchronously to its caller: a replay has none. Fix: use an 'on*' event; the event was not recorded" };
@@ -770,7 +770,8 @@ export function createQueueService(configDir: string, options: QueueServiceOptio
         recorded = true;
       });
       // A waiter reads the history: it can only be waiting for an event whose record exists. Counted now, at the moment of the push, not after a long before* dispatch
-      const waiting = recorded ? countWaiters(envelope, req.cwd) : undefined;
+      // A replayed event is an old one seen again: no wait is released by it, none is counted or woken (the answer says 0, as it is true)
+      const waiting = replayed ? { waiterCount: 0, waiters: [] as string[] } : recorded ? countWaiters(envelope, req.cwd) : undefined;
 
       if (req.event.startsWith('before')) {
         const timeoutMs = req.timeout ?? 30_000;

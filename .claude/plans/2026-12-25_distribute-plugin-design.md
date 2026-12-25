@@ -1,5 +1,7 @@
 # Queue `distribute` plugin: design (QUEUE-25)
 
+> UPDATE 2026-12-25 (user rule: queue knows nothing of machine). Built shape: generic `queue push --origin-id [--replayed]` + `queue plugin <name>` in queue; everything machine-specific is the plugin program `plugins/distribute.cjs` (`apply push`, `manifest`, `alias`, `launcher`). The command texts are `<@queue> apply push <e:name(dot)> --stdin --apply-schema 1 --cli-foreground` (no `--from-machine-log`, the flag is gone). Replay limits: replayMaxAge 1h..6d (default 6d), futureTolerance 1m..1h (default 5m). The current spec is `docs/distribute.md`; the sections below are the original design.
+
 Status: DESIGN ONLY, nothing built. Waits for the coordinator's go once `machine distribute run` is verified. Sources: machine `tool-applier-contract.md` section 9 (D-LOG-12, proposed, not built), `command-aliases.md`, queue `docs/remote.md`, `docs/push-protocol.md` ("Exactly-once for a relayed event"). Everything about machine's future verbs is as that proposal states it; UNVERIFIED until built.
 
 ## 1. Shape

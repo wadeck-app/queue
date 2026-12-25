@@ -51,6 +51,13 @@ describe('the push answer says who waits', () => {
     expect(answer).toMatchObject({ status: 'queued', subscriberCount: 0, waiterCount: 1, waiters: ['a.b'] });
   });
 
+  it('a replayed push (an old event seen again) counts and wakes nobody, though a wait for it is live', async () => {
+    put(waiter('a.b'));
+    const answer = await push(service(), { originId: 'o-old', replayed: true });
+    expect(answer).toMatchObject({ status: 'queued', replayed: true });
+    expect(answer).toMatchObject({ waiterCount: 0, waiters: [] });
+  });
+
   it('nobody waits: waiterCount 0 and an empty list (the daemon looked, and found nobody)', async () => {
     const answer = await push(service());
     expect(answer).toMatchObject({ status: 'queued', subscriberCount: 0, waiterCount: 0, waiters: [] });
@@ -179,7 +186,8 @@ describe('order and failure', () => {
     for (let i = 0; i < MAX_WAITER_FILES + 1; i++) {
       put(waiter(`w.${String(i).padStart(3, '0')}`));
     }
-    const svc = service();
+    // The file cap is what is tested here: a long time box keeps a slow disk from stopping the scan earlier (the time box has its own test)
+    const svc = service({ waiters: { isAlive: () => true, timeBoxMs: 60_000 } });
     const said = vi.spyOn(svc.eventLogger, 'logDiagnostic');
     const answer = await push(svc);
     expect(answer.waiterCount).toBe(MAX_WAITER_FILES);

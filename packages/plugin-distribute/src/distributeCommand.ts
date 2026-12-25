@@ -22,9 +22,9 @@ const EVENT = /^[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+)*$/;
 export class DistributeCommandError extends Error {}
 
 /** The flags every replicated push ends with. `--cli-foreground`: machine starts the command with pipes and the shim would discard stdin and output without it. */
-const PUSH_FLAGS = `--stdin --from-machine-log --apply-schema ${APPLY_SCHEMA} --cli-foreground`;
+const PUSH_FLAGS = `--stdin --apply-schema ${APPLY_SCHEMA} --cli-foreground`;
 /** The allow entry of the replicated push (typed event name). */
-export const PUSH_ALLOW_ENTRY = `<@${ALIAS_NAME}> push <e:name(dot)> ${PUSH_FLAGS}`;
+export const PUSH_ALLOW_ENTRY = `<@${ALIAS_NAME}> apply push <e:name(dot)> ${PUSH_FLAGS}`;
 
 /** Why `event` cannot be replicated, undefined when it can. */
 export function distributeEventProblem(event: unknown): string | undefined {
@@ -46,7 +46,7 @@ export function pushCommandText(event: string): string {
   if (problem !== undefined) {
     throw new DistributeCommandError(problem);
   }
-  return `<@${ALIAS_NAME}> push ${event} ${PUSH_FLAGS}`;
+  return `<@${ALIAS_NAME}> apply push ${event} ${PUSH_FLAGS}`;
 }
 
 /** Why a payload cannot be replicated, undefined when it can. `json` is the serialised payload. */
@@ -60,7 +60,7 @@ export function distributePayloadProblem(json: string): string | undefined {
 /** Why `--apply-schema <raw>` cannot be applied by this queue, undefined when it can. */
 export function applySchemaProblem(raw: string | undefined): string | undefined {
   if (raw === undefined) {
-    return `--apply-schema is missing: a replicated command names the format it was written for. Fix: use the command text printed by 'queue distribute manifest' (it carries --apply-schema ${APPLY_SCHEMA}).`;
+    return `--apply-schema is missing: a replicated command names the format it was written for. Fix: use the command text printed by 'queue plugin distribute manifest' (it carries --apply-schema ${APPLY_SCHEMA}).`;
   }
   const value = /^[1-9]\d{0,5}$/.test(raw) ? Number(raw) : undefined;
   if (value === undefined) {

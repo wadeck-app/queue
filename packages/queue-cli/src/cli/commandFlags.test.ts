@@ -107,11 +107,11 @@ describe('positional words', () => {
   });
 
   it('a negative number is a word, not an option (a push payload)', () => {
-    expect(checkCommandFlags('push', ['onX', '-5'])).toEqual({ positionals: ['onX', '-5'] });
+    expect(checkCommandFlags('push', ['onX', '-5'])).toMatchObject({ positionals: ['onX', '-5'] });
   });
 
   it('what follows -- is never a flag', () => {
-    expect(checkCommandFlags('push', ['onX', '--', '--not-a-flag'])).toEqual({ positionals: ['onX', '--not-a-flag'] });
+    expect(checkCommandFlags('push', ['onX', '--', '--not-a-flag'])).toMatchObject({ positionals: ['onX', '--not-a-flag'] });
     expect(checkCommandFlags('push', ['onX', '--', 'a', 'b'])?.problem?.messages.join('\n')).toContain("unexpected argument 'b'");
   });
 

@@ -24,13 +24,13 @@ const NONE: FlagSpec = { values: [] };
 export const COMMAND_FLAGS: Readonly<Record<string, CommandFlags>> = {
   push: {
     spec: {
-      values: [...PROJECT_FLAGS, '--direction', '--timeout', '--origin-id', '--apply-schema'],
-      switches: ['--stdin', '--from-machine-log'],
+      values: [...PROJECT_FLAGS, '--direction', '--timeout', '--origin-id'],
+      switches: ['--stdin', '--replayed'],
       repeatable: ['--direction'],
-      needs: { ...PROJECT_NEEDS, '--direction': 'to-parents or to-children (repeat the flag to give both)', '--timeout': 'a duration, e.g. --timeout 30s (30s, 5m, 1h)', '--apply-schema': 'the apply schema number of the replicated command, e.g. --apply-schema 1 (given by the text of queue distribute manifest)', '--origin-id': 'the id of the event on the machine that first pushed it, e.g. --origin-id 0b5c7d2e-... (a second push with the same id runs nothing)' },
+      needs: { ...PROJECT_NEEDS, '--direction': 'to-parents or to-children (repeat the flag to give both)', '--timeout': 'a duration, e.g. --timeout 30s (30s, 5m, 1h)', '--origin-id': 'the id of the event on the machine that first pushed it, e.g. --origin-id 0b5c7d2e-... (a second push with the same id runs nothing)' },
     },
     maxPositionals: 2,
-    usage: 'queue push <event> <json> | queue push <event> --stdin [--project <name|alias|id>] [--direction to-parents|to-children]... [--timeout <duration>] [--origin-id <id> | --from-machine-log --apply-schema <n>]',
+    usage: 'queue push <event> <json> | queue push <event> --stdin [--project <name|alias|id>] [--direction to-parents|to-children]... [--timeout <duration>] [--origin-id <id> [--replayed]]',
     equalsForm: ['--project'],
   },
   retry: { spec: { values: ['--event'], needs: { '--event': 'a WAL id, e.g. --event <id> (the Pending page of the dashboard shows it)' } }, maxPositionals: 0, usage: 'queue retry --event <id>' },
@@ -119,6 +119,8 @@ export interface CommandFlagsProblem {
 export interface CommandFlagsCheck {
   /** The words that are not a flag nor a flag value, in order. */
   positionals: string[];
+  /** The switches given (`--stdin`...). */
+  switches: ReadonlySet<string>;
   /** Set when the arguments are not usable: print the messages and the usage line, exit 1. */
   problem?: CommandFlagsProblem;
 }
@@ -154,5 +156,5 @@ export function checkCommandFlags(command: string, rest: readonly string[]): Com
   if (positionals.length > entry.maxPositionals) {
     messages.push(`unexpected argument '${positionals[entry.maxPositionals]}' for 'queue ${found.key}'. If it belongs to the value before it, quote the whole value (a flag and its value are two words)`);
   }
-  return { positionals, ...(messages.length > 0 && { problem: { messages, usage: entry.usage, ...(entry.hint !== undefined && { hint: entry.hint }) } }) };
+  return { positionals, switches: scan.switches, ...(messages.length > 0 && { problem: { messages, usage: entry.usage, ...(entry.hint !== undefined && { hint: entry.hint }) } }) };
 }

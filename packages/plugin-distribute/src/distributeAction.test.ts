@@ -47,7 +47,7 @@ describe('distribute action: run', () => {
     const result = await action.run(config, envelope, context());
     expect(result).toEqual({ success: true, detail: "proposed 'todo.task.updated' to the network (proposal p-9)" });
     expect(calls).toHaveLength(1);
-    expect(calls[0]!.command).toBe('<@queue> push todo.task.updated --stdin --from-machine-log --apply-schema 1 --cli-foreground');
+    expect(calls[0]!.command).toBe('<@queue> apply push todo.task.updated --stdin --apply-schema 1 --cli-foreground');
     expect(calls[0]!.command).not.toContain('c4bd94c6');
     expect(JSON.parse(calls[0]!.stdin)).toEqual({ taskId: 'c4bd94c6', note: 'a "quoted" é' });
   });

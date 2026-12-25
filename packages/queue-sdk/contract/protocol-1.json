@@ -90,7 +90,7 @@
     "response": { "status": "queued", "eventId": "present", "waiterCount": 0, "waiters": [] }
   },
   {
-    "name": "1.9.0: a push with replayed: true (an old entry of a replicated log) is recorded and its originId claimed, no subscriber runs: subscriberCount 0",
+    "name": "1.9.0: a push with replayed: true (an old event seen again) is recorded and its originId claimed, no subscriber runs: subscriberCount 0",
     "request": { "event": "on.contract.replayed", "payload": {}, "protocol": "1.9.0", "originId": "contract-replayed-1", "replayed": true },
     "response": { "status": "queued", "eventId": "present", "waiterCount": 0, "waiters": [] }
   }

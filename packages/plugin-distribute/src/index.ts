@@ -14,3 +14,5 @@ export { LAUNCHER_DIR, LAUNCHER_FILE, launcherPath, launcherSource, writeLaunche
 export type { LauncherWrite } from './launcher.js';
 export { createDistributeAction } from './distributeAction.js';
 export type { DistributeCall, DistributeOutcome, DistributeRunner } from './distributeRunner.js';
+export { distributeMain, DISTRIBUTE_HELP } from './distributeMain.js';
+export type { MainDeps } from './distributeMain.js';
