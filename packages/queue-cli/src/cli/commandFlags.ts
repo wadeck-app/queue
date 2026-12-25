@@ -24,13 +24,13 @@ const NONE: FlagSpec = { values: [] };
 export const COMMAND_FLAGS: Readonly<Record<string, CommandFlags>> = {
   push: {
     spec: {
-      values: [...PROJECT_FLAGS, '--direction', '--timeout', '--origin-id'],
+      values: [...PROJECT_FLAGS, '--direction', '--timeout', '--origin-id', '--apply-schema'],
       switches: ['--stdin', '--from-machine-log'],
       repeatable: ['--direction'],
-      needs: { ...PROJECT_NEEDS, '--direction': 'to-parents or to-children (repeat the flag to give both)', '--timeout': 'a duration, e.g. --timeout 30s (30s, 5m, 1h)', '--origin-id': 'the id of the event on the machine that first pushed it, e.g. --origin-id 0b5c7d2e-... (a second push with the same id runs nothing)' },
+      needs: { ...PROJECT_NEEDS, '--direction': 'to-parents or to-children (repeat the flag to give both)', '--timeout': 'a duration, e.g. --timeout 30s (30s, 5m, 1h)', '--apply-schema': 'the apply schema number of the replicated command, e.g. --apply-schema 1 (given by the text of queue distribute manifest)', '--origin-id': 'the id of the event on the machine that first pushed it, e.g. --origin-id 0b5c7d2e-... (a second push with the same id runs nothing)' },
     },
     maxPositionals: 2,
-    usage: 'queue push <event> <json> | queue push <event> --stdin [--project <name|alias|id>] [--direction to-parents|to-children]... [--timeout <duration>] [--origin-id <id> | --from-machine-log]',
+    usage: 'queue push <event> <json> | queue push <event> --stdin [--project <name|alias|id>] [--direction to-parents|to-children]... [--timeout <duration>] [--origin-id <id> | --from-machine-log --apply-schema <n>]',
     equalsForm: ['--project'],
   },
   retry: { spec: { values: ['--event'], needs: { '--event': 'a WAL id, e.g. --event <id> (the Pending page of the dashboard shows it)' } }, maxPositionals: 0, usage: 'queue retry --event <id>' },

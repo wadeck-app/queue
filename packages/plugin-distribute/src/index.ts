@@ -5,3 +5,12 @@ export { loadDistributeConfig, DistributeConfigError, DISTRIBUTE_CONFIG_FILE } f
 export type { DistributeConfig } from './distributeConfig.js';
 export { resolveMachineLogPush } from './machineLogPush.js';
 export type { MachineLogPush } from './machineLogPush.js';
+export {
+  ALIAS_NAME, APPLY_SCHEMA, SUPPORTED_APPLY_SCHEMAS, DISTRIBUTE_PAYLOAD_MAX_BYTES, DISTRIBUTE_EVENT_MAX_CHARS, DISTRIBUTE_STDIN_CHARS, PUSH_ALLOW_ENTRY,
+  DistributeCommandError, distributeEventProblem, pushCommandText, distributePayloadProblem, applySchemaProblem, distributeManifest, aliasDefinition,
+} from './distributeCommand.js';
+export type { AliasDefinition, DistributeManifest, DistributeManifestEntry } from './distributeCommand.js';
+export { LAUNCHER_DIR, LAUNCHER_FILE, launcherPath, launcherSource, writeLauncher, launcherProblem } from './launcher.js';
+export type { LauncherWrite } from './launcher.js';
+export { createDistributeAction } from './distributeAction.js';
+export type { DistributeCall, DistributeOutcome, DistributeRunner } from './distributeRunner.js';

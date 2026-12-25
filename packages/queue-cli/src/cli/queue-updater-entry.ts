@@ -6,6 +6,7 @@ import { ConfigDir } from '@wadeck-app/shared-cli/ConfigDir';
 import { join } from 'node:path';
 import { prepareSelfCheck } from './updaterSelfCheck.js';
 import { registerAfterUpdate, readAppModuleVersion } from './registerAfterUpdate.js';
+import { refreshLauncherAfterUpdate, runLauncherCommand } from './refreshLauncherAfterUpdate.js';
 import { registerWithAppCore } from '../daemon/AppCoreRegistration.js';
 import { isReleaseVersion, devBuildRefusalMessage } from '@wadeck-app/shared-cli/ReleaseVersion';
 
@@ -48,6 +49,10 @@ runUpdater({
     strategy: 'without-daemon',
     onUpdateAvailable: async (_newVersion: string) => 'apply-now' as const,
 }).then(async () => {
+    // The signed alias of 'machine distribute' points at a launcher that names the installed bin/queue.js: the new install rewrites it when the install moved.
+    if (npmRoot !== undefined) {
+        refreshLauncherAfterUpdate({ configDir, binPath: join(npmRoot, PKG_NAME, 'bin', 'queue.js'), run: runLauncherCommand, log: (line) => process.stdout.write(`[queue-updater] ${line}\n`) });
+    }
     // The update does not restart the daemon (it registers on its own start), so a running app-core would
     // keep the previous app-module until the next daemon start: tell it now, from the new install.
     if (appModuleManifest === undefined || appModuleBefore === undefined) {

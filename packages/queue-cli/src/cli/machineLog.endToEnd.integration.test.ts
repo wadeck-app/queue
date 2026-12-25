@@ -30,11 +30,11 @@ const entries = (): Array<{ replayed?: boolean; matchedCount?: number }> => {
 describe('queue push --from-machine-log', () => {
   it('records a live entry once and drops the same proposal id the second time', () => {
     const env = { MACHINE_LOG_PROPOSAL_ID: 'prop-e2e-1', MACHINE_LOG_AT: String(nowSeconds()) };
-    const first = runCli(['push', 'on.machine.thing', '{"n":1}', '--from-machine-log'], env);
+    const first = runCli(['push', 'on.machine.thing', '{"n":1}', '--from-machine-log', '--apply-schema', '1'], env);
     expect(first.exitCode, first.stderr).toBe(0);
     expect(first.stdout + first.stderr).toContain('queued');
 
-    const second = runCli(['push', 'on.machine.thing', '{"n":1}', '--from-machine-log'], env);
+    const second = runCli(['push', 'on.machine.thing', '{"n":1}', '--from-machine-log', '--apply-schema', '1'], env);
     expect(second.exitCode, second.stderr).toBe(0);
     expect(second.stdout).toContain('duplicate');
     expect(entries()).toHaveLength(1);
@@ -42,7 +42,7 @@ describe('queue push --from-machine-log', () => {
 
   it('records an old entry as replayed, says so, and a later copy is a duplicate', () => {
     const env = { MACHINE_LOG_PROPOSAL_ID: 'prop-e2e-2', MACHINE_LOG_AT: String(nowSeconds() - 8 * DAY_S) };
-    const replay = runCli(['push', 'on.machine.thing', '{"n":2}', '--from-machine-log'], env);
+    const replay = runCli(['push', 'on.machine.thing', '{"n":2}', '--from-machine-log', '--apply-schema', '1'], env);
     expect(replay.exitCode, replay.stderr).toBe(0);
     expect(replay.stdout).toContain('replayed');
     expect(replay.stderr).toContain('[info]');
@@ -50,22 +50,49 @@ describe('queue push --from-machine-log', () => {
     expect(entry?.replayed).toBe(true);
     expect(entry?.matchedCount).toBe(0);
 
-    const again = runCli(['push', 'on.machine.thing', '{"n":2}', '--from-machine-log'], env);
+    const again = runCli(['push', 'on.machine.thing', '{"n":2}', '--from-machine-log', '--apply-schema', '1'], env);
     expect(again.exitCode, again.stderr).toBe(0);
     expect(again.stdout).toContain('duplicate');
     expect(entries()).toHaveLength(1);
   });
 
   it('refuses a run outside machine distribute, naming the missing variable, and records nothing', () => {
-    const missing = runCli(['push', 'on.machine.thing', '{}', '--from-machine-log']);
+    const missing = runCli(['push', 'on.machine.thing', '{}', '--from-machine-log', '--apply-schema', '1']);
     expect(missing.exitCode).toBe(1);
     expect(missing.stderr).toContain('MACHINE_LOG_PROPOSAL_ID');
     expect(entries()).toHaveLength(0);
   });
 
+  it('refuses a missing or unknown apply schema, naming the fix, and records nothing', () => {
+    const env = { MACHINE_LOG_PROPOSAL_ID: 'prop-e2e-3', MACHINE_LOG_AT: String(nowSeconds()) };
+    const missing = runCli(['push', 'on.machine.thing', '{}', '--from-machine-log'], env);
+    expect(missing.exitCode).toBe(1);
+    expect(missing.stderr).toContain('--apply-schema is missing');
+    const unknown = runCli(['push', 'on.machine.thing', '{}', '--from-machine-log', '--apply-schema', '2'], env);
+    expect(unknown.exitCode).toBe(1);
+    expect(unknown.stderr).toContain('queue cli update');
+    expect(entries()).toHaveLength(0);
+  });
+
   it('refuses --from-machine-log together with --origin-id', () => {
-    const both = runCli(['push', 'on.machine.thing', '{}', '--from-machine-log', '--origin-id', 'x'], { MACHINE_LOG_PROPOSAL_ID: 'p', MACHINE_LOG_AT: String(nowSeconds()) });
+    const both = runCli(['push', 'on.machine.thing', '{}', '--from-machine-log', '--apply-schema', '1', '--origin-id', 'x'], { MACHINE_LOG_PROPOSAL_ID: 'p', MACHINE_LOG_AT: String(nowSeconds()) });
     expect(both.exitCode).toBe(1);
     expect(both.stderr).toContain('--origin-id');
+  });
+});
+
+describe('queue distribute (bundle)', () => {
+  it('prints the manifest, writes the launcher and prints the alias line for this node', () => {
+    const manifest = runCli(['distribute', 'manifest']);
+    expect(manifest.exitCode, manifest.stderr).toBe(0);
+    expect(JSON.parse(manifest.stdout).entries[0].text).toContain('--apply-schema 1');
+
+    const launcher = runCli(['distribute', 'launcher']);
+    expect(launcher.exitCode, launcher.stderr).toBe(0);
+    expect(launcher.stdout).toContain('queue-launch.js');
+
+    const alias = runCli(['distribute', 'alias', '--machine', 'test-node', '--allow-versioned-node']);
+    expect(alias.exitCode, alias.stderr).toBe(0);
+    expect(alias.stdout).toContain('machine admin cmd-alias set test-node queue "');
   });
 });

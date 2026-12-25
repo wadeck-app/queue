@@ -173,7 +173,7 @@ The network that relays events between machines delivers at least once; the queu
 
 ## Replay of an old event
 
-`queue push <event> --stdin --from-machine-log` is the entry point of `machine distribute` (the replicated log of machine): the command takes its origin id from `MACHINE_LOG_PROPOSAL_ID` and the age of the entry from `MACHINE_LOG_AT` (epoch seconds, set by the proposer), and refuses loudly when one is missing. Excludes `--origin-id`.
+`queue push <event> --stdin --from-machine-log --apply-schema <n>` is the entry point of `machine distribute` (the replicated log of machine): the command takes its origin id from `MACHINE_LOG_PROPOSAL_ID` and the age of the entry from `MACHINE_LOG_AT` (epoch seconds, set by the proposer), and refuses loudly when one is missing, or when `--apply-schema` is missing or unknown to this queue (see [distribute.md](distribute.md)). Excludes `--origin-id`.
 
 - Entry older than `replayMaxAge` (`<configDir>/distribute.yml`, e.g. `3d`; default and maximum 7 days, the dedupe TTL): pushed with `replayed: true`. State (history, dedupe) is updated, no subscriber runs, an `[info]` line on stderr says why.
 - Younger: pushed like any event (a node that was off still fires its subscribers).

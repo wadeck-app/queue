@@ -21,6 +21,7 @@ import { pinRelay } from '@wadeck-app/queue-relay-client/dist/onDemand.js';
 import { queueWaitCommand, WAIT_HELP } from './waitCli.js';
 import { waitersCommand, waitingNowSection, WAITERS_HELP } from './waitersCli.js';
 import { remoteCommand, REMOTE_HELP } from './remoteManifestCli.js';
+import { distributeCommand, DISTRIBUTE_HELP } from './distributeCli.js';
 import { eventsCommand, EVENTS_HELP } from './eventsCli.js';
 import { DaemonCommandNotFoundError } from '@wadeck-app/singleton-daemon-kit';
 import { relayStart } from './relayStart.js';
@@ -44,7 +45,7 @@ import { createBuiltinActionRegistry } from '../actions/builtinActions.js';
 import { parseProjectFlag, parseDirectionFlag, resolvePushProject, resolveProjectId, onlyProject } from './pushProject.js';
 import { readDaemonPort, readDaemonVersion, versionMismatchWarning } from './daemonVersion.js';
 import { defaultRegistryDir } from '@wadeck-app/project-sdk';
-import { resolveMachineLogPush } from '@wadeck-app/plugin-distribute';
+import { applySchemaProblem, launcherPath, launcherProblem, resolveMachineLogPush } from '@wadeck-app/plugin-distribute';
 import type { HistoryFilter, HistoryEntry } from '@wadeck-app/queue-core';
 import type { RelayStartDeps } from './relayStart.js';
 
@@ -164,7 +165,7 @@ Concepts:
               with what outcome; spans all available days
 
 Usage:
-  queue push <event> <json> | queue push <event> --stdin [--project <name|alias|id>] [--direction to-parents|to-children]... [--timeout <duration>] [--origin-id <id> | --from-machine-log]   (--stdin reads the JSON payload from the standard input; QUEUE_PROJECT is the default project of a push)
+  queue push <event> <json> | queue push <event> --stdin [--project <name|alias|id>] [--direction to-parents|to-children]... [--timeout <duration>] [--origin-id <id> | --from-machine-log --apply-schema <n>]   (--stdin reads the JSON payload from the standard input; QUEUE_PROJECT is the default project of a push)
   queue retry --event <id>
   queue replay <eventId> [--cwd <directory>]   Resubmit a past event's payload (from 'queue history') as a new event,
                              tagged replayOf <eventId>, run in the directory recorded with it (--cwd names another). For manual testing, not delivery guarantees.
@@ -175,6 +176,7 @@ Usage:
   queue wait ci [<sha>] [--workflow <name>] [--since <d>] [--timeout <d>] [--name <who>.<what>] [--json]   Block until the GitHub CI of a commit is done
   queue waiters [--history] [--since <duration>] [--name <glob>] [--outcome <outcome>] [--limit <N>] [--json]   Who is waiting right now (every queue wait is listed, and counted by queue push); --history: who waited, for what, from when to when, how it ended (see 'queue waiters --help')
   queue remote manifest [--when payload.<field>]...   The commands queue runs on a peer (remote action, wait --remote) as one JSON manifest for 'machine batch-allow <peer> --manifest -' (see 'queue remote --help')
+  queue distribute manifest | alias [--machine <name>] [--node <path>] | launcher   What the admin of a node applies for 'machine distribute' (see 'queue distribute --help')
   queue status [--project <name|alias|id>] [--json]   --project filters on the flag only: QUEUE_PROJECT does not narrow a view
   queue list-subscribers [event] [--json]
   queue dlq list [--project <name|alias|id>]   --project filters on the flag only: QUEUE_PROJECT does not narrow a view
@@ -265,6 +267,8 @@ export function commandHelp(command: string, rest: readonly string[]): string | 
       return WAITERS_HELP;
     case 'remote':
       return REMOTE_HELP;
+    case 'distribute':
+      return DISTRIBUTE_HELP;
     case 'events':
       return EVENTS_HELP;
     default:
@@ -1058,7 +1062,22 @@ async function main(): Promise<void> {
     // --from-machine-log: the command is an entry of the replicated log (`machine distribute`): its proposal id is the origin id, and an entry older than the replay limit is recorded without running any subscriber (protocol 1.9.0)
     let originId = originIdFlag.value;
     let replayed = false;
+    const applySchemaFlag = readFlagValue(rest, '--apply-schema', 'the apply schema number of the replicated command, e.g. --apply-schema 1');
+    if ('error' in applySchemaFlag) {
+      process.stderr.write(`[fail] ${applySchemaFlag.error}\n`);
+      process.exit(1);
+    }
+    if (applySchemaFlag.value !== undefined && !rest.includes('--from-machine-log')) {
+      process.stderr.write('[fail] --apply-schema only goes with --from-machine-log. Fix: remove it, or add --from-machine-log.\n');
+      process.exit(1);
+    }
     if (rest.includes('--from-machine-log')) {
+      // An apply schema this queue does not know is refused BEFORE anything is read or recorded: the command stays in the log until queue is updated here
+      const schemaProblem = applySchemaProblem(applySchemaFlag.value);
+      if (schemaProblem !== undefined) {
+        process.stderr.write(`[fail] ${schemaProblem}\n`);
+        process.exit(1);
+      }
       if (originIdFlag.value !== undefined) {
         process.stderr.write('[fail] --from-machine-log and --origin-id exclude each other: the origin id is the proposal id machine gives. Fix: remove --origin-id.\n');
         process.exit(1);
@@ -1453,6 +1472,10 @@ async function main(): Promise<void> {
     process.exit(remoteCommand(rest, { io: { stdout: process.stdout, stderr: process.stderr } }));
   }
 
+  if (command === 'distribute') {
+    process.exit(distributeCommand(rest, { configDir, binPath: pathJoin(pathDirname(fileURLToPath(import.meta.url)), 'bin', 'queue.js'), nodePath: process.execPath, io: { stdout: process.stdout, stderr: process.stderr } }));
+  }
+
   if (command === 'waiters') {
     process.exit(await waitersCommand(rest, { configDir, io: { stdout: process.stdout, stderr: process.stderr } }));
   }
@@ -1488,6 +1511,14 @@ async function main(): Promise<void> {
           for (const line of [...leftoverPlatformPackageWarnings(leftovers, 'queue'), ...unreadableLeftoverWarnings(unreadable)]) process.stderr.write(`[warn] launcher — ${line}\n`);
           const found = leftovers.length === 0 ? 'no native launcher installed' : `${leftovers.length} old native launcher package(s) found (see the warning)`;
           return { name: 'launcher', ok: true, detail: unreadable.length === 0 ? found : `${found}; ${unreadable.length} folder(s) could not be checked (see the warning)` };
+        },
+        async () => {
+          // A stale launcher breaks the signed alias of 'machine distribute' on this node; one never created is only said (nobody may use distribute here)
+          const binPath = pathJoin(pathDirname(fileURLToPath(import.meta.url)), 'bin', 'queue.js');
+          const problem = launcherProblem(configDir, binPath);
+          if (problem === undefined) return { name: 'distribute launcher', ok: true, detail: launcherPath(configDir) };
+          if (existsSync(launcherPath(configDir))) process.stderr.write(`[warn] distribute launcher — ${problem}\n`);
+          return { name: 'distribute launcher', ok: true, detail: existsSync(launcherPath(configDir)) ? 'stale (see the warning)' : 'not created (queue distribute launcher)' };
         },
         async () => ({
           name: 'config-dir',
