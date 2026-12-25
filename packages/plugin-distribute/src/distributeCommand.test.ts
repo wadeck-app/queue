@@ -39,7 +39,12 @@ describe('distributeManifest', () => {
     const manifest = distributeManifest(['on.a', 'on.b']);
     expect(manifest.v).toBe(1);
     expect(manifest.entries.map((entry) => entry.text)).toEqual([pushAllowEntry('on.a'), pushAllowEntry('on.b')]);
-    expect(manifest.entries[0]).toMatchObject({ id: 'push-on.a', stdin: { format: 'json', chars: ['utf8-text'] } });
+    expect(manifest.entries[0]).toMatchObject({ id: 'push-on-a', stdin: { format: 'json', chars: ['utf8-text'] } });
+  });
+  it('ids use only [a-z0-9-], at most 40 characters, and stay unique when names collapse', () => {
+    const ids = distributeManifest(['On.A_b', 'on.a-b', `on.${'x'.repeat(60)}`]).entries.map((entry) => entry.id);
+    expect(ids.every((id) => /^[a-z0-9-]{1,40}$/.test(id))).toBe(true);
+    expect(new Set(ids).size).toBe(3);
   });
   it('refuses an empty list, naming the file key and the fix', () => {
     expect(() => distributeManifest([])).toThrow(/events.*Fix:/s);

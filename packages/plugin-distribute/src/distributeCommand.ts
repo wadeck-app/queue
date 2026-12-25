@@ -85,6 +85,16 @@ export interface DistributeManifest {
   entries: DistributeManifestEntry[];
 }
 
+/**
+ * machine accepts 1 to 40 characters from [a-z0-9-] for an entry id (it only names the entry in messages): the name lower-cased, anything else a hyphen,
+ * cut to fit, and a number when two names give the same id.
+ */
+function entryId(event: string, events: readonly string[], index: number): string {
+  const slug = `push-${event.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`.slice(0, 36).replace(/-+$/, '');
+  const same = events.map((other, at) => (`push-${other.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`.slice(0, 36).replace(/-+$/, '') === slug ? at : -1)).filter((at) => at >= 0);
+  return same.length === 1 ? slug : `${slug}-${same.indexOf(index) + 1}`;
+}
+
 /** The allow entries of `distribute`, as the manifest v1 of `machine batch-allow`. It grants nothing: the admin signs the entries it picks. */
 export function distributeManifest(events: readonly string[]): DistributeManifest {
   if (events.length === 0) {
@@ -100,7 +110,7 @@ export function distributeManifest(events: readonly string[]): DistributeManifes
     v: 1,
     name: 'queue distribute',
     entries: [
-      ...events.map((event) => ({ id: `push-${event}`, text: pushAllowEntry(event), why: `queue distribute: push the event ${event} into the queue of every node, the payload on stdin`, stdin: { format: 'json' as const, chars: [DISTRIBUTE_STDIN_CHARS], max: '8k' } })),
+      ...events.map((event, index) => ({ id: entryId(event, events, index), text: pushAllowEntry(event), why: `queue distribute: push the event ${event} into the queue of every node, the payload on stdin`, stdin: { format: 'json' as const, chars: [DISTRIBUTE_STDIN_CHARS], max: '8k' } })),
     ],
   };
 }
