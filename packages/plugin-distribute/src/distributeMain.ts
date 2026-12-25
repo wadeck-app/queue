@@ -3,7 +3,7 @@
 // `queue push <event> --stdin --origin-id <id> [--replayed]`, which `apply` calls.
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { aliasDefinition, applySchemaProblem, DistributeCommandError, SUPPORTED_APPLY_SCHEMAS, distributeEventProblem, distributeManifest } from './distributeCommand.js';
+import { aliasDefinition, applySchemaProblem, DistributeCommandError, SUPPORTED_APPLY_SCHEMAS, distributeEventProblem, distributeManifest, distributePayloadProblem } from './distributeCommand.js';
 import { DistributeConfigError, loadDistributeConfig } from './distributeConfig.js';
 import { missedText, type MissedRow } from './missed.js';
 import { launcherPath, launcherProblem, writeLauncher } from './launcher.js';
@@ -15,10 +15,12 @@ export interface MainDeps {
   /** The Node that runs this program: the default of the alias. */
   nodePath: string;
   io: { stdout: { write: (text: string) => unknown }; stderr: { write: (text: string) => unknown } };
-  /** Runs `queue push ...` with these arguments (the bundle of this install) with the standard streams inherited; resolves to its exit code. */
+  /** The whole standard input of this program (the payload of a replicated push). */
+  readStdin: () => string;
+  /** Runs `queue push ...` with these arguments (the bundle of this install), `stdin` as its standard input and the other streams inherited; resolves to its exit code. */
   /** The entries recorded as replayed since `sinceMs`, newest first (the history of this node). */
   replayedSince: (configDir: string, sinceMs: number) => MissedRow[];
-  pushToQueue: (bundleFile: string, args: string[], env: NodeJS.ProcessEnv) => number;
+  pushToQueue: (bundleFile: string, args: string[], env: NodeJS.ProcessEnv, stdin: string) => number;
 }
 
 export const DISTRIBUTE_HELP = `queue plugin distribute - Run queue events replicated by 'machine distribute'
@@ -164,6 +166,15 @@ export function distributeMain(args: string[], deps: MainDeps): number {
 export const EXIT_REFUSED = 10;
 export const EXIT_UNSUPPORTED_VERSION = 75;
 
+function payloadProblem(body: string): string | undefined {
+  try {
+    JSON.parse(body);
+  } catch (error) {
+    return `the standard input is not valid JSON (${error instanceof Error ? error.message : String(error)}). Fix: propose the payload as one JSON document.`;
+  }
+  return distributePayloadProblem(body.trim());
+}
+
 function apply(tail: string[], deps: MainDeps, configDir: string, failWith: (message: string, code?: number) => number): number {
   const fail = (message: string): number => failWith(message, EXIT_REFUSED);
   const [verb, event, ...flags] = tail;
@@ -209,6 +220,12 @@ function apply(tail: string[], deps: MainDeps, configDir: string, failWith: (mes
   if (!announced.includes(event)) {
     return fail(`the event ${JSON.stringify(event)} is not in the 'events' list of ${join(configDir, 'distribute.yml')} on this node (listed: ${announced.length === 0 ? 'none' : announced.join(', ')}). Fix: add it to that list on this node, or stop proposing it. The command stays in the log.`);
   }
+  // The payload is the same on every node: a body that is empty, not JSON or too big is refused here (10, the same verdict everywhere), never a failure that marks the nodes as diverged
+  const body = deps.readStdin();
+  const bodyProblem = body.trim() === '' ? 'the standard input is empty: a replicated push carries its payload as one JSON document on stdin. Fix: propose it again with the payload piped in (machine distribute --stdin -- ...).' : payloadProblem(body);
+  if (bodyProblem !== undefined) {
+    return fail(bodyProblem);
+  }
   const bundle = deps.env['QUEUE_CLI_BUNDLE'];
   if (bundle === undefined || bundle === '') {
     return fail("QUEUE_CLI_BUNDLE is not set: this program is started by queue. Fix: run it as 'queue plugin distribute apply ...'.");
@@ -220,5 +237,5 @@ function apply(tail: string[], deps: MainDeps, configDir: string, failWith: (mes
   if (resolved.replayed) {
     deps.io.stderr.write(`[warn] ${resolved.audit}\n`);
   }
-  return deps.pushToQueue(bundle, ['push', event, '--stdin', '--origin-id', resolved.originId, ...(resolved.replayed ? ['--replayed'] : [])], deps.env);
+  return deps.pushToQueue(bundle, ['push', event, '--stdin', '--origin-id', resolved.originId, ...(resolved.replayed ? ['--replayed'] : [])], deps.env, body);
 }

@@ -16,9 +16,11 @@ afterEach(() => {
 
 interface Run { code: number; out: string; err: string; pushes: Array<{ bundle: string; args: string[] }> }
 
+let stdinText = '{"n":1}';
 let rows: Array<{ eventId: string; event: string; ts: string }> = [];
 beforeEach(() => {
   rows = [];
+  stdinText = '{"n":1}';
 });
 
 function run(args: string[], env: NodeJS.ProcessEnv = {}, nodePath = '/usr/local/bin/node'): Run {
@@ -29,6 +31,7 @@ function run(args: string[], env: NodeJS.ProcessEnv = {}, nodePath = '/usr/local
     nodePath,
     io: { stdout: { write: (t) => (result.out += t) }, stderr: { write: (t) => (result.err += t) } },
     replayedSince: () => rows,
+    readStdin: () => stdinText,
     pushToQueue: (bundle, pushArgs) => {
       result.pushes.push({ bundle, args: pushArgs });
       return 0;
@@ -143,6 +146,13 @@ describe('apply push', () => {
     expect(result.err).toContain('[warn]');
     expect(result.err).toContain('NO subscriber ran');
   });
+  it.each([['', /standard input is empty/], ['   \n', /standard input is empty/], ['{oops', /not valid JSON/], [JSON.stringify({ x: 'a'.repeat(7000) }), /over the 6000/]])('a body of %j is refused with 10 (same verdict on every node), nothing pushed', (body, message) => {
+    stdinText = body;
+    const result = run(applyArgs, { MACHINE_LOG_PROPOSAL_ID: 'p', MACHINE_LOG_AT: at(1000) });
+    expect(result.code).toBe(10);
+    expect(result.err).toMatch(message);
+    expect(result.pushes).toEqual([]);
+  });
   it('the exit code of queue push is the result', () => {
     const result: { code: number } = { code: -1 };
     result.code = distributeMain(applyArgs, {
@@ -151,6 +161,7 @@ describe('apply push', () => {
       nodePath: 'node',
       io: { stdout: { write: () => undefined }, stderr: { write: () => undefined } },
       replayedSince: () => [],
+      readStdin: () => '{}',
       pushToQueue: () => 7,
     });
     expect(result.code).toBe(7);

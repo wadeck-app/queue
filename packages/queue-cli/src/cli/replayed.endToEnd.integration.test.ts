@@ -115,6 +115,15 @@ describe('queue plugin distribute apply push (the plugin that reads MACHINE_LOG_
     expect(apply(2, 7 * DAY_S, 'prop-2').stdout).toContain('duplicate');
   });
 
+  it('an empty or non-JSON body is refused with 10, the same verdict on every node, and nothing is recorded', () => {
+    const run = (body: string): ReturnType<typeof runCli> => runCli(['plugin', 'distribute', 'apply', 'push', 'on.thing.happened', '--stdin', '--apply-schema', '1'], { MACHINE_LOG_PROPOSAL_ID: 'p-empty', MACHINE_LOG_AT: String(nowSeconds()) }, body);
+    const empty = run('');
+    expect(empty.exitCode).toBe(10);
+    expect(empty.stderr).toContain('standard input is empty');
+    expect(run('{oops').exitCode).toBe(10);
+    expect(entries()).toHaveLength(0);
+  });
+
   it('missed lists the replayed entry with its eventId, and queue status counts it', () => {
     expect(runCli(['plugin', 'distribute', 'missed']).stdout).toContain('no event was recorded as replayed');
     expect(JSON.parse(runCli(['status', '--json']).stdout).replayedCount).toBe(0);
