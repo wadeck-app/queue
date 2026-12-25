@@ -131,15 +131,15 @@ describe('queue plugin distribute apply push (the plugin that reads MACHINE_LOG_
 
   it('refuses, naming the cause, a missing variable, a far-future date, a missing or unknown apply schema; nothing is recorded', () => {
     const missing = runCli(['plugin', 'distribute', 'apply', 'push', 'on.thing.happened', '--stdin', '--apply-schema', '1'], {}, '{}');
-    expect(missing.exitCode).toBe(1);
+    expect(missing.exitCode).toBe(10);
     expect(missing.stderr).toContain('MACHINE_LOG_PROPOSAL_ID');
     const future = apply(1, -DAY_S, 'prop-3');
-    expect(future.exitCode).toBe(1);
+    expect(future.exitCode).toBe(10);
     expect(future.stderr).toContain('MACHINE_LOG_AT');
     const noSchema = runCli(['plugin', 'distribute', 'apply', 'push', 'on.thing.happened', '--stdin'], { MACHINE_LOG_PROPOSAL_ID: 'p', MACHINE_LOG_AT: String(nowSeconds()) }, '{}');
     expect(noSchema.stderr).toContain('--apply-schema is missing');
     const unknown = runCli(['plugin', 'distribute', 'apply', 'push', 'on.thing.happened', '--stdin', '--apply-schema', '2'], { MACHINE_LOG_PROPOSAL_ID: 'p', MACHINE_LOG_AT: String(nowSeconds()) }, '{}');
-    expect(unknown.exitCode).toBe(1);
+    expect(unknown.exitCode).toBe(75);
     expect(unknown.stderr).toContain('queue cli update');
     expect(entries()).toHaveLength(0);
   });

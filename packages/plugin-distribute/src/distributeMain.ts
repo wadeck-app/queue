@@ -3,7 +3,7 @@
 // `queue push <event> --stdin --origin-id <id> [--replayed]`, which `apply` calls.
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { aliasDefinition, applySchemaProblem, DistributeCommandError, distributeEventProblem, distributeManifest } from './distributeCommand.js';
+import { aliasDefinition, applySchemaProblem, DistributeCommandError, SUPPORTED_APPLY_SCHEMAS, distributeEventProblem, distributeManifest } from './distributeCommand.js';
 import { DistributeConfigError, loadDistributeConfig } from './distributeConfig.js';
 import { missedText, type MissedRow } from './missed.js';
 import { launcherPath, launcherProblem, writeLauncher } from './launcher.js';
@@ -38,7 +38,8 @@ Usage:
   missed     Lists the events this node recorded as replayed in the last 7 days (age, event, eventId): no subscriber ran for them. Run one: queue replay <eventId>.
   apply      Takes the event id and the age from MACHINE_LOG_* (set by machine), and pushes the event from stdin with 'queue push --origin-id <proposal id>'
              (--replayed when older than replayMaxAge of distribute.yml: recorded, no subscriber runs). See docs/distribute.md.
-Exit codes: 0 done | 1 refused (invalid flags, unknown apply schema, missing MACHINE_LOG_*, ...) | the exit code of 'queue push' for apply
+Exit codes: 0 done | 1 usage or local error | for apply (read by machine): 10 refused by the rule of this node (unlisted event, bad flags, missing MACHINE_LOG_*, far-future date),
+  75 apply schema newer than this queue (update queue on this node), else the exit code of 'queue push'
 `;
 
 const REPLAYED_WINDOW_MS = 7 * 86_400_000;
@@ -47,9 +48,9 @@ const USAGE = 'Usage: queue plugin distribute manifest | alias [--machine <name>
 
 export function distributeMain(args: string[], deps: MainDeps): number {
   const out = (text: string): void => void deps.io.stdout.write(text);
-  const fail = (message: string): number => {
+  const fail = (message: string, code = 1): number => {
     deps.io.stderr.write(`[fail] ${message}\n`);
-    return 1;
+    return code;
   };
   const configDir = deps.env['QUEUE_CONFIG_DIR'];
   const shim = deps.env['QUEUE_CLI_SHIM'];
@@ -159,7 +160,12 @@ export function distributeMain(args: string[], deps: MainDeps): number {
   return fail(`Unknown distribute subcommand: ${sub}\n${USAGE}`);
 }
 
-function apply(tail: string[], deps: MainDeps, configDir: string, fail: (message: string) => number): number {
+/** What `machine distribute` reads from the exit code of the tool: 0 done, 10 refused by the tool's own rule (not a failure), 75 unsupported version (update the tool there), anything else failed. */
+export const EXIT_REFUSED = 10;
+export const EXIT_UNSUPPORTED_VERSION = 75;
+
+function apply(tail: string[], deps: MainDeps, configDir: string, failWith: (message: string, code?: number) => number): number {
+  const fail = (message: string): number => failWith(message, EXIT_REFUSED);
   const [verb, event, ...flags] = tail;
   if (verb !== 'push' || event === undefined) {
     return fail(`apply needs 'push <event>' (the only replicated command).\n${USAGE}`);
@@ -180,7 +186,9 @@ function apply(tail: string[], deps: MainDeps, configDir: string, fail: (message
   // An apply schema this queue does not know is refused BEFORE anything is read: the command stays in the log until queue is updated on this node
   const schemaProblem = applySchemaProblem(schema);
   if (schemaProblem !== undefined) {
-    return fail(schemaProblem);
+    // A number this queue does not know is a newer queue's format: machine records 'unsupported version', not a refusal
+    const unsupported = schema !== undefined && /^[1-9]\d{0,5}$/.test(schema) && !SUPPORTED_APPLY_SCHEMAS.includes(Number(schema));
+    return failWith(schemaProblem, unsupported ? EXIT_UNSUPPORTED_VERSION : EXIT_REFUSED);
   }
   if (!stdin) {
     return fail('a replicated push takes its payload on stdin: --stdin is missing.');

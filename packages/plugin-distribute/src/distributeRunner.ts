@@ -1,10 +1,9 @@
 // The seam between the distribute plugin and `machine distribute`: ONE call proposes ONE replicated command (a text of distributeCommand.ts) with the payload on stdin.
-// Nothing else in the plugin knows a process. The real runner is NOT written yet: `machine distribute run` does not exist (machine-owner builds it), and its arguments and
-// answer must not be guessed here. Tests inject a fake; the action is not registered in builtinActions until a real runner exists.
+// Nothing else in the plugin knows a process. The real runner is machineDistributeRunner.ts (`machine distribute --stdin -- <words>`); tests inject a fake.
 
 /** One proposal. `command` was built by pushCommandText (alias, typed values only). */
 export interface DistributeCall {
-  /** The replicated command text, e.g. `<@queue> push on.thing --stdin --from-machine-log --apply-schema 1 --cli-foreground`. */
+  /** The replicated command text, e.g. `<@queue> apply push on.thing --stdin --apply-schema 1 --cli-foreground`. */
   command: string;
   /** The payload as JSON text: the stdin of the command on every node. */
   stdin: string;

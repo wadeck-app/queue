@@ -8,7 +8,7 @@
 |---|---|
 | Generic in queue: `queue push --origin-id <id> [--replayed]`, `queue plugin <name>`, post-update hook of plugins | built |
 | Plugin: `apply push` (reads `MACHINE_LOG_*`), `manifest`, `alias`, `launcher`, `missed` | built, tested with simulated `MACHINE_LOG_*` |
-| `distribute` action + `DistributeRunner` seam (propose side) | built over a fake runner; **not registered** (`builtinActions.ts`): `machine distribute run` does not exist yet, its arguments are not guessed |
+| `distribute` action + `DistributeRunner` seam (propose side) | built and registered (`builtinActions.ts`); the runner starts `machine distribute --stdin -- <words>` (payload on stdin) and reads exit 0 (`done (entry n)` or `queued as <id>`), 1 failed (cause and Fix on stderr), 2 usage. Tested with a fake runner and a fixture `.cmd` shim; **never run against a real `machine` network yet** |
 | Network-wide `distribute-allow` document, real two-node run | not done (machine) |
 
 ## Apply side
@@ -20,6 +20,7 @@
 - an entry dated more than `futureTolerance` (default 5 min) in the future is refused naming `MACHINE_LOG_AT`;
 - an entry older than `replayMaxAge` is pushed with `--replayed`: recorded, no subscriber runs, no wait released, and a `[warn]` line says so (if the entry was live, the clock of the proposer is behind);
 - calls `queue push <event> --stdin --origin-id <id> [--replayed]` and ends with its exit code.
+- exit codes read by machine: `0` done, `10` refused by this node's own rule (unlisted event, bad flags, missing `MACHINE_LOG_*`, far-future date: not a failure), `75` apply schema newer than this queue (update queue here), anything else failed. The first stderr line of an exit-0 run is kept by machine as a note: a replay's `[warn]` comes first.
 
 `<configDir>/distribute.yml` (unknown key or bad value refused, naming the file and the fix):
 

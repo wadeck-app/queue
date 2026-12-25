@@ -126,7 +126,7 @@ describe('apply push', () => {
   beforeEach(() => writeFileSync(join(dir, 'distribute.yml'), 'events:\n  - on.thing\n'));
   it('refuses an event this node does not list, naming the file and the fix', () => {
     const result = run(['apply', 'push', 'on.other', '--stdin', '--apply-schema', '1'], { MACHINE_LOG_PROPOSAL_ID: 'p', MACHINE_LOG_AT: at(1000) });
-    expect(result.code).toBe(1);
+    expect(result.code).toBe(10);
     expect(result.err).toContain("not in the 'events' list");
     expect(result.err).toContain('on.thing');
     expect(result.pushes).toEqual([]);
@@ -162,16 +162,18 @@ describe('apply push', () => {
     [['apply', 'push', 'queue.x', '--stdin', '--apply-schema', '1'], /reserved/],
     [['apply', 'push', 'on.thing', '--stdin', '--apply-schema', '1', '--origin-id', 'x'], /unexpected argument '--origin-id'/],
     [['apply', 'pull', 'on.thing'], /apply needs 'push <event>'/],
-  ])('refuses %j without pushing anything', (args, message) => {
+  ])('refuses %j without pushing anything (exit 10, 75 for a newer apply schema)', (args, message) => {
     const result = run(args, { MACHINE_LOG_PROPOSAL_ID: 'p', MACHINE_LOG_AT: at(1000) });
-    expect(result.code).toBe(1);
+    expect(result.code).toBe(args.includes('2') ? 75 : 10);
     expect(result.err).toMatch(message);
     expect(result.pushes).toEqual([]);
   });
   it('a missing MACHINE_LOG variable is refused naming it; a far-future date too', () => {
     const missing = run(applyArgs);
+    expect(missing.code).toBe(10);
     expect(missing.err).toContain('MACHINE_LOG_PROPOSAL_ID');
     const future = run(applyArgs, { MACHINE_LOG_PROPOSAL_ID: 'p', MACHINE_LOG_AT: at(-DAY) });
+    expect(future.code).toBe(10);
     expect(future.err).toContain('in the future');
     expect(future.pushes).toEqual([]);
   });

@@ -13,6 +13,7 @@ export type { AliasDefinition, DistributeManifest, DistributeManifestEntry } fro
 export { LAUNCHER_DIR, LAUNCHER_FILE, launcherPath, launcherSource, writeLauncher, launcherProblem } from './launcher.js';
 export type { LauncherWrite } from './launcher.js';
 export { createDistributeAction } from './distributeAction.js';
+export { createMachineDistributeRunner } from './machineDistributeRunner.js';
 export type { DistributeCall, DistributeOutcome, DistributeRunner } from './distributeRunner.js';
 export { distributeMain, DISTRIBUTE_HELP } from './distributeMain.js';
 export type { MainDeps } from './distributeMain.js';
