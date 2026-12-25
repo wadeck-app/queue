@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { distributeMain } from './distributeMain.js';
@@ -75,49 +75,37 @@ describe('missed', () => {
   it('refuses an extra argument', () => expect(run(['missed', 'x']).code).toBe(1));
 });
 
-describe('launcher and post-update', () => {
-  it('launcher writes the file, then says it is up to date; it needs the installed shim', () => {
-    const env = { QUEUE_CLI_SHIM: '/pkg/bin/queue.js' };
-    expect(run(['launcher'], env).out).toContain('written');
-    expect(existsSync(join(dir, 'launcher', 'queue-launch.js'))).toBe(true);
-    expect(run(['launcher'], env).out).toContain('already up to date');
-    const noShim = run(['launcher']);
-    expect(noShim.code).toBe(1);
-    expect(noShim.err).toContain('not an installed package');
-  });
-  it('post-update creates nothing when nobody used distribute here', () => {
-    expect(run(['post-update'], { QUEUE_CLI_SHIM: '/pkg/bin/queue.js' }).code).toBe(0);
-    expect(existsSync(join(dir, 'launcher'))).toBe(false);
-  });
-  it('post-update points an existing launcher at the new install', () => {
-    run(['launcher'], { QUEUE_CLI_SHIM: '/old/bin/queue.js' });
-    const result = run(['post-update'], { QUEUE_CLI_SHIM: '/new/bin/queue.js' });
-    expect(result.out).toContain('written');
-  });
-  it('post-update of a build without shim does nothing and succeeds', () => expect(run(['post-update']).code).toBe(0));
-});
-
 describe('alias', () => {
-  it('prints the admin line for this node, warns about the placeholder and a stale launcher', () => {
+  it('prints the admin line: this Node, the bin of this install, plugin distribute; warns about the placeholder', () => {
     const result = run(['alias'], { QUEUE_CLI_SHIM: '/pkg/bin/queue.js' });
     expect(result.code).toBe(0);
-    expect(result.out).toMatch(/^machine admin cmd-alias set <this-machine> queue "\/usr\/local\/bin\/node .*queue-launch\.js"\n$/);
-    expect(result.err).toContain('does not exist');
+    expect(result.out).toBe('machine admin cmd-alias set <this-machine> queue "/usr/local/bin/node /pkg/bin/queue.js plugin distribute"\n');
     expect(result.err).toContain('--machine');
   });
-  it('is quiet on stderr when the launcher is right and the machine is named', () => {
-    const env = { QUEUE_CLI_SHIM: '/pkg/bin/queue.js' };
-    run(['launcher'], env);
-    const result = run(['alias', '--machine', 'yoga6'], env);
+  it('is quiet on stderr when the machine is named', () => {
+    const result = run(['alias', '--machine', 'yoga6'], { QUEUE_CLI_SHIM: '/pkg/bin/queue.js' });
     expect(result.err).toBe('');
     expect(result.out).toContain('cmd-alias set yoga6 queue');
   });
-  it('refuses a versioned Node with the fix, accepts it when told', () => {
-    const versioned = '/opt/nvm/v24.13.0/bin/node';
-    const refused = run(['alias', '--node', versioned]);
+  it('without the installed shim it says to run the global install', () => {
+    const result = run(['alias']);
+    expect(result.code).toBe(1);
+    expect(result.err).toContain('not an installed package');
+  });
+  it('--check: ok when the signed text is this install, else the line to sign again', () => {
+    const env = { QUEUE_CLI_SHIM: '/pkg/bin/queue.js' };
+    expect(run(['alias', '--check', '/usr/local/bin/node /pkg/bin/queue.js plugin distribute'], env).out).toContain('[ok] the signed alias matches');
+    const stale = run(['alias', '--machine', 'yoga6', '--check', '/usr/local/bin/node /old/bin/queue.js plugin distribute'], env);
+    expect(stale.code).toBe(1);
+    expect(stale.err).toContain('fails before queue starts');
+    expect(stale.err).toContain('machine admin cmd-alias set yoga6 queue "/usr/local/bin/node /pkg/bin/queue.js plugin distribute"');
+  });
+  it('refuses a versioned Node', () => {
+    const env = { QUEUE_CLI_SHIM: '/pkg/bin/queue.js' };
+    const refused = run(['alias', '--node', '/opt/nvm/v24.13.0/bin/node'], env);
     expect(refused.code).toBe(1);
     expect(refused.err).toContain('--allow-versioned-node');
-    expect(run(['alias', '--node', versioned, '--allow-versioned-node']).code).toBe(0);
+    expect(run(['alias', '--node', '/opt/nvm/v24.13.0/bin/node', '--allow-versioned-node'], env).code).toBe(0);
   });
   it('refuses a flag without value and an unknown flag', () => {
     expect(run(['alias', '--node']).code).toBe(1);

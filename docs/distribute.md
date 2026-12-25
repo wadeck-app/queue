@@ -6,8 +6,8 @@
 
 | Part | State |
 |---|---|
-| Generic in queue: `queue push --origin-id <id> [--replayed]`, `queue plugin <name>`, post-update hook of plugins | built |
-| Plugin: `apply push` (reads `MACHINE_LOG_*`), `manifest`, `alias`, `launcher`, `missed` | built, tested with simulated `MACHINE_LOG_*` |
+| Generic in queue: `queue push --origin-id <id> [--replayed]`, `queue plugin <name>` | built |
+| Plugin: `apply push` (reads `MACHINE_LOG_*`), `manifest`, `alias`, `missed` | built, tested with simulated `MACHINE_LOG_*` |
 | `distribute` action + `DistributeRunner` seam (propose side) | built and registered (`builtinActions.ts`); the runner starts `machine distribute --stdin -- <words>` (payload on stdin) and reads exit 0 (`done (entry n)` or `queued as <id>`), 1 failed (cause and Fix on stderr), 2 usage. Tested with a fake runner and a fixture `.cmd` shim; **never run against a real `machine` network yet** |
 | Network-wide `distribute-allow` document, real two-node run | not done (machine) |
 
@@ -41,14 +41,13 @@ An entry recorded as replayed is in the history and ran no subscriber. `queue pl
 ## What the admin of each node applies
 
 ```
-queue plugin distribute launcher --cli-foreground
-queue plugin distribute alias --machine <this-node> --cli-foreground    # prints: machine admin cmd-alias set <node> queue "<node.exe> <launcher>"
+queue plugin distribute alias --machine <this-node> --cli-foreground    # prints: machine admin cmd-alias set <node> queue "<node> <global install>/bin/queue.js plugin distribute"
+queue plugin distribute alias --check "<signed text>" --cli-foreground  # after an install moved: does the signed alias still match?
 queue plugin distribute manifest --cli-foreground | machine batch-allow <peer> --manifest -
 ```
 
-- The alias is signed and names the launcher, which runs `queue plugin distribute` through the CURRENT `bin/queue.js`: an install that moves (the global folder is named after the Node version) needs no new signature. After `queue cli update`, queue starts every plugin with `post-update`; the plugin rewrites the launcher if it exists.
-- Paths hold only `[A-Za-z0-9._/:@+-]`: no space. A Node path with a version number is refused unless `--allow-versioned-node` (it moves at the next upgrade).
-- The launcher starts the shim with the same Node, arguments, stdio and environment (`MACHINE_LOG_*` included), no shell.
+- The alias is signed and points at the GLOBAL npm install of queue (`<node> <install>/bin/queue.js plugin distribute`, like the `<@mver>` alias of machine-cli). No generated file, no rewrite after `queue cli update`: an update keeps the path. If the install moves (another Node version folder or npm prefix) the old alias fails before queue starts; the only fix is to sign the new text again, which `alias --check "<signed text>"` prints.
+- Paths hold only `[A-Za-z0-9._/:@+-]`: no space. A Node or install path with a version number is refused unless `--allow-versioned-node` (it moves at the next upgrade).
 - Nothing here signs or grants: the admin picks the entries.
 
 ## Propose side (not usable yet)

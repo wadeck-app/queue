@@ -6,7 +6,7 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { listPlugins, PLUGIN_NAME_PATTERN, pluginEnvironment } from './pluginPostUpdate.js';
+import { listPlugins, PLUGIN_NAME_PATTERN, pluginEnvironment } from './pluginRegistry.js';
 
 export interface PluginCliDeps {
   /** The file of the running bundle (queue.cjs): the plugins are the `plugins/` folder next to it. */
@@ -20,7 +20,6 @@ Usage:
   queue plugin                    List the plugins
   queue plugin <name> [args...]   Run the plugin with these arguments (its own --help tells what it does)
 The plugin gets QUEUE_CLI_BUNDLE (queue.cjs of this install), QUEUE_CLI_SHIM (bin/queue.js, installed packages only) and QUEUE_CONFIG_DIR.
-After 'queue cli update' every plugin is started once with 'post-update'.
 Exit codes: 0 done | 1 unknown plugin (the list is printed), or the exit code of the plugin
 `;
 

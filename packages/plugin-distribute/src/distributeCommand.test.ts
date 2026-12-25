@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { aliasDefinition, applySchemaProblem, distributeEventProblem, distributeManifest, distributePayloadProblem, DistributeCommandError, pushCommandText, pushAllowEntry } from './distributeCommand.js';
+import { aliasDefinition, aliasMismatch, applySchemaProblem, distributeEventProblem, distributeManifest, distributePayloadProblem, DistributeCommandError, pushCommandText, pushAllowEntry } from './distributeCommand.js';
 
 describe('pushCommandText', () => {
   it('is the typed entry with the event name in place of the type', () => {
@@ -57,19 +57,27 @@ describe('distributeManifest', () => {
 
 describe('aliasDefinition', () => {
   it('prints the admin line with forward slashes', () => {
-    const alias = aliasDefinition({ nodePath: 'C:\\App\\nodejs\\node.exe', launcherPath: 'C:\\Users\\me\\.config\\queue\\launcher\\queue-launch.js', machine: 'yoga6' });
-    expect(alias.text).toBe('C:/App/nodejs/node.exe C:/Users/me/.config/queue/launcher/queue-launch.js');
+    const alias = aliasDefinition({ nodePath: 'C:\\App\\nodejs\\node.exe', shimPath: 'C:\\Users\\me\\npm\\node_modules\\@wadeck-app\\queue-cli\\bin\\queue.js', machine: 'yoga6' });
+    expect(alias.text).toBe('C:/App/nodejs/node.exe C:/Users/me/npm/node_modules/@wadeck-app/queue-cli/bin/queue.js plugin distribute');
     expect(alias.line).toBe(`machine admin cmd-alias set yoga6 queue "${alias.text}"`);
   });
   it('refuses a space in a path, naming the path and the fix', () => {
-    expect(() => aliasDefinition({ nodePath: 'C:/Program Files/nodejs/node.exe', launcherPath: '/a/l.js' })).toThrow(/Program Files.*Fix:/s);
+    expect(() => aliasDefinition({ nodePath: 'C:/Program Files/nodejs/node.exe', shimPath: '/a/bin/queue.js' })).toThrow(/Program Files.*Fix:/s);
   });
   it('refuses a version-numbered Node unless told', () => {
-    const input = { nodePath: 'C:/App/nvm/v24.13.0/node.exe', launcherPath: '/a/l.js' };
+    const input = { nodePath: 'C:/App/nvm/v24.13.0/node.exe', shimPath: '/a/bin/queue.js' };
     expect(() => aliasDefinition(input)).toThrow(/version number/);
     expect(aliasDefinition({ ...input, allowVersionedNode: true }).text).toContain('v24.13.0');
   });
-  it('a placeholder stands for the machine name when it is not given', () => {
-    expect(aliasDefinition({ nodePath: '/usr/bin/node', launcherPath: '/h/l.js' }).line).toContain('<this-machine>');
+  it('refuses a version-numbered install path too (the global folder of an nvm Node)', () => {
+    expect(() => aliasDefinition({ nodePath: '/usr/bin/node', shimPath: '/n/v24.13.0/lib/node_modules/@wadeck-app/queue-cli/bin/queue.js' })).toThrow(/queue install path.*version number/s);
   });
+  it('a placeholder stands for the machine name when it is not given', () => {
+    expect(aliasDefinition({ nodePath: '/usr/bin/node', shimPath: '/h/bin/queue.js' }).line).toContain('<this-machine>');
+  });
+});
+
+describe('aliasMismatch', () => {
+  it('is undefined for the same text, whatever the slashes and the edges', () => expect(aliasMismatch('C:/a/node.exe C:/b/queue.js plugin distribute', ' C:\\a\\node.exe C:\\b\\queue.js plugin distribute\n')).toBeUndefined());
+  it('says the signed text is not the one of this install', () => expect(aliasMismatch('/a/node /new/queue.js plugin distribute', '/a/node /old/queue.js plugin distribute')).toContain('fails before queue starts'));
 });

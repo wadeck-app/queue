@@ -158,9 +158,10 @@ describe('queue plugin distribute apply push (the plugin that reads MACHINE_LOG_
     const manifest = runCli(['plugin', 'distribute', 'manifest']);
     expect(manifest.exitCode, manifest.stderr).toBe(0);
     expect(JSON.parse(manifest.stdout).entries[0].text).toBe('<@queue> apply push on.thing.happened --stdin --apply-schema 1 --cli-foreground');
-    const alias = runCli(['plugin', 'distribute', 'alias', '--machine', 'test-node', '--allow-versioned-node']);
-    expect(alias.exitCode, alias.stderr).toBe(0);
-    expect(alias.stdout).toContain('machine admin cmd-alias set test-node queue "');
+    // The test bundle runs queue.cjs without bin/queue.js (the shim of an installed package): the alias has nothing to point at and says so
+    const alias = runCli(['plugin', 'distribute', 'alias', '--machine', 'test-node']);
+    expect(alias.exitCode).toBe(1);
+    expect(alias.stderr).toContain('not an installed package');
   });
 
   it('an unknown plugin lists the available ones', () => {

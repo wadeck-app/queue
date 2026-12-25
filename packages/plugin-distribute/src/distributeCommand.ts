@@ -1,4 +1,4 @@
-// The commands `distribute` replicates through `machine distribute`, the alias that stands for the queue launcher on every node, and the manifest of the allow entries.
+// The commands `distribute` replicates through `machine distribute`, the alias that stands for the queue install on every node, and the manifest of the allow entries.
 // A command text is SIGNED by the admins (alias table and allow entries): it only ever takes the shapes listed here, and a new shape is a new row, a new entry, a new signature.
 
 /** The alias name: `<@queue>` in a command text, defined on each node by `machine admin cmd-alias set <machine> queue "<text>"`. */
@@ -130,20 +130,28 @@ function wordProblem(label: string, path: string): string | undefined {
 }
 
 /**
- * What `<@queue>` expands to on this node: `<node> <launcher>`, forward slashes. A path with a version number in it (a Node that moves at its next upgrade) is refused
- * unless `allowVersionedNode`: the alias is signed, a move would need a new signature on every node.
+ * What `<@queue>` expands to on this node: `<node> <bin/queue.js of the global install> plugin distribute`, forward slashes. A path with a version number in it (a Node folder that
+ * moves at the next upgrade) is refused unless `allowVersionedNode`: the alias is signed, a move needs a new signature on every node. Nothing compensates a move.
  */
-export function aliasDefinition(input: { nodePath: string; launcherPath: string; machine?: string; allowVersionedNode?: boolean }): AliasDefinition {
+export function aliasDefinition(input: { nodePath: string; shimPath: string; machine?: string; allowVersionedNode?: boolean }): AliasDefinition {
   const node = input.nodePath.replace(/\\/g, '/');
-  const launcher = input.launcherPath.replace(/\\/g, '/');
-  const problem = wordProblem('the Node path', node) ?? wordProblem('the launcher path', launcher);
+  const shim = input.shimPath.replace(/\\/g, '/');
+  const problem = wordProblem('the Node path', node) ?? wordProblem('the queue install path', shim);
   if (problem !== undefined) {
-    throw new DistributeCommandError(`${problem} Fix: use a Node and a config directory whose path has no space (--node <path> names another Node).`);
+    throw new DistributeCommandError(`${problem} Fix: use a Node and a global install whose path has no space (--node <path> names another Node).`);
   }
-  if (/\/v?\d+\.\d+(\.\d+)?(\/|$)/.test(node) && input.allowVersionedNode !== true) {
-    throw new DistributeCommandError(`the Node path ${JSON.stringify(node)} holds a version number: it moves at the next Node upgrade, and the signed alias would be stale on every node. Fix: give a stable path (--node <path>, e.g. a link that survives upgrades), or --allow-versioned-node to sign it anyway.`);
+  for (const [label, path] of [['Node path', node], ['queue install path', shim]] as const) {
+    if (/\/v?\d+\.\d+(\.\d+)?(\/|$)/.test(path) && input.allowVersionedNode !== true) {
+      throw new DistributeCommandError(`the ${label} ${JSON.stringify(path)} holds a version number: it moves at the next Node upgrade, and the signed alias would be stale on every node. Fix: give a stable path (--node <path>, e.g. a link that survives upgrades), or --allow-versioned-node to sign it anyway.`);
+    }
   }
-  const text = `${node} ${launcher}`;
+  const text = `${node} ${shim} plugin distribute`;
   const machine = input.machine ?? '<this-machine>';
   return { text, line: `machine admin cmd-alias set ${machine} ${ALIAS_NAME} "${text}"`, warnings: [] };
+}
+
+/** Why the alias as signed no longer is the one of this install, undefined when it is. */
+export function aliasMismatch(expected: string, signed: string): string | undefined {
+  const normalised = signed.trim().replace(/\\/g, '/');
+  return normalised === expected ? undefined : `the signed alias ${JSON.stringify(normalised)} is not the one of this install ${JSON.stringify(expected)}: a node running it fails before queue starts.`;
 }
