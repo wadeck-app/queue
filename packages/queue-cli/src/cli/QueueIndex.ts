@@ -1000,7 +1000,8 @@ async function main(): Promise<void> {
     }
     // --stdin: the payload is the JSON document on the standard input (a caller that must keep data out of the command text, such as a `machine run` on a peer)
     const payloadFromStdin = rest.includes('--stdin');
-    const pushArgs = pushProject.args.filter((word) => word !== '--stdin');
+    // The words that are neither a flag nor its value (the scanner above knows every flag of push): `queue push <event> --stdin --from-machine-log ...` has no payload word
+    const pushArgs = flagCheck?.positionals ?? pushProject.args.filter((word) => word !== '--stdin');
     const event = pushArgs[0];
     const jsonArg = pushArgs[1];
 

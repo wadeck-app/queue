@@ -63,6 +63,14 @@ describe('queue push --from-machine-log', () => {
     expect(entries()).toHaveLength(0);
   });
 
+  it('takes the payload from stdin when the flags come after --stdin (the exact command machine runs)', () => {
+    const env = { MACHINE_LOG_PROPOSAL_ID: 'prop-e2e-4', MACHINE_LOG_AT: String(nowSeconds()) };
+    const result = runCli(['push', 'on.machine.thing', '--stdin', '--from-machine-log', '--apply-schema', '1'], env, '{"n":4}');
+    expect(result.exitCode, result.stderr).toBe(0);
+    expect(result.stdout + result.stderr).toContain('queued');
+    expect(entries()).toHaveLength(1);
+  });
+
   it('refuses a missing or unknown apply schema, naming the fix, and records nothing', () => {
     const env = { MACHINE_LOG_PROPOSAL_ID: 'prop-e2e-3', MACHINE_LOG_AT: String(nowSeconds()) };
     const missing = runCli(['push', 'on.machine.thing', '{}', '--from-machine-log'], env);

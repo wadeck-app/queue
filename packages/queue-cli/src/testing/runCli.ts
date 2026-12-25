@@ -12,9 +12,10 @@ export interface CliResult {
  * Runs the bundled CLI (`queue.cjs` of the test bundle) to the end and returns what it printed. `env` is the environment of the process, always an isolated one
  * (`createIsolatedCliEnv().env`, never `process.env`); `extraEnv` is laid over it for this one call. The timeout is a hang guard, not a performance limit.
  */
-export function runQueueCli(env: NodeJS.ProcessEnv, args: string[], options: { extraEnv?: NodeJS.ProcessEnv; cwd?: string } = {}): CliResult {
+export function runQueueCli(env: NodeJS.ProcessEnv, args: string[], options: { extraEnv?: NodeJS.ProcessEnv; cwd?: string; input?: string } = {}): CliResult {
   const result = spawnSync(process.execPath, [testBundleFile('queue.cjs'), ...args], {
     encoding: 'utf-8',
+    ...(options.input !== undefined && { input: options.input }),
     timeout: 300_000,
     ...(options.cwd !== undefined && { cwd: options.cwd }),
     env: { ...env, ...options.extraEnv },
@@ -26,10 +27,10 @@ export function runQueueCli(env: NodeJS.ProcessEnv, args: string[], options: { e
  * `runQueueCli` bound to an environment that is only known once the test runs (`getEnv` is called for each run): `const runCli = createCliRunner(() => iso.env)`.
  * `getCwd` gives the working directory of each run (default: the test process's).
  */
-export function createCliRunner(getEnv: () => NodeJS.ProcessEnv, getCwd?: () => string | undefined): (args: string[], extraEnv?: NodeJS.ProcessEnv) => CliResult {
-  return (args, extraEnv) => {
+export function createCliRunner(getEnv: () => NodeJS.ProcessEnv, getCwd?: () => string | undefined): (args: string[], extraEnv?: NodeJS.ProcessEnv, input?: string) => CliResult {
+  return (args, extraEnv, input) => {
     const cwd = getCwd?.();
-    return runQueueCli(getEnv(), args, { ...(extraEnv !== undefined && { extraEnv }), ...(cwd !== undefined && { cwd }) });
+    return runQueueCli(getEnv(), args, { ...(extraEnv !== undefined && { extraEnv }), ...(cwd !== undefined && { cwd }), ...(input !== undefined && { input }) });
   };
 }
 
