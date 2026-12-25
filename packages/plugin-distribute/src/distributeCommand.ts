@@ -153,5 +153,5 @@ export function aliasDefinition(input: { nodePath: string; shimPath: string; mac
 /** Why the alias as signed no longer is the one of this install, undefined when it is. */
 export function aliasMismatch(expected: string, signed: string): string | undefined {
   const normalised = signed.trim().replace(/\\/g, '/');
-  return normalised === expected ? undefined : `the signed alias ${JSON.stringify(normalised)} is not the one of this install ${JSON.stringify(expected)}: a node running it fails before queue starts.`;
+  return normalised === expected ? undefined : `the signed alias ${JSON.stringify(normalised)} is not the one of this install ${JSON.stringify(expected)} (if the install moved, a node running the signed one fails before queue starts).`;
 }

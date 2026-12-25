@@ -97,7 +97,7 @@ describe('alias', () => {
     expect(run(['alias', '--check', '/usr/local/bin/node /pkg/bin/queue.js plugin distribute'], env).out).toContain('[ok] the signed alias matches');
     const stale = run(['alias', '--machine', 'yoga6', '--check', '/usr/local/bin/node /old/bin/queue.js plugin distribute'], env);
     expect(stale.code).toBe(1);
-    expect(stale.err).toContain('fails before queue starts');
+    expect(stale.err).toContain('before queue starts');
     expect(stale.err).toContain('machine admin cmd-alias set yoga6 queue "/usr/local/bin/node /pkg/bin/queue.js plugin distribute"');
   });
   it('refuses a versioned Node', () => {

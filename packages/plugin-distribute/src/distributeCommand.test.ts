@@ -79,5 +79,5 @@ describe('aliasDefinition', () => {
 
 describe('aliasMismatch', () => {
   it('is undefined for the same text, whatever the slashes and the edges', () => expect(aliasMismatch('C:/a/node.exe C:/b/queue.js plugin distribute', ' C:\\a\\node.exe C:\\b\\queue.js plugin distribute\n')).toBeUndefined());
-  it('says the signed text is not the one of this install', () => expect(aliasMismatch('/a/node /new/queue.js plugin distribute', '/a/node /old/queue.js plugin distribute')).toContain('fails before queue starts'));
+  it('says the signed text is not the one of this install', () => expect(aliasMismatch('/a/node /new/queue.js plugin distribute', '/a/node /old/queue.js plugin distribute')).toContain('before queue starts'));
 });
