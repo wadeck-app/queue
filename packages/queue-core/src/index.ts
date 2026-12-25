@@ -36,7 +36,7 @@ export type { HistoryEntry, HistoryFilter, HistorySubscriberOutcome, HistoryPage
 export { DEFAULT_HISTORY_LIMIT } from './storage/HistoryReader.js';
 export type { DlqEntry, DlqAppendResult } from './storage/DlqStore.js';
 export type { ResolvedSubscriber } from './types.js';
-export { readQueueCounts, listInFlightEntries, listDlqEntries, clearDlqEntries, clearDlqEntriesReturning, listQueueSubscribers, abandonInFlightEntry, abandonInFlightEntryDetailed, abandonStuckEntries, abandonStuckEntriesDetailed, countStuckEntries, STUCK_AFTER_MS } from './operations.js';
+export { listReplayedEntries, REPLAYED_LOOKBACK_MS, readQueueCounts, listInFlightEntries, listDlqEntries, clearDlqEntries, clearDlqEntriesReturning, listQueueSubscribers, abandonInFlightEntry, abandonInFlightEntryDetailed, abandonStuckEntries, abandonStuckEntriesDetailed, countStuckEntries, STUCK_AFTER_MS } from './operations.js';
 export type { AbandonResult, AbandonDetailed, DlqChanges } from './operations.js';
 export type { QueueCounts } from './operations.js';
 // Wal: the one way to write the WAL under its lock; a test that needs an in-flight entry must not append to wal.ndjson itself (the daemon rewrites the file whole)

@@ -6,6 +6,8 @@ import type { DlqEntry, DlqAppendResult } from './storage/DlqStore.js';
 import { ConfigLoader, type ProjectConfigSource } from './ConfigLoader.js';
 import { ProjectResolver } from './project/ProjectResolver.js';
 import type { ResolvedSubscriber } from './types.js';
+import { HistoryReader } from './storage/HistoryReader.js';
+import type { HistoryEntry } from './storage/HistoryReader.js';
 import type { StorageDiagnosticSink } from './storage/StorageDiagnostics.js';
 
 /**
@@ -222,4 +224,15 @@ export function clearDlqEntriesReturning(configDir: string, id?: string): DlqEnt
 export function listQueueSubscribers(configDir: string, req: { event?: string; cwd: string; registryDir: string }): ResolvedSubscriber[] {
   const { source } = new ProjectResolver(req.registryDir).resolve(req.cwd);
   return subscribersFor(new ConfigLoader(configDir), { cwd: req.cwd, ...(req.event !== undefined && { event: req.event }), ...(source !== undefined && { project: source }) });
+}
+
+/** How far back "recorded as replayed" looks: the memory of the origin ids is 7 days, so is this list. */
+export const REPLAYED_LOOKBACK_MS = 7 * 86_400_000;
+
+/**
+ * The entries recorded as replayed (an old event seen again: in the history, no subscriber ran) since `sinceMs`, newest first.
+ * Reads the history files only: no daemon needed.
+ */
+export function listReplayedEntries(configDir: string, sinceMs: number): HistoryEntry[] {
+  return new HistoryReader(join(configDir, 'history')).read({ sinceMs }).filter((entry) => entry.replayed === true);
 }

@@ -21,7 +21,7 @@ queue <command> [options]
 | `replay <eventId> [--cwd <dir>]` | Resubmit a past event's payload as a new event tagged `replayOf` (manual testing) |
 | `history [--event <name>] [--subscriber <id>] [--project <p>] [--status success\|failed\|dlq\|filtered] [--since <-Nd\|-Nh\|-Nm>] [--limit\|-n <N>] [--offset <N>] [--follow\|-f] [--json]` | List past events and how each subscriber ended |
 | `history --event-id <id> [--json]` | Show one entry (payload and outcomes) by its eventId; exit 1 when the history no longer holds it |
-| `status [--json]` | Show daemon and queue status |
+| `status [--json]` | Show daemon and queue status (and the events recorded as replayed in the last 7 days, when there are some) |
 | `list-subscribers [event] [--json]` | List registered subscribers |
 | `dlq list` | List dead-letter entries |
 | `dlq replay --id <id>` | Replay a dead-letter entry |

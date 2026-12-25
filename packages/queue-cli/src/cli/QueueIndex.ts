@@ -31,7 +31,7 @@ import { relayYmlTemplate, missingRelayYmlMessage } from './relayYmlTemplate.js'
 import { diffNewEntries } from './HistoryFollower.js';
 import { FOLLOW_POLL_INTERVAL_MS } from '@wadeck-app/shared-cli/FollowSnapshot';
 import { HistoryFormatter } from './HistoryFormatter.js';
-import { getErrorMessage, getQueueConfigDir, PROTOCOL_VERSION, HistoryReader, readQueueCounts, DEFAULT_HISTORY_LIMIT, spawnDetachedProcess, LogFormatter, readLogTail, describeHistoryLimits, replayReservedProblem, InvalidPortEnvError, QUEUE_DAEMON_PORT_ENV, QUEUE_RELAY_PORT_ENV, assertPortEnvValid, readPortEnv } from '@wadeck-app/queue-core';
+import { getErrorMessage, getQueueConfigDir, PROTOCOL_VERSION, HistoryReader, readQueueCounts, listReplayedEntries, REPLAYED_LOOKBACK_MS, DEFAULT_HISTORY_LIMIT, spawnDetachedProcess, LogFormatter, readLogTail, describeHistoryLimits, replayReservedProblem, InvalidPortEnvError, QUEUE_DAEMON_PORT_ENV, QUEUE_RELAY_PORT_ENV, assertPortEnvValid, readPortEnv } from '@wadeck-app/queue-core';
 import { spawnDaemon, getDaemonScriptPath } from './spawnDaemon.js';
 import { pushFailure, pushMessage } from './pushOutcome.js';
 import { isReleaseVersion, devBuildRefusalMessage } from '@wadeck-app/shared-cli/ReleaseVersion';
@@ -1188,6 +1188,14 @@ async function main(): Promise<void> {
       }
       projectId = project.id;
     }
+    // Read from the history files, daemon or not; an unreadable history is said, never shown as zero
+    let replayedCount: number | undefined;
+    try {
+      replayedCount = listReplayedEntries(configDir, Date.now() - REPLAYED_LOOKBACK_MS).length;
+    } catch (err) {
+      process.stderr.write(`[warn] the history in ${configDir}/history could not be read, so the replayed entries are not counted: ${getErrorMessage(err)}\n`);
+    }
+    const replayedLine = replayedCount === undefined || replayedCount === 0 ? undefined : `${replayedCount} event${replayedCount === 1 ? '' : 's'} recorded as replayed in the last 7 days (no subscriber ran; 'queue replay <eventId>' runs one)`;
     const client = createQueueClient(configDir);
     const running = await client.isRunning().catch(() => false);
     if (!running) {
@@ -1199,7 +1207,7 @@ async function main(): Promise<void> {
         process.stderr.write(`[fail] the daemon is not running and the queue files in ${configDir} could not be read: ${getErrorMessage(err)}. Fix: check that folder and its wal.ndjson / dlq.ndjson, or start the daemon (queue start).\n`);
         process.exit(1);
       }
-      const data = { daemonRunning: false, pendingCount: counts.pendingCount, dlqCount: counts.dlqCount, ...(projectId !== undefined && { projectId }), cliVersion: getVersion(), source: 'queue-files' };
+      const data = { daemonRunning: false, pendingCount: counts.pendingCount, dlqCount: counts.dlqCount, ...(replayedCount !== undefined && { replayedCount }), ...(projectId !== undefined && { projectId }), cliVersion: getVersion(), source: 'queue-files' };
       if (process.stdout.isTTY && !jsonFlag) {
         // Not an error: the status of a stopped daemon is a valid answer (exit 0), so no [fail]
         process.stdout.write('[warn] daemon: not running\n');
@@ -1209,6 +1217,9 @@ async function main(): Promise<void> {
         }
         process.stdout.write(`       pending: ${counts.pendingCount}\n`);
         process.stdout.write(`       dlq:     ${counts.dlqCount}\n`);
+        if (replayedLine !== undefined) {
+          process.stdout.write(`       replayed: ${replayedLine}\n`);
+        }
       } else {
         process.stdout.write(JSON.stringify(data) + '\n');
       }
@@ -1235,7 +1246,7 @@ async function main(): Promise<void> {
     const mismatch = versionMismatchWarning(daemonVersion, getVersion());
     const daemonPort = readDaemonPort(configDir);
     // `source`: where pendingCount and dlqCount were read (the daemon, or the queue files for the counts of one project)
-    const data = { ...response, ...(projectId !== undefined && { projectId }), orchAvailable, ...(daemonVersion !== undefined && { daemonVersion }), ...(daemonPort !== undefined && { port: daemonPort }), cliVersion: getVersion(), source: projectId === undefined ? 'daemon' : 'queue-files' };
+    const data = { ...response, ...(replayedCount !== undefined && { replayedCount }), ...(projectId !== undefined && { projectId }), orchAvailable, ...(daemonVersion !== undefined && { daemonVersion }), ...(daemonPort !== undefined && { port: daemonPort }), cliVersion: getVersion(), source: projectId === undefined ? 'daemon' : 'queue-files' };
     if (mismatch !== undefined) {
       process.stderr.write(`[warn] ${mismatch}
 `);
@@ -1247,6 +1258,9 @@ async function main(): Promise<void> {
       }
       process.stdout.write(`      pending: ${response.pendingCount}\n`);
       process.stdout.write(`      dlq:     ${response.dlqCount}\n`);
+      if (replayedLine !== undefined) {
+        process.stdout.write(`      replayed: ${replayedLine}\n`);
+      }
       process.stdout.write(`      uptime:  ${formatUptime(response.uptimeSec ?? 0)}\n`);
       process.stdout.write(`      pid:     ${response.pid ?? '?'}\n`);
       process.stdout.write(`      port:    ${daemonPort ?? '?'}\n`);

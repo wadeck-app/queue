@@ -115,6 +115,20 @@ describe('queue plugin distribute apply push (the plugin that reads MACHINE_LOG_
     expect(apply(2, 7 * DAY_S, 'prop-2').stdout).toContain('duplicate');
   });
 
+  it('missed lists the replayed entry with its eventId, and queue status counts it', () => {
+    expect(runCli(['plugin', 'distribute', 'missed']).stdout).toContain('no event was recorded as replayed');
+    expect(JSON.parse(runCli(['status', '--json']).stdout).replayedCount).toBe(0);
+    const replay = apply(5, 7 * DAY_S, 'prop-missed');
+    expect(replay.exitCode, replay.stderr).toBe(0);
+    const [entry] = entries().filter((e) => e.replayed === true) as Array<{ eventId: string }>;
+    const missed = runCli(['plugin', 'distribute', 'missed']);
+    expect(missed.exitCode, missed.stderr).toBe(0);
+    expect(missed.stdout).toContain('on.thing.happened');
+    expect(missed.stdout).toContain(entry!.eventId);
+    expect(missed.stdout).toContain('queue replay <eventId>');
+    expect(JSON.parse(runCli(['status', '--json']).stdout).replayedCount).toBe(1);
+  });
+
   it('refuses, naming the cause, a missing variable, a far-future date, a missing or unknown apply schema; nothing is recorded', () => {
     const missing = runCli(['plugin', 'distribute', 'apply', 'push', 'on.thing.happened', '--stdin', '--apply-schema', '1'], {}, '{}');
     expect(missing.exitCode).toBe(1);

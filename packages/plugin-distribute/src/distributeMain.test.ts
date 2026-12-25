@@ -16,6 +16,11 @@ afterEach(() => {
 
 interface Run { code: number; out: string; err: string; pushes: Array<{ bundle: string; args: string[] }> }
 
+let rows: Array<{ eventId: string; event: string; ts: string }> = [];
+beforeEach(() => {
+  rows = [];
+});
+
 function run(args: string[], env: NodeJS.ProcessEnv = {}, nodePath = '/usr/local/bin/node'): Run {
   const result: Run = { code: 0, out: '', err: '', pushes: [] };
   result.code = distributeMain(args, {
@@ -23,6 +28,7 @@ function run(args: string[], env: NodeJS.ProcessEnv = {}, nodePath = '/usr/local
     nowMs: () => NOW,
     nodePath,
     io: { stdout: { write: (t) => (result.out += t) }, stderr: { write: (t) => (result.err += t) } },
+    replayedSince: () => rows,
     pushToQueue: (bundle, pushArgs) => {
       result.pushes.push({ bundle, args: pushArgs });
       return 0;
@@ -51,6 +57,19 @@ describe('manifest', () => {
     expect(result.err).toContain("'events'");
   });
   it('refuses an extra argument', () => expect(run(['manifest', 'x']).code).toBe(1));
+});
+
+describe('missed', () => {
+  it('says there is nothing, exit 0', () => {
+    const result = run(['missed']);
+    expect(result.code).toBe(0);
+    expect(result.out).toContain('no event was recorded as replayed');
+  });
+  it('lists what the history holds as replayed', () => {
+    rows = [{ eventId: 'e-9', event: 'on.thing', ts: new Date(NOW - 2 * DAY).toISOString() }];
+    expect(run(['missed']).out).toContain('  2d  on.thing  e-9');
+  });
+  it('refuses an extra argument', () => expect(run(['missed', 'x']).code).toBe(1));
 });
 
 describe('launcher and post-update', () => {
@@ -131,6 +150,7 @@ describe('apply push', () => {
       nowMs: () => NOW,
       nodePath: 'node',
       io: { stdout: { write: () => undefined }, stderr: { write: () => undefined } },
+      replayedSince: () => [],
       pushToQueue: () => 7,
     });
     expect(result.code).toBe(7);

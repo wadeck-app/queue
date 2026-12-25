@@ -7,7 +7,7 @@
 | Part | State |
 |---|---|
 | Generic in queue: `queue push --origin-id <id> [--replayed]`, `queue plugin <name>`, post-update hook of plugins | built |
-| Plugin: `apply push` (reads `MACHINE_LOG_*`), `manifest`, `alias`, `launcher` | built, tested with simulated `MACHINE_LOG_*` |
+| Plugin: `apply push` (reads `MACHINE_LOG_*`), `manifest`, `alias`, `launcher`, `missed` | built, tested with simulated `MACHINE_LOG_*` |
 | `distribute` action + `DistributeRunner` seam (propose side) | built over a fake runner; **not registered** (`builtinActions.ts`): `machine distribute run` does not exist yet, its arguments are not guessed |
 | Network-wide `distribute-allow` document, real two-node run | not done (machine) |
 
@@ -32,6 +32,10 @@
 **Apply schema.** The number is part of the signed command text. A new format is a new number, a new entry, a new signature. Upgrade rule: update queue on EVERY node before any proposer emits a higher number; a lower one stays valid while this queue knows it.
 
 **Limits.** Payload at most 6000 bytes (machine's `log.maxCommandBytes` default), refused loudly, never cut. The non-atomic dedupe window of push-protocol.md stays (a daemon killed between the WAL write and the id write may run a retried entry twice).
+
+## Entries that ran nothing
+
+An entry recorded as replayed is in the history and ran no subscriber. `queue plugin distribute missed` lists them for the last 7 days (age, event, eventId); `queue status` shows a `replayed:` line with their count when it is not 0 (`replayedCount` in `--json`, always present). Run one with `queue replay <eventId>`.
 
 ## What the admin of each node applies
 

@@ -5,6 +5,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { aliasDefinition, applySchemaProblem, DistributeCommandError, distributeEventProblem, distributeManifest } from './distributeCommand.js';
 import { DistributeConfigError, loadDistributeConfig } from './distributeConfig.js';
+import { missedText, type MissedRow } from './missed.js';
 import { launcherPath, launcherProblem, writeLauncher } from './launcher.js';
 import { resolveMachineLogPush } from './machineLogPush.js';
 
@@ -15,6 +16,8 @@ export interface MainDeps {
   nodePath: string;
   io: { stdout: { write: (text: string) => unknown }; stderr: { write: (text: string) => unknown } };
   /** Runs `queue push ...` with these arguments (the bundle of this install) with the standard streams inherited; resolves to its exit code. */
+  /** The entries recorded as replayed since `sinceMs`, newest first (the history of this node). */
+  replayedSince: (configDir: string, sinceMs: number) => MissedRow[];
   pushToQueue: (bundleFile: string, args: string[], env: NodeJS.ProcessEnv) => number;
 }
 
@@ -23,6 +26,7 @@ Usage:
   queue plugin distribute manifest
   queue plugin distribute alias [--machine <name>] [--node <path>] [--allow-versioned-node]
   queue plugin distribute launcher
+  queue plugin distribute missed
   queue plugin distribute apply push <event> --stdin --apply-schema <n>     (run by 'machine distribute' on every node, not by hand)
 
   manifest   Prints the allow entries (machine batch-allow manifest v1) of the commands distribute replicates. Grants nothing.
@@ -31,12 +35,15 @@ Usage:
              --machine <name>  this node's name in machine (default: a placeholder to replace)
              --node <path>     another Node (default: the one running this command); a path holding a version number is refused unless --allow-versioned-node
   launcher   Writes <configDir>/launcher/queue-launch.js, the file the alias points at. Refreshed by itself after 'queue cli update' once it exists.
+  missed     Lists the events this node recorded as replayed in the last 7 days (age, event, eventId): no subscriber ran for them. Run one: queue replay <eventId>.
   apply      Takes the event id and the age from MACHINE_LOG_* (set by machine), and pushes the event from stdin with 'queue push --origin-id <proposal id>'
              (--replayed when older than replayMaxAge of distribute.yml: recorded, no subscriber runs). See docs/distribute.md.
 Exit codes: 0 done | 1 refused (invalid flags, unknown apply schema, missing MACHINE_LOG_*, ...) | the exit code of 'queue push' for apply
 `;
 
-const USAGE = 'Usage: queue plugin distribute manifest | alias [--machine <name>] [--node <path>] [--allow-versioned-node] | launcher | apply push <event> --stdin --apply-schema <n>';
+const REPLAYED_WINDOW_MS = 7 * 86_400_000;
+
+const USAGE = 'Usage: queue plugin distribute manifest | alias [--machine <name>] [--node <path>] [--allow-versioned-node] | launcher | missed | apply push <event> --stdin --apply-schema <n>';
 
 export function distributeMain(args: string[], deps: MainDeps): number {
   const out = (text: string): void => void deps.io.stdout.write(text);
@@ -130,6 +137,19 @@ export function distributeMain(args: string[], deps: MainDeps): number {
         return fail(error.message);
       }
       throw error;
+    }
+  }
+
+  if (sub === 'missed') {
+    if (tail.length > 0) {
+      return fail(`unexpected argument '${tail[0]}'.\n${USAGE}`);
+    }
+    const now = deps.nowMs();
+    try {
+      out(missedText(deps.replayedSince(configDir, now - REPLAYED_WINDOW_MS), now));
+      return 0;
+    } catch (error) {
+      return fail(`the history in ${configDir} could not be read: ${error instanceof Error ? error.message : String(error)}. Fix: check that folder is readable.`);
     }
   }
 
