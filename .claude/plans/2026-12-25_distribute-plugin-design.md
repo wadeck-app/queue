@@ -38,7 +38,9 @@ Status: DESIGN ONLY, nothing built. Waits for the coordinator's go once `machine
 
 - The alias entry declares `idempotent: true`; a re-run after a machine crash pushes with the same `originId` and queue answers `duplicate: true` (dedupe set, 7 days, survives restart).
 - Residual window (documented in push-protocol.md): a daemon killed between the WAL write and the id write forgets the id; a re-run then pushes twice. Closing it needs the id written atomically with the WAL record: queue work, listed as a prerequisite, not done.
-- OPEN, found while writing: machine catch-up applies EVERY decided entry from index 1 on a new or long-off node. (a) After 7 days the dedupe set has forgotten old ids, so a node that replays a log older than that pushes old events again; (b) a node joining late replays old events through its subscribers (actions run again). Needs a decision, mine to propose: the dedupe TTL must exceed the log's retention (the log has no compaction), and a replayed event is told from a live one (`MACHINE_LOG_AT` far from now: push it with a `replayed` marker, subscribers do not run). Not decided: product choice.
+- DECIDED (coordinator, QUEUE-26, built): replay rule. An entry whose `MACHINE_LOG_AT` is older than `replayMaxAge` (`distribute.yml`, default and maximum = dedupe TTL 7 d) is pushed with `replayed: true` (protocol 1.9.0): history and dedupe updated, no subscriber, audit line on stderr. Younger entries run normally, so a node that was off still fires. The age decides; `MACHINE_LOG_CATCHUP` is a hint quoted in the audit only. Spec: `docs/push-protocol.md` "Replay of an old event".
+- ACCEPTED for v1: the non-atomic window above stays, no storage change.
+- Apply-schema number (TO BUILD with the `distribute` action): every catalogue command carries a schema number; apply refuses an unknown one loudly (cause + fix: update queue on this node). Upgrade rule: a node is updated BEFORE any proposer emits a command of a higher number; a command of a lower number stays valid.
 
 ## 5. Size: 64 KiB vs 16 KiB
 
@@ -62,5 +64,6 @@ Status: DESIGN ONLY, nothing built. Waits for the coordinator's go once `machine
 
 ## 8. Decisions needed
 
-- Section 4 OPEN (replay of old events on catch-up).
+- Network-wide `distribute-allow` document: built by machine-owner (one admin-signed document per tool); `queue distribute manifest` prints its body (QUEUE-28).
+- Size: keep refusing a payload over 6000 B loudly.
 - ssh transport: not covered; machine's ssh model is not known to queue.
