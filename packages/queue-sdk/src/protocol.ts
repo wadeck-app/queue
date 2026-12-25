@@ -6,7 +6,7 @@ import { parseRange, parseVersion, satisfies, compareVersions } from './semver.j
 // included, so there is exactly one place that says what version is spoken.
 
 /** The protocol version this SDK speaks and the daemon of the same release implements. */
-export const PROTOCOL_VERSION = '1.8.0';
+export const PROTOCOL_VERSION = '1.9.0';
 /** Daemon protocol versions whose answers this SDK can read. */
 export const SDK_UNDERSTANDS = '^1.0.0';
 /** Client protocol versions the daemon accepts. While a MAJOR is deprecated, both stay listed (e.g. `^1.0.0 || ^2.0.0`). */
@@ -122,6 +122,14 @@ export const ORIGIN_ID_MIN_VERSION = '1.8.0';
 /** Whether a daemon that implements protocol `daemonProtocolVersion` runs an `originId` once. */
 export function daemonDedupesOrigin(daemonProtocolVersion: string): boolean {
   return satisfies(daemonProtocolVersion, `>=${ORIGIN_ID_MIN_VERSION}`);
+}
+
+/** The protocol version from which a push may carry `replayed: true` (an old entry of a replicated log: recorded in the history and its `originId` claimed, no subscriber runs); an older daemon ignores the field and RUNS the subscribers. */
+export const REPLAYED_MIN_VERSION = '1.9.0';
+
+/** Whether a daemon that implements protocol `daemonProtocolVersion` honours `replayed: true` (a caller that sends it to an older daemon would run the subscribers of an old event). */
+export function daemonHonoursReplayed(daemonProtocolVersion: string): boolean {
+  return satisfies(daemonProtocolVersion, `>=${REPLAYED_MIN_VERSION}`);
 }
 
 /** A daemon whose GET /version has no `queueProtocol` predates versioning and speaks the original contract. */

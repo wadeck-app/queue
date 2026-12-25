@@ -1,0 +1,23 @@
+// What `queue push --from-machine-log` pushes: the id of the replicated command as the origin id, and whether the entry is a replay.
+import { DistributeConfigError, loadDistributeConfig } from './distributeConfig.js';
+import { readMachineLogContext, replayVerdict } from './machineLogContext.js';
+
+export type MachineLogPush = { ok: true; originId: string; replayed: boolean; audit: string } | { ok: false; message: string };
+
+export function resolveMachineLogPush(env: NodeJS.ProcessEnv, configDir: string, nowMs: number): MachineLogPush {
+  const read = readMachineLogContext(env);
+  if (!read.ok) {
+    return read;
+  }
+  let config;
+  try {
+    config = loadDistributeConfig(configDir);
+  } catch (error) {
+    if (error instanceof DistributeConfigError) {
+      return { ok: false, message: error.message };
+    }
+    throw error;
+  }
+  const verdict = replayVerdict(read.context, nowMs, config.replayMaxAgeMs);
+  return { ok: true, originId: read.context.proposalId, replayed: verdict.replayed, audit: verdict.audit };
+}

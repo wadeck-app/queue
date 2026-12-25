@@ -1,6 +1,6 @@
 # Push protocol
 
-The wire contract between a client that pushes events (`@wadeck-app/queue-sdk`, `queue push`, any HTTP client) and the queue daemon. Current version: **1.8.0**.
+The wire contract between a client that pushes events (`@wadeck-app/queue-sdk`, `queue push`, any HTTP client) and the queue daemon. Current version: **1.9.0**.
 
 Use `@wadeck-app/queue-sdk` from Node. This page is the reference for the SDK's authors and for clients in other languages.
 
@@ -67,6 +67,7 @@ Headers: `Authorization: Bearer <token>`, `Content-Type: application/json`.
 | `timeout` | no | Milliseconds the whole `before*` event may take (default 30000). The subscribers run one after the other and share it: each gets what is left, and the chain aborts (naming the subscriber that did not run) once nothing is left. It does not replace the `timeout` of a subscriber in `subscribers.yml`, which applies to `on*` events |
 | `replayOf` | no | Id of the event this push replays |
 | `originId` | no | Since 1.8.0. The id the event had on the machine that first pushed it (at most 200 characters, no control character): set by whatever relays an event from another machine, with the same value on every copy. The daemon runs an origin id once, see [Exactly-once for a relayed event](#exactly-once-for-a-relayed-event). Refused (`rejected`) when unusable and on a `before*` event. A daemon older than 1.8.0 ignores it and runs every copy: check `queueProtocol.version` (`daemonDedupesOrigin`), or compare the `originId` of the answer with yours |
+| `replayed` | no | Since 1.9.0. Only `true` is accepted (anything else is `rejected`), and it needs an `originId` and a non-`before*` event. The event is recorded in the history (`replayed: true`, no subscriber matched) and its origin id is claimed, but nothing is written to the WAL and no subscriber runs: it is old history seen again, see [Replay](#replay-of-an-old-event). A daemon older than 1.9.0 ignores it and RUNS the subscribers: check `queueProtocol.version` (`daemonHonoursReplayed`) or the `replayed` of the answer |
 | `project` | no | Since 1.2.0. Id (8 hex characters) of the project of the project registry the event belongs to. The client resolves a name or an alias to the id (and sends a `cwd` inside that project). Absent, the daemon finds the project from `cwd`. A daemon older than 1.2.0 ignores the field, so check `queueProtocol.version` before relying on it |
 | `direction` | no | Since 1.4.0. Non-empty list of where the event propagates from its project: `to-parents` (the default when absent) = the project and its ancestors, root first; `to-children` = the project and its descendants, the own subscribers file of each (not the ancestors, not their other ancestors). Give both values to get both; the emitter's own subscribers fire in every case and each subscriber fires once. A subscriber of a descendant is dispatched under the descendant: its WAL, DLQ and event `meta.projectId` carry the descendant's id and `meta.emitterProjectId` the id of the project the event was emitted in; the history outcome and filtered records of that subscriber carry the same two fields, so `queue history --project <id>` (and the dashboard filter) finds the event under the emitter and under each descendant it ran in. An unknown value, an empty list, `to-children` on a `before*` event (synchronous, one answer) or on an event that belongs to no registered project are `rejected` with the reason; nothing is recorded. The history records a non-default `direction`, so `queue replay` propagates the same way. A daemon older than 1.4.0 ignores the field and fires the ancestors only, so check `queueProtocol.version` before relying on it |
 
@@ -170,10 +171,20 @@ The network that relays events between machines delivers at least once; the queu
 - An id older than 7 days is forgotten: a copy arriving later runs again.
 - A push without `originId` is never deduplicated.
 
+## Replay of an old event
+
+`queue push <event> --stdin --from-machine-log` is the entry point of `machine distribute` (the replicated log of machine): the command takes its origin id from `MACHINE_LOG_PROPOSAL_ID` and the age of the entry from `MACHINE_LOG_AT` (epoch seconds, set by the proposer), and refuses loudly when one is missing. Excludes `--origin-id`.
+
+- Entry older than `replayMaxAge` (`<configDir>/distribute.yml`, e.g. `3d`; default and maximum 7 days, the dedupe TTL): pushed with `replayed: true`. State (history, dedupe) is updated, no subscriber runs, an `[info]` line on stderr says why.
+- Younger: pushed like any event (a node that was off still fires its subscribers).
+- The age decides; `MACHINE_LOG_CATCHUP` is only quoted in the `[info]` line, it cannot tell "decided while off" from "history of a new node".
+- `MACHINE_LOG_AT` is the proposer's clock, not certified.
+
 ## History
 
 | Version | Change |
 |---|---|
+| 1.9.0 | Additive (MINOR): the optional `replayed: true` of a push and, in the `queued` answer, `replayed: true` (an old replicated event recorded without running any subscriber). A daemon older than 1.9.0 ignores the request field and runs the subscribers (`daemonHonoursReplayed`; `queue push` fails loudly in that case). Recorded in `packages/queue-sdk/contract/protocol-1.json` (the replay itself is tested in queue-core) |
 | 1.8.0 | Additive (MINOR): the optional `originId` of a push and, in the `queued` answer, `duplicate` and the echoed `originId` (exactly-once of a relayed event, 7 days, restart included). A daemon older than 1.8.0 ignores the request field and runs every copy (`daemonDedupesOrigin`). Recorded in `packages/queue-sdk/contract/protocol-1.json` (the duplicate itself is tested in queue-core) |
 | 1.7.0 | Additive (MINOR): `waiterCount` and `waiters` in the `queued` and `dispatched` answers of `push` (who was waiting for the event). No request change, no new command, `accepts` unchanged. A daemon older than 1.7.0 sends neither: check `queueProtocol.version` before relying on them (`daemonReportsWaiters`). Recorded in `packages/queue-sdk/contract/protocol-1.json` |
 | 1.6.0 | Additive (MINOR): two new `rejected` reasons on `push`, a missing `payload` (it was documented as required but never checked) and a payload over 1 MiB (`MAX_PUSH_PAYLOAD_BYTES`); the `timeout` of a `before*` event is one budget for the whole event, not per subscriber. No field is added or removed; a client that sends a payload under 1 MiB is unaffected. A daemon older than 1.6.0 accepts both: check `queueProtocol.version` before relying on it. Recorded in `packages/queue-sdk/contract/protocol-1.json` (a case with a `null` payload; the SDK cannot send the refused ones, they are tested in queue-core) |

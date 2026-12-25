@@ -88,5 +88,10 @@
     "name": "1.8.0: a push with an originId (the id of a relayed event on its first machine) is accepted and runs once; a second push of the same id is tested in queue-core",
     "request": { "event": "on.contract.origin", "payload": {}, "protocol": "1.8.0", "originId": "contract-origin-1" },
     "response": { "status": "queued", "eventId": "present", "waiterCount": 0, "waiters": [] }
+  },
+  {
+    "name": "1.9.0: a push with replayed: true (an old entry of a replicated log) is recorded and its originId claimed, no subscriber runs: subscriberCount 0",
+    "request": { "event": "on.contract.replayed", "payload": {}, "protocol": "1.9.0", "originId": "contract-replayed-1", "replayed": true },
+    "response": { "status": "queued", "eventId": "present", "waiterCount": 0, "waiters": [] }
   }
 ]

@@ -42,3 +42,12 @@ describe('pushMessage for a duplicate (protocol 1.8.0)', () => {
     });
   });
 });
+
+describe('pushMessage for a replay (protocol 1.9.0)', () => {
+  it('says the event was recorded and no subscriber ran', () => {
+    expect(pushMessage('onX', { status: 'queued', replayed: true, originId: 'o-1', eventId: 'e-1', subscriberCount: 0 })).toEqual({
+      stream: 'stdout',
+      text: '[ok] replayed - recorded as event e-1, no subscriber ran (origin id o-1)\n',
+    });
+  });
+});

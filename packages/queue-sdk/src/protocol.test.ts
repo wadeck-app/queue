@@ -19,13 +19,15 @@ import {
   WAITERS_MIN_VERSION,
   daemonReportsWaiters,
   daemonDedupesOrigin,
+  daemonHonoursReplayed,
+  REPLAYED_MIN_VERSION,
   ORIGIN_ID_MIN_VERSION,
 } from './protocol.js';
 import { satisfies } from './semver.js';
 
 describe('protocol constants', () => {
   it('start at 1.1.0 and are consistent with each other', () => {
-    expect(PROTOCOL_VERSION).toBe('1.8.0');
+    expect(PROTOCOL_VERSION).toBe('1.9.0');
     expect(satisfies(PROTOCOL_VERSION, DAEMON_ACCEPTS)).toBe(true);
     expect(satisfies(PROTOCOL_VERSION, SDK_UNDERSTANDS)).toBe(true);
   });
@@ -80,10 +82,10 @@ describe('negotiate (SDK side, before sending anything)', () => {
   });
 
   it('refuses a daemon that no longer accepts the SDK version (the SDK is too old)', () => {
-    const result = negotiate({ version: '1.5.0', accepts: '>=1.9.0 <2.0.0' });
+    const result = negotiate({ version: '1.5.0', accepts: '>=1.99.0 <2.0.0' });
     expect(result.ok).toBe(false);
     if (!result.ok) {
-      expect(result.reason).toContain('>=1.9.0 <2.0.0');
+      expect(result.reason).toContain('>=1.99.0 <2.0.0');
       expect(result.reason).toMatch(/update .*queue-sdk/i);
     }
   });
@@ -242,5 +244,19 @@ describe('daemonDedupesOrigin (originId and duplicate need protocol 1.8.0)', () 
     ['1.9.3', true],
   ])('a daemon speaking %s: %s', (version, expected) => {
     expect(daemonDedupesOrigin(version)).toBe(expected);
+  });
+});
+
+describe('daemonHonoursReplayed (replayed needs protocol 1.9.0)', () => {
+  it('the constant is 1.9.0', () => {
+    expect(REPLAYED_MIN_VERSION).toBe('1.9.0');
+  });
+
+  it.each([
+    ['1.8.0', false],
+    ['1.9.0', true],
+    ['1.10.2', true],
+  ])('a daemon speaking %s: %s', (version, expected) => {
+    expect(daemonHonoursReplayed(version)).toBe(expected);
   });
 });

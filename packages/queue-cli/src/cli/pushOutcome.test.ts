@@ -40,3 +40,20 @@ describe('pushFailure with an origin id (protocol 1.8.0: the exactly-once of a r
     expect(pushFailure({ status: 'queued' }, 'Event')).toBeNull();
   });
 });
+
+describe('pushFailure with a replay (protocol 1.9.0: an old entry of a replicated log runs no subscriber)', () => {
+  it('is fine when the daemon says it replayed', () => {
+    expect(pushFailure({ status: 'queued', originId: 'o-1', replayed: true }, 'Event', 'o-1', true)).toBeNull();
+  });
+
+  it('fails loudly when the daemon ignored `replayed` (it predates 1.9.0 and ran the subscribers of an old event)', () => {
+    const line = pushFailure({ status: 'queued', originId: 'o-1', subscriberCount: 2 }, 'Event', 'o-1', true);
+    expect(line).toContain('predates push protocol 1.9.0');
+    expect(line).toContain('subscribers');
+    expect(line).toContain('queue stop');
+  });
+
+  it('a duplicate of a replayed entry is fine (nothing ran)', () => {
+    expect(pushFailure({ status: 'queued', duplicate: true, originId: 'o-1', eventId: 'e-1' }, 'Event', 'o-1', true)).toBeNull();
+  });
+});

@@ -600,6 +600,19 @@ export function createQueueService(configDir: string, options: QueueServiceOptio
         return { status: 'rejected', reason: "a 'before*' event is dispatched synchronously and answers once: it cannot be relayed with an originId. Fix: use an 'on*' event; the event was not recorded" };
       }
     }
+    // A replay (protocol 1.9.0) records the event and claims its id, and runs no subscriber: without an id nothing would stop the next catch-up from recording it again
+    if (req.replayed !== undefined) {
+      if (req.replayed !== true) {
+        return { status: 'rejected', reason: `'replayed' must be true or absent, got ${JSON.stringify(req.replayed)}; the event was not recorded` };
+      }
+      if (typeof req.originId !== 'string') {
+        return { status: 'rejected', reason: "a replayed push needs an originId: it is the key that stops the same entry from being recorded again by the next catch-up. Fix: send the originId of the replicated entry; the event was not recorded" };
+      }
+      if (req.event.startsWith('before')) {
+        return { status: 'rejected', reason: "a 'before*' event answers synchronously to its caller: a replay has none. Fix: use an 'on*' event; the event was not recorded" };
+      }
+    }
+    const replayed = req.replayed === true;
     // An explicit project is checked before anything is recorded: a wrong id must not file the event under nothing, silently
     let explicit: ProjectLookup | undefined;
     if (req.project !== undefined) {
@@ -734,6 +747,8 @@ export function createQueueService(configDir: string, options: QueueServiceOptio
         return evaluation.matched;
       });
 
+      // A replay runs nothing: the subscribers that matched are not dispatched, and the history says so (matchedCount 0 and `replayed`)
+      const toRun = replayed ? [] : filtered;
       // Recorded even with zero subscribers so `queue history` surfaces events nobody listens to
       // A history that cannot be written must not fail the push before anything is recorded: it is said once per cause and the push goes on
       let recorded = false;
@@ -743,8 +758,9 @@ export function createQueueService(configDir: string, options: QueueServiceOptio
           event: req.event,
           project: envelope.meta.projectName,
           ...(envelope.meta.projectId !== undefined && { projectId: envelope.meta.projectId }),
-          matchedCount: filtered.length,
+          matchedCount: toRun.length,
           totalCount: subscribers.length,
+          ...(replayed && { replayed: true as const }),
           payload: req.payload,
           replayOf: req.replayOf,
           cwd: req.cwd,
@@ -767,7 +783,7 @@ export function createQueueService(configDir: string, options: QueueServiceOptio
 
       // Async (onXxx)
       const walEntries = new Map<string, WalEntry>();
-      for (const sub of filtered) {
+      for (const sub of toRun) {
         walEntries.set(sub.subscriberId, {
           id: crypto.randomUUID(),
           timestamp: new Date().toISOString(),
@@ -796,7 +812,7 @@ export function createQueueService(configDir: string, options: QueueServiceOptio
 
       // Fire and forget
       const groups = new Map<EventEnvelope, ResolvedSubscriber[]>();
-      for (const sub of filtered) {
+      for (const sub of toRun) {
         const groupEnvelope = envelopeFor(sub);
         groups.set(groupEnvelope, [...(groups.get(groupEnvelope) ?? []), sub]);
       }
@@ -806,7 +822,7 @@ export function createQueueService(configDir: string, options: QueueServiceOptio
         });
       }
 
-      return { status: 'queued', subscriberCount: filtered.length, ...waiting, ...(claimedOrigin !== undefined && { originId: claimedOrigin }), eventId: envelope.id };
+      return { status: 'queued', subscriberCount: toRun.length, ...(replayed && { replayed: true as const }), ...waiting, ...(claimedOrigin !== undefined && { originId: claimedOrigin }), eventId: envelope.id };
     } finally {
       if (claimedOrigin !== undefined) {
         originSeen.release(claimedOrigin);

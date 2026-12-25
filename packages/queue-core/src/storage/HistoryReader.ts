@@ -44,6 +44,8 @@ export interface HistoryEntry {
   direction?: string[];
   /** Set when an action subscriber emitted this event (machine-generated): the event and the subscriber that caused it. Absent for a pushed event. */
   causedBy?: CausedBy;
+  /** True when the push was a replay of an old entry of a replicated log (protocol 1.9.0): recorded, and no subscriber ran. Absent otherwise. */
+  replayed?: true;
 }
 
 /** The trigger record of an event as written to the history: the push itself. */
@@ -208,6 +210,7 @@ interface Accumulator {
   cwd?: string;
   direction?: string[];
   causedBy?: CausedBy;
+  replayed?: true;
   subscribers: HistorySubscriberOutcome[];
 }
 
@@ -514,6 +517,7 @@ export class HistoryReader {
       cwd: a.cwd,
       ...(a.direction !== undefined && { direction: a.direction }),
       ...(a.causedBy !== undefined && { causedBy: a.causedBy }),
+      ...(a.replayed === true && { replayed: true as const }),
     }));
   }
 
@@ -873,6 +877,9 @@ export class HistoryReader {
       entry.replayOf = record['replayOf'] as string | undefined;
       entry.cwd = record['cwd'] as string | undefined;
       entry.direction = record['direction'] as string[] | undefined;
+      if (record['replayed'] === true) {
+        entry.replayed = true;
+      }
       const causedBy = record['causedBy'];
       if (typeof causedBy === 'object' && causedBy !== null && typeof (causedBy as CausedBy).eventId === 'string' && typeof (causedBy as CausedBy).subscriberId === 'string') {
         entry.causedBy = { eventId: (causedBy as CausedBy).eventId, subscriberId: (causedBy as CausedBy).subscriberId };

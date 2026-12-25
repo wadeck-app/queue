@@ -19,6 +19,8 @@ export interface PushRequest {
   direction?: string[];
   /** Since 1.8.0: the id the event had on the machine that first pushed it; a second push with the same id is answered `queued` with `duplicate: true` and runs nothing. */
   originId?: string;
+  /** Since 1.9.0: true for an old entry of a replicated log applied by a node that did not see it live: the event is recorded and its `originId` claimed, no subscriber runs. Needs `originId`. */
+  replayed?: boolean;
 }
 
 export type PushStatus = 'dispatched' | 'queued' | 'aborted' | 'rejected';
@@ -33,6 +35,8 @@ export interface PushResponse {
   /** Since 1.7.0: the names of those waiters (at most 20; `waiterCount` is the real number). */
   waiters?: string[];
   eventId?: string;
+  /** Since 1.9.0, on `queued`: true when the push was a replay (recorded, no subscriber ran). */
+  replayed?: boolean;
   /** For `rejected`: the range of client protocol versions the daemon accepts. */
   supported?: string;
   warnings?: string[];
