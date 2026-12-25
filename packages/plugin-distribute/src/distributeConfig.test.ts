@@ -27,7 +27,7 @@ const DAY = 86_400_000;
 
 describe('loadDistributeConfig (distribute.yml of the config directory)', () => {
   it('without the file: replay limit = dedupe TTL minus one day, future tolerance 5 minutes', () => {
-    expect(loadDistributeConfig(dir)).toEqual({ replayMaxAgeMs: ORIGIN_SEEN_TTL_MS - DAY, futureToleranceMs: 5 * 60_000 });
+    expect(loadDistributeConfig(dir)).toEqual({ replayMaxAgeMs: ORIGIN_SEEN_TTL_MS - DAY, futureToleranceMs: 5 * 60_000, events: [] });
     expect(REPLAY_MAX_AGE_LIMIT_MS).toBe(6 * DAY);
   });
 
@@ -84,5 +84,15 @@ describe('loadDistributeConfig (distribute.yml of the config directory)', () => 
     expect(problem()).toContain('distribute.yml');
     write('replayMaxAge: [unclosed\n');
     expect(problem()).toContain('distribute.yml');
+  });
+
+  it('reads the events list, once each', () => {
+    write('events:\n  - on.a\n  - on.b\n  - on.a\n');
+    expect(loadDistributeConfig(dir).events).toEqual(['on.a', 'on.b']);
+  });
+
+  it.each(['events: on.a', 'events: [1]', 'events: [queue.dlq.added]', 'events: ["a b"]'])('%s is refused with a fix', (line) => {
+    write(`${line}\n`);
+    expect(problem()).toMatch(/events[\s\S]*Fix:/);
   });
 });

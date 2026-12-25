@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { aliasDefinition, applySchemaProblem, distributeEventProblem, distributeManifest, distributePayloadProblem, DistributeCommandError, pushCommandText, PUSH_ALLOW_ENTRY } from './distributeCommand.js';
+import { aliasDefinition, applySchemaProblem, distributeEventProblem, distributeManifest, distributePayloadProblem, DistributeCommandError, pushCommandText, pushAllowEntry } from './distributeCommand.js';
 
 describe('pushCommandText', () => {
   it('is the typed entry with the event name in place of the type', () => {
     expect(pushCommandText('on.thing.done')).toBe('<@queue> apply push on.thing.done --stdin --apply-schema 1 --cli-foreground');
-    expect(PUSH_ALLOW_ENTRY).toBe('<@queue> apply push <e:name(dot)> --stdin --apply-schema 1 --cli-foreground');
+    expect(pushAllowEntry('on.thing')).toBe('<@queue> apply push on.thing --stdin --apply-schema 1 --cli-foreground');
   });
 
   it.each(['', 'a b', 'a;b', 'queue.start', 'queue', `x${'y'.repeat(70)}`, 'a..b'])('refuses the event %j', (event) => {
@@ -35,11 +35,18 @@ describe('applySchemaProblem', () => {
 });
 
 describe('distributeManifest', () => {
-  it('is manifest v1 with the one push entry and its stdin rule', () => {
-    const manifest = distributeManifest();
+  it('is manifest v1 with one literal push entry per event and its stdin rule', () => {
+    const manifest = distributeManifest(['on.a', 'on.b']);
     expect(manifest.v).toBe(1);
-    expect(manifest.entries).toHaveLength(1);
-    expect(manifest.entries[0]).toMatchObject({ id: 'push', text: PUSH_ALLOW_ENTRY, stdin: { format: 'json', chars: ['utf8-text'] } });
+    expect(manifest.entries.map((entry) => entry.text)).toEqual([pushAllowEntry('on.a'), pushAllowEntry('on.b')]);
+    expect(manifest.entries[0]).toMatchObject({ id: 'push-on.a', stdin: { format: 'json', chars: ['utf8-text'] } });
+  });
+  it('refuses an empty list, naming the file key and the fix', () => {
+    expect(() => distributeManifest([])).toThrow(/events.*Fix:/s);
+  });
+  it('refuses a reserved or malformed name', () => {
+    expect(() => distributeManifest(['queue.dlq.added'])).toThrow(/reserved/);
+    expect(() => distributeManifest(['a b'])).toThrow(DistributeCommandError);
   });
 });
 

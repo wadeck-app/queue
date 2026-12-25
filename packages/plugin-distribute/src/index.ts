@@ -6,7 +6,7 @@ export type { DistributeConfig } from './distributeConfig.js';
 export { resolveMachineLogPush } from './machineLogPush.js';
 export type { MachineLogPush } from './machineLogPush.js';
 export {
-  ALIAS_NAME, APPLY_SCHEMA, SUPPORTED_APPLY_SCHEMAS, DISTRIBUTE_PAYLOAD_MAX_BYTES, DISTRIBUTE_EVENT_MAX_CHARS, DISTRIBUTE_STDIN_CHARS, PUSH_ALLOW_ENTRY,
+  ALIAS_NAME, APPLY_SCHEMA, SUPPORTED_APPLY_SCHEMAS, DISTRIBUTE_PAYLOAD_MAX_BYTES, DISTRIBUTE_EVENT_MAX_CHARS, DISTRIBUTE_STDIN_CHARS, pushAllowEntry,
   DistributeCommandError, distributeEventProblem, pushCommandText, distributePayloadProblem, applySchemaProblem, distributeManifest, aliasDefinition,
 } from './distributeCommand.js';
 export type { AliasDefinition, DistributeManifest, DistributeManifestEntry } from './distributeCommand.js';

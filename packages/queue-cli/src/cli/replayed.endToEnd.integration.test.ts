@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, beforeEach } from 'vitest';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createIsolatedCliEnv, type IsolatedCliEnv } from '../testing/isolatedCliEnv.js';
@@ -86,6 +86,11 @@ describe('queue push --origin-id --replayed (generic)', () => {
 });
 
 describe('queue plugin distribute apply push (the plugin that reads MACHINE_LOG_*)', () => {
+  beforeEach(() => {
+    iso ??= createIsolatedCliEnv();
+    writeFileSync(join(iso.configDir, 'distribute.yml'), 'events:\n  - on.thing.happened\n');
+  });
+
   it('a live entry runs the subscriber once; the same proposal id again is a duplicate', async () => {
     setupSubscriber();
     const first = apply(1, 30, 'prop-1');
@@ -129,7 +134,7 @@ describe('queue plugin distribute apply push (the plugin that reads MACHINE_LOG_
     expect(runCli(['plugin']).stdout).toContain('distribute');
     const manifest = runCli(['plugin', 'distribute', 'manifest']);
     expect(manifest.exitCode, manifest.stderr).toBe(0);
-    expect(JSON.parse(manifest.stdout).entries[0].text).toContain('--apply-schema 1');
+    expect(JSON.parse(manifest.stdout).entries[0].text).toBe('<@queue> apply push on.thing.happened --stdin --apply-schema 1 --cli-foreground');
     const alias = runCli(['plugin', 'distribute', 'alias', '--machine', 'test-node', '--allow-versioned-node']);
     expect(alias.exitCode, alias.stderr).toBe(0);
     expect(alias.stdout).toContain('machine admin cmd-alias set test-node queue "');

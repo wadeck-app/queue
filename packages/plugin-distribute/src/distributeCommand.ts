@@ -23,8 +23,8 @@ export class DistributeCommandError extends Error {}
 
 /** The flags every replicated push ends with. `--cli-foreground`: machine starts the command with pipes and the shim would discard stdin and output without it. */
 const PUSH_FLAGS = `--stdin --apply-schema ${APPLY_SCHEMA} --cli-foreground`;
-/** The allow entry of the replicated push (typed event name). */
-export const PUSH_ALLOW_ENTRY = `<@${ALIAS_NAME}> apply push <e:name(dot)> ${PUSH_FLAGS}`;
+/** The allow entry of the replicated push of ONE event: the name is literal (machine's templates cannot hold a literal prefix plus a typed name), so a name nobody listed is not allowed. */
+export const pushAllowEntry = (event: string): string => `<@${ALIAS_NAME}> apply push ${event} ${PUSH_FLAGS}`;
 
 /** Why `event` cannot be replicated, undefined when it can. */
 export function distributeEventProblem(event: unknown): string | undefined {
@@ -86,12 +86,21 @@ export interface DistributeManifest {
 }
 
 /** The allow entries of `distribute`, as the manifest v1 of `machine batch-allow`. It grants nothing: the admin signs the entries it picks. */
-export function distributeManifest(): DistributeManifest {
+export function distributeManifest(events: readonly string[]): DistributeManifest {
+  if (events.length === 0) {
+    throw new DistributeCommandError("no event is announced: distribute.yml has no 'events' list. Fix: write \"events:\" then one \"  - <event name>\" line per event this cluster announces, then run this again.");
+  }
+  for (const event of events) {
+    const problem = distributeEventProblem(event);
+    if (problem !== undefined) {
+      throw new DistributeCommandError(problem);
+    }
+  }
   return {
     v: 1,
     name: 'queue distribute',
     entries: [
-      { id: 'push', text: PUSH_ALLOW_ENTRY, why: 'queue distribute: push an event into the queue of every node, the payload on stdin', stdin: { format: 'json', chars: [DISTRIBUTE_STDIN_CHARS], max: '8k' } },
+      ...events.map((event) => ({ id: `push-${event}`, text: pushAllowEntry(event), why: `queue distribute: push the event ${event} into the queue of every node, the payload on stdin`, stdin: { format: 'json' as const, chars: [DISTRIBUTE_STDIN_CHARS], max: '8k' } })),
     ],
   };
 }

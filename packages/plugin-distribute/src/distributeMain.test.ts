@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { distributeMain } from './distributeMain.js';
@@ -36,10 +36,19 @@ const applyArgs = ['apply', 'push', 'on.thing', '--stdin', '--apply-schema', '1'
 
 describe('manifest', () => {
   it('prints only the JSON manifest on stdout', () => {
+    writeFileSync(join(dir, 'distribute.yml'), 'events:\n  - on.thing\n  - on.other\n');
     const result = run(['manifest']);
     expect(result.code).toBe(0);
     expect(result.err).toBe('');
-    expect(JSON.parse(result.out).entries[0].text).toBe('<@queue> apply push <e:name(dot)> --stdin --apply-schema 1 --cli-foreground');
+    expect(JSON.parse(result.out).entries.map((e: { text: string }) => e.text)).toEqual([
+      '<@queue> apply push on.thing --stdin --apply-schema 1 --cli-foreground',
+      '<@queue> apply push on.other --stdin --apply-schema 1 --cli-foreground',
+    ]);
+  });
+  it('fails without an events list, naming the fix', () => {
+    const result = run(['manifest']);
+    expect(result.code).toBe(1);
+    expect(result.err).toContain("'events'");
   });
   it('refuses an extra argument', () => expect(run(['manifest', 'x']).code).toBe(1));
 });
@@ -95,6 +104,14 @@ describe('alias', () => {
 });
 
 describe('apply push', () => {
+  beforeEach(() => writeFileSync(join(dir, 'distribute.yml'), 'events:\n  - on.thing\n'));
+  it('refuses an event this node does not list, naming the file and the fix', () => {
+    const result = run(['apply', 'push', 'on.other', '--stdin', '--apply-schema', '1'], { MACHINE_LOG_PROPOSAL_ID: 'p', MACHINE_LOG_AT: at(1000) });
+    expect(result.code).toBe(1);
+    expect(result.err).toContain("not in the 'events' list");
+    expect(result.err).toContain('on.thing');
+    expect(result.pushes).toEqual([]);
+  });
   it('a live entry: the proposal id is the origin id, no --replayed, nothing on stderr', () => {
     const result = run(applyArgs, { MACHINE_LOG_PROPOSAL_ID: 'prop-1', MACHINE_LOG_AT: at(60_000) });
     expect(result.code).toBe(0);

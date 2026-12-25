@@ -4,6 +4,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { load as yamlLoad } from 'js-yaml';
 import { ORIGIN_SEEN_TTL_MS } from '@wadeck-app/queue-core';
+import { distributeEventProblem } from './distributeCommand.js';
 
 export class DistributeConfigError extends Error {}
 
@@ -12,10 +13,12 @@ export interface DistributeConfig {
   replayMaxAgeMs: number;
   /** An entry dated further in the future than this is refused. */
   futureToleranceMs: number;
+  /** The event names this node announces or applies: one literal allow entry each. Any other name is refused. */
+  events: string[];
 }
 
 export const DISTRIBUTE_CONFIG_FILE = 'distribute.yml';
-const KNOWN_KEYS = ['replayMaxAge', 'futureTolerance'];
+const KNOWN_KEYS = ['replayMaxAge', 'futureTolerance', 'events'];
 const UNITS: Record<string, number> = { m: 60_000, h: 3_600_000, d: 86_400_000 };
 const DAY = UNITS['d']!;
 /**
@@ -50,9 +53,25 @@ function duration(file: string, key: string, raw: unknown, min: number, max: num
   return ms;
 }
 
+function eventList(file: string, raw: unknown): string[] {
+  if (raw === undefined) {
+    return [];
+  }
+  if (!Array.isArray(raw) || raw.some((name) => typeof name !== 'string')) {
+    return fail(file, `events is ${JSON.stringify(raw)}, a list of event names was expected.`, 'write "events:" then one "  - <event name>" line per announced event.');
+  }
+  for (const name of raw as string[]) {
+    const problem = distributeEventProblem(name);
+    if (problem !== undefined) {
+      return fail(file, `events: ${JSON.stringify(name)}: ${problem}`, 'rename or remove it.');
+    }
+  }
+  return [...new Set(raw as string[])];
+}
+
 export function loadDistributeConfig(configDir: string): DistributeConfig {
   const file = join(configDir, DISTRIBUTE_CONFIG_FILE);
-  const defaults: DistributeConfig = { replayMaxAgeMs: REPLAY_MAX_AGE_LIMIT_MS, futureToleranceMs: FUTURE_TOLERANCE_DEFAULT_MS };
+  const defaults: DistributeConfig = { replayMaxAgeMs: REPLAY_MAX_AGE_LIMIT_MS, futureToleranceMs: FUTURE_TOLERANCE_DEFAULT_MS, events: [] };
   if (!existsSync(file)) {
     return defaults;
   }
@@ -75,6 +94,7 @@ export function loadDistributeConfig(configDir: string): DistributeConfig {
     }
   }
   return {
+    events: eventList(file, record['events']),
     replayMaxAgeMs: record['replayMaxAge'] === undefined ? defaults.replayMaxAgeMs : duration(file, 'replayMaxAge', record['replayMaxAge'], REPLAY_MAX_AGE_FLOOR_MS, REPLAY_MAX_AGE_LIMIT_MS),
     futureToleranceMs: record['futureTolerance'] === undefined ? defaults.futureToleranceMs : duration(file, 'futureTolerance', record['futureTolerance'], FUTURE_TOLERANCE_FLOOR_MS, FUTURE_TOLERANCE_LIMIT_MS),
   };

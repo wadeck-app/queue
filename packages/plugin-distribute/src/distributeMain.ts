@@ -2,7 +2,9 @@
 // It is the only place that knows machine's log (MACHINE_LOG_*), the replay rule and the printers of what the admin applies; queue itself only offers its generic
 // `queue push <event> --stdin --origin-id <id> [--replayed]`, which `apply` calls.
 import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import { aliasDefinition, applySchemaProblem, DistributeCommandError, distributeEventProblem, distributeManifest } from './distributeCommand.js';
+import { DistributeConfigError, loadDistributeConfig } from './distributeConfig.js';
 import { launcherPath, launcherProblem, writeLauncher } from './launcher.js';
 import { resolveMachineLogPush } from './machineLogPush.js';
 
@@ -60,8 +62,15 @@ export function distributeMain(args: string[], deps: MainDeps): number {
     if (tail.length > 0) {
       return fail(`unexpected argument '${tail[0]}'.\n${USAGE}`);
     }
-    out(`${JSON.stringify(distributeManifest(), null, 2)}\n`);
-    return 0;
+    try {
+      out(`${JSON.stringify(distributeManifest(loadDistributeConfig(configDir).events), null, 2)}\n`);
+      return 0;
+    } catch (error) {
+      if (error instanceof DistributeConfigError || error instanceof DistributeCommandError) {
+        return fail(error.message);
+      }
+      throw error;
+    }
   }
 
   if (sub === 'launcher' || sub === 'post-update') {
@@ -159,6 +168,18 @@ function apply(tail: string[], deps: MainDeps, configDir: string, fail: (message
   const eventProblem = distributeEventProblem(event);
   if (eventProblem !== undefined) {
     return fail(eventProblem);
+  }
+  let announced: string[];
+  try {
+    announced = loadDistributeConfig(configDir).events;
+  } catch (error) {
+    if (error instanceof DistributeConfigError) {
+      return fail(error.message);
+    }
+    throw error;
+  }
+  if (!announced.includes(event)) {
+    return fail(`the event ${JSON.stringify(event)} is not in the 'events' list of ${join(configDir, 'distribute.yml')} on this node (listed: ${announced.length === 0 ? 'none' : announced.join(', ')}). Fix: add it to that list on this node, or stop proposing it. The command stays in the log.`);
   }
   const bundle = deps.env['QUEUE_CLI_BUNDLE'];
   if (bundle === undefined || bundle === '') {

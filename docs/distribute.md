@@ -27,6 +27,7 @@
 |---|---|---|---|
 | `replayMaxAge` | 6d | 1h to 6d | Max = dedupe TTL (7d) minus 1 day: the memory runs from the moment this node claimed the id, the age from the proposer's date, so a proposer clock ahead by up to a day must not open a gap. Min 1h: a proposer clock a little behind must not turn live entries into replays |
 | `futureTolerance` | 5m | 1m to 1h | A far-future date would stay "live" and run again after the dedupe memory forgot it |
+| `events` | none | list of event names | The announced events. `manifest` prints ONE literal allow entry per name (machine's templates cannot hold a literal prefix plus a typed name, so there is no typed-name entry); `apply push` refuses any name not listed on this node, loudly (the command stays in the log). Empty or absent: `manifest` fails with the fix |
 
 **Apply schema.** The number is part of the signed command text. A new format is a new number, a new entry, a new signature. Upgrade rule: update queue on EVERY node before any proposer emits a higher number; a lower one stays valid while this queue knows it.
 
