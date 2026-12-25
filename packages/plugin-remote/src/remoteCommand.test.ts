@@ -131,6 +131,6 @@ describe('remoteManifest', () => {
   });
 
   it('the pipeline names the peer and carries the paths', () => {
-    expect(manifestPipeline('box', ['payload.x'])).toBe('queue remote manifest --when payload.x --cli-foreground | machine batch-allow box --manifest -');
+    expect(manifestPipeline('box', ['payload.x'])).toBe('queue plugin remote manifest --when payload.x --cli-foreground | machine batch-allow box --manifest -');
   });
 });

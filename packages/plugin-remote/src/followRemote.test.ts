@@ -101,7 +101,7 @@ describe('followRemote', () => {
       const message = (result as { message: string }).message;
       expect(message).toContain('machine admin allow box -- queue wait <e:name(dot)> --when payload.taskId=<v:name(dot)> --since <d:duration(1,31536000)> --timeout');
       expect(message).toContain('--after-id <a:uuid>');
-      expect(message).toContain('queue remote manifest --when payload.taskId --cli-foreground | machine batch-allow box --manifest -');
+      expect(message).toContain('queue plugin remote manifest --when payload.taskId --cli-foreground | machine batch-allow box --manifest -');
       // Entries signed for one shell do not cover a run in another: the refusal says where the shell comes from and how to set it
       expect(message).toContain("machine peer connect box --shell sh|bash|ps|cmd");
       // Refused at once first, then once more as a request held for the admin of the peer (which refuses again here): never a third time

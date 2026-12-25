@@ -168,7 +168,7 @@ export function remoteManifest(whenPaths: readonly string[] = []): RemoteManifes
 /** The command line that sends the manifest of this queue to the admin of `peer` as ONE request. */
 export function manifestPipeline(peer: string, whenPaths: readonly string[] = []): string {
   const whens = [...new Set(whenPaths)].map((path) => ` --when ${path}`).join('');
-  return `queue remote manifest${whens} --cli-foreground | machine batch-allow ${peer} --manifest -`;
+  return `queue plugin remote manifest${whens} --cli-foreground | machine batch-allow ${peer} --manifest -`;
 }
 
 /** The `--since` text of a window given in seconds: seconds up to what machine's duration type spells with 6 digits, then whole minutes (a 30-day window is `43200m`). */

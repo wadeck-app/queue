@@ -1,14 +1,14 @@
 import { describe, it, expect } from 'vitest';
-import { remoteCommand } from './remoteManifestCli.js';
+import { remoteMain } from './remoteMain.js';
 
 function run(args: string[]): { code: number; out: string; err: string } {
   let out = '';
   let err = '';
-  const code = remoteCommand(args, { io: { stdout: { write: (text) => (out += text) }, stderr: { write: (text) => (err += text) } } });
+  const code = remoteMain(args, { io: { stdout: { write: (text) => (out += text) }, stderr: { write: (text) => (err += text) } } });
   return { code, out, err };
 }
 
-describe('queue remote manifest', () => {
+describe('queue plugin remote manifest', () => {
   it('prints one JSON manifest v1 and nothing else', () => {
     const { code, out, err } = run(['manifest']);
     expect(code).toBe(0);
@@ -28,7 +28,6 @@ describe('queue remote manifest', () => {
     [['manifest', '--when', 'taskId'], '--when needs a payload path'],
     [['manifest', '--json'], "unexpected argument '--json'"],
     [['bogus'], 'Unknown remote subcommand: bogus'],
-    [[], 'Unknown remote subcommand: (none)'],
   ])('%j is refused with the reason, nothing on stdout', (args, reason) => {
     const { code, out, err } = run(args);
     expect(code).toBe(1);

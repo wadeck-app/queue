@@ -160,3 +160,16 @@ describe('queue plugin distribute apply push (the plugin that reads MACHINE_LOG_
     expect(result.stderr).toContain('distribute');
   });
 });
+
+describe('queue plugin remote (the plugin that knows machine batch-allow)', () => {
+  it('is listed, prints the manifest, refuses a bad --when with the reason, and queue itself has no remote command', () => {
+    expect(runCli(['plugin']).stdout).toContain('remote');
+    const manifest = runCli(['plugin', 'remote', 'manifest', '--when', 'payload.taskId']);
+    expect(manifest.exitCode, manifest.stderr).toBe(0);
+    expect((JSON.parse(manifest.stdout) as { v: number }).v).toBe(1);
+    const bad = runCli(['plugin', 'remote', 'manifest', '--when', 'taskId']);
+    expect(bad.exitCode).toBe(1);
+    expect(bad.stderr).toContain('--when needs a payload path');
+    expect(runCli(['remote', 'manifest']).exitCode).toBe(1);
+  });
+});

@@ -48,10 +48,10 @@ Same output and exit codes as a local wait (0 matched, 2 timeout, 4 usage; 1 for
 The whole set goes in ONE request with `machine batch-allow` (machine >= 2026.12.6-321 on both machines); the refusal prints this line:
 
 ```
-queue remote manifest [--when payload.taskId]... --cli-foreground | machine batch-allow <peer> --manifest -
+queue plugin remote manifest [--when payload.taskId]... --cli-foreground | machine batch-allow <peer> --manifest -
 ```
 
-`queue remote manifest` prints one JSON manifest v1 (the push entry with its stdin rule, the two wait entries for the `--when` paths given) and nothing else; it runs nothing and grants nothing. Add `--check` to the machine command to validate it offline. The admin of the peer lists the set with `machine requests <peer>` and signs the entries it picks with `machine admin allow-set <peer> <set-id> --all-entries`. The same entries, one by one:
+`queue plugin remote manifest` prints one JSON manifest v1 (the push entry with its stdin rule, the two wait entries for the `--when` paths given) and nothing else; it runs nothing and grants nothing. Add `--check` to the machine command to validate it offline. The admin of the peer lists the set with `machine requests <peer>` and signs the entries it picks with `machine admin allow-set <peer> <set-id> --all-entries`. The same entries, one by one:
 
 ```
 machine admin allow <peer> --stdin json --stdin-max 64k --stdin-chars utf8-text -- queue push <e:name(dot)> --stdin --cli-foreground

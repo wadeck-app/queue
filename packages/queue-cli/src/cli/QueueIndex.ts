@@ -20,7 +20,6 @@ import { exitCodesHelp } from './exitCodes.js';
 import { pinRelay } from '@wadeck-app/queue-relay-client/dist/onDemand.js';
 import { queueWaitCommand, WAIT_HELP } from './waitCli.js';
 import { waitersCommand, waitingNowSection, WAITERS_HELP } from './waitersCli.js';
-import { remoteCommand, REMOTE_HELP } from './remoteManifestCli.js';
 import { pluginCommand, PLUGIN_HELP } from './pluginCli.js';
 import { eventsCommand, EVENTS_HELP } from './eventsCli.js';
 import { DaemonCommandNotFoundError } from '@wadeck-app/singleton-daemon-kit';
@@ -174,7 +173,6 @@ Usage:
   queue events register --source <s> --file <events.json> [--json]   Declare the events of a program that does not use the Node SDK
   queue wait ci [<sha>] [--workflow <name>] [--since <d>] [--timeout <d>] [--name <who>.<what>] [--json]   Block until the GitHub CI of a commit is done
   queue waiters [--history] [--since <duration>] [--name <glob>] [--outcome <outcome>] [--limit <N>] [--json]   Who is waiting right now (every queue wait is listed, and counted by queue push); --history: who waited, for what, from when to when, how it ended (see 'queue waiters --help')
-  queue remote manifest [--when payload.<field>]...   The commands queue runs on a peer (remote action, wait --remote) as one JSON manifest for 'machine batch-allow <peer> --manifest -' (see 'queue remote --help')
   queue plugin <name> [args...]   Runs the command line of a plugin shipped with this install (see 'queue plugin --help')
   queue status [--project <name|alias|id>] [--json]   --project filters on the flag only: QUEUE_PROJECT does not narrow a view
   queue list-subscribers [event] [--json]
@@ -264,8 +262,6 @@ export function commandHelp(command: string, rest: readonly string[]): string | 
       return WAIT_HELP;
     case 'waiters':
       return WAITERS_HELP;
-    case 'remote':
-      return REMOTE_HELP;
     case 'plugin':
       return PLUGIN_HELP;
     case 'events':
@@ -1453,10 +1449,6 @@ async function main(): Promise<void> {
 
   if (command === 'wait') {
     process.exit(await queueWaitCommand(configDir, rest, () => startRelayFromCli(configDir)));
-  }
-
-  if (command === 'remote') {
-    process.exit(remoteCommand(rest, { io: { stdout: process.stdout, stderr: process.stderr } }));
   }
 
   if (command === 'plugin') {

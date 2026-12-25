@@ -91,19 +91,21 @@ await Promise.all([
     external: [],
     supported: { 'top-level-await': false },
   }),
-  build({
-    // Plugin programs, started by `queue plugin <name>` (plugins/<name>.cjs): each is its own entry point, queue knows nothing of what it does
-    entryPoints: [join(rootDir, '../plugin-distribute/src/entry.ts')],
-    bundle: true,
-    format: 'cjs',
-    platform: 'node',
-    target: 'node24',
-    outfile: join(bundleOutDir, 'plugins', 'distribute.cjs'),
-    banner: sharedBanner,
-    define: sharedDefine,
-    external: [],
-    supported: { 'top-level-await': false },
-  }),
+  ...['distribute', 'remote'].map((plugin) =>
+    build({
+      // Plugin programs, started by `queue plugin <name>` (plugins/<name>.cjs): each is its own entry point, queue knows nothing of what it does
+      entryPoints: [join(rootDir, `../plugin-${plugin}/src/entry.ts`)],
+      bundle: true,
+      format: 'cjs',
+      platform: 'node',
+      target: 'node24',
+      outfile: join(bundleOutDir, 'plugins', `${plugin}.cjs`),
+      banner: sharedBanner,
+      define: sharedDefine,
+      external: [],
+      supported: { 'top-level-await': false },
+    }),
+  ),
 ]);
 
 // The app-module is built by its own package: `npm run bundle` there runs `app-core-cli package` (backend bundle with
