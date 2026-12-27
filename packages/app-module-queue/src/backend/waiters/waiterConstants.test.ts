@@ -16,7 +16,7 @@ describe('constants shared with queue-core', () => {
       const NOW = Date.now();
       registerFixtureWait(configDir, { name: 'edge.ok', at: NOW - WAITER_STALE_AFTER_MS });
       registerFixtureWait(configDir, { name: 'edge.late', at: NOW - WAITER_STALE_AFTER_MS - 1 });
-      const byName = new Map(getWaiters(configDir, { now: () => NOW, isAlive: () => true }).waiters.map((w) => [w.name, w.stale]));
+      const byName = new Map(getWaiters(configDir, { now: () => NOW, isAlive: () => true, clock: () => 0 }).waiters.map((w) => [w.name, w.stale]));
       expect(byName.get('edge.ok')).toBe(false);
       expect(byName.get('edge.late')).toBe(true);
     } finally {

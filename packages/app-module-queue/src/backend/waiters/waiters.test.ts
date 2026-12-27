@@ -20,7 +20,8 @@ afterEach(() => {
 });
 
 const get = (overrides: { now?: number; isAlive?: (pid: number) => boolean } = {}) =>
-  getWaiters(configDir, { now: () => overrides.now ?? NOW, isAlive: overrides.isAlive ?? (() => true) });
+  // A frozen monotonic clock: the time box of the scan never decides a test, whatever the load of the machine
+  getWaiters(configDir, { now: () => overrides.now ?? NOW, isAlive: overrides.isAlive ?? (() => true), clock: () => 0 });
 
 /** Rewrites one field of a waiter file (a record another process could have written) and keeps its heartbeat time. */
 function editFile(name: string, edit: (record: Record<string, unknown>) => void): void {

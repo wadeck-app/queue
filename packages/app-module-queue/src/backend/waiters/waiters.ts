@@ -4,6 +4,8 @@ export interface WaitersDeps {
   now?: () => number;
   isAlive?: (pid: number) => boolean;
   fs?: WaiterRegistryDeps['fs'];
+  /** Monotonic clock of the scan time box (tests freeze it so the load of the machine never decides). Default: the real one. */
+  clock?: () => number;
 }
 
 // Names, filters, labels and paths come from files another process wrote: no control character may reach the page (or a terminal that copies from it)
@@ -109,7 +111,7 @@ export function warningsOf(problems: readonly string[]): string | undefined {
  */
 export function getWaiters(configDir: string, deps: WaitersDeps = {}): WaitersAnswer {
   const now = deps.now ?? Date.now;
-  const scanned = listLiveWaiters(configDir, { now, ...(deps.isAlive !== undefined && { isAlive: deps.isAlive }), ...(deps.fs !== undefined && { fs: deps.fs }) });
+  const scanned = listLiveWaiters(configDir, { now, ...(deps.isAlive !== undefined && { isAlive: deps.isAlive }), ...(deps.fs !== undefined && { fs: deps.fs }), ...(deps.clock !== undefined && { clock: deps.clock }) });
   if (scanned.unreadable !== undefined) {
     throw new Error(scanned.unreadable);
   }
