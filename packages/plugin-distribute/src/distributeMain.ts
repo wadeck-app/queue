@@ -2,10 +2,10 @@
 // It is the only place that knows machine's log (MACHINE_LOG_*), the replay rule and the printers of what the admin applies; queue itself only offers its generic
 // `queue push <event> --stdin --origin-id <id> [--replayed]`, which `apply` calls.
 import { join } from 'node:path';
-import { aliasDefinition, aliasMismatch, applySchemaProblem, DistributeCommandError, SUPPORTED_APPLY_SCHEMAS, distributeEventProblem, distributeManifest, distributePayloadProblem } from './distributeCommand.js';
-import { DistributeConfigError, loadDistributeConfig } from './distributeConfig.js';
-import { missedText, type MissedRow } from './missed.js';
-import { resolveMachineLogPush } from './machineLogPush.js';
+import { aliasDefinition, aliasMismatch, applySchemaProblem, DistributeCommandError, SUPPORTED_APPLY_SCHEMAS, distributeEventProblem, distributeManifest, distributePayloadProblem } from './command/distributeCommand.js';
+import { DistributeConfigError, loadDistributeConfig } from './command/distributeConfig.js';
+import { missedText, type MissedRow } from './command/missed.js';
+import { resolveMachineLogPush } from './apply/machineLogPush.js';
 
 export interface MainDeps {
   env: NodeJS.ProcessEnv;

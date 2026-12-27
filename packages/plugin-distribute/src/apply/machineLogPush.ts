@@ -1,5 +1,5 @@
 // What `queue push --from-machine-log` pushes: the id of the replicated command as the origin id, and whether the entry is a replay.
-import { DistributeConfigError, loadDistributeConfig } from './distributeConfig.js';
+import { DistributeConfigError, loadDistributeConfig } from '../command/distributeConfig.js';
 import { readMachineLogContext, replayVerdict } from './machineLogContext.js';
 
 export type MachineLogPush = { ok: true; originId: string; replayed: boolean; audit: string } | { ok: false; message: string };

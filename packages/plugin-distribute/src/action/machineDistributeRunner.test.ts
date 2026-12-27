@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { EventEmitter } from 'node:events';
 import { createMachineDistributeRunner, distributeArgs, launchOf, proposalIdOf, type RunningProcess, type SpawnFn } from './machineDistributeRunner.js';
-import { pushCommandText } from './distributeCommand.js';
+import { pushCommandText } from '../command/distributeCommand.js';
 
 interface Fake { child: RunningProcess; stdinText: () => string; finish: (code: number | null, out?: string, err?: string) => void; killed: () => boolean; emitter: EventEmitter }
 

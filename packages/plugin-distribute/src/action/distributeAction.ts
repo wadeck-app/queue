@@ -2,7 +2,7 @@ import {
   ActionTemplateError, EventRefError, getErrorMessage, isRecord, payloadTemplateProblem, renderPayload, reservedEventProblem,
   type ActionConfig, type ActionContext, type ActionPlugin, type ActionResult, type EventEnvelope,
 } from '@wadeck-app/queue-core';
-import { DistributeCommandError, distributeEventProblem, distributePayloadProblem, pushCommandText } from './distributeCommand.js';
+import { DistributeCommandError, distributeEventProblem, distributePayloadProblem, pushCommandText } from '../command/distributeCommand.js';
 import type { DistributeRunner } from './distributeRunner.js';
 
 const ALLOWED_KEYS = ['event', 'payload'];
