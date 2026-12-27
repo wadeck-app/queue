@@ -38,8 +38,9 @@ function put(record: WaiterRecord, ageMs = 0): string {
   return path;
 }
 
+// A frozen monotonic clock by default: the time box of the scan never decides a test, whatever the load (the time box has its own tests in WaiterScan.test.ts)
 function service(options: QueueServiceOptions = {}): ReturnType<typeof createQueueService> {
-  return createQueueService(configDir, { waiters: { isAlive: () => true }, ...options });
+  return createQueueService(configDir, { ...options, waiters: { isAlive: () => true, clock: () => 0, ...options.waiters } });
 }
 
 const push = (svc: ReturnType<typeof createQueueService>, body: Record<string, unknown> = {}) => svc.commands.push({ event: 'onThing', cwd: projectDir, payload: { a: 1 }, ...body } as never);
@@ -186,8 +187,7 @@ describe('order and failure', () => {
     for (let i = 0; i < MAX_WAITER_FILES + 1; i++) {
       put(waiter(`w.${String(i).padStart(3, '0')}`));
     }
-    // The file cap is what is tested here: a long time box keeps a slow disk from stopping the scan earlier (the time box has its own test)
-    const svc = service({ waiters: { isAlive: () => true, timeBoxMs: 60_000 } });
+    const svc = service();
     const said = vi.spyOn(svc.eventLogger, 'logDiagnostic');
     const answer = await push(svc);
     expect(answer.waiterCount).toBe(MAX_WAITER_FILES);
