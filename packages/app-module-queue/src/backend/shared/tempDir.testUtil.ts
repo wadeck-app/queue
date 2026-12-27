@@ -1,3 +1,4 @@
+import { getErrorMessage } from '@wadeck-app/queue-core';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -22,7 +23,7 @@ export function removeTempDir(...dirs: string[]): void {
     try {
       rmSync(dir, { recursive: true, force: true });
     } catch (err) {
-      process.stderr.write(`[warn] removing ${dir} failed once, retrying for up to 6 s: ${err instanceof Error ? (err.stack ?? err.message) : String(err)}\n`);
+      process.stderr.write(`[warn] removing ${dir} failed once, retrying for up to 6 s: ${err instanceof Error ? (err.stack ?? getErrorMessage(err)) : String(err)}\n`);
       rmSync(dir, { recursive: true, force: true, maxRetries: 30, retryDelay: 200 });
     }
   }
