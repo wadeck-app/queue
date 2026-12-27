@@ -247,3 +247,16 @@ describe('orphans, ties with the history page and large histories', () => {
     expect(related.items).toHaveLength(RELATED_ITEMS_LIMIT);
   });
 });
+
+describe('getRelatedForProject: the kept result follows the history files', () => {
+  it('shows a record added to the day file after a first answer, and answers the same twice when nothing changed', async () => {
+    const id = await registerApp();
+    writeHistory('2026-10-31', [trigger('ev-1', '2026-10-31T10:00:00.000Z', { projectId: id })]);
+    const first = getRelatedForProject(configDir, registryDir, id, NOW);
+    expect(first.items).toHaveLength(1);
+    expect(getRelatedForProject(configDir, registryDir, id, NOW)).toEqual(first);
+
+    writeHistory('2026-10-31', [trigger('ev-1', '2026-10-31T10:00:00.000Z', { projectId: id }), trigger('ev-2', '2026-10-31T11:00:00.000Z', { projectId: id })]);
+    expect(getRelatedForProject(configDir, registryDir, id, NOW).items).toHaveLength(2);
+  });
+});

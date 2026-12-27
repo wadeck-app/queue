@@ -1,3 +1,4 @@
+import { readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { findProjectIncludingDeleted } from '@wadeck-app/project-sdk';
 import { HistoryReader, listDlqEntries, listInFlightEntries } from '@wadeck-app/queue-core';
@@ -10,6 +11,46 @@ export const RELATED_ITEMS_LIMIT = 10;
 
 /** What the count of the card means: the dispatches that still need attention (in flight, or given up in the dead-letter queue). */
 export const RELATED_COUNT_LABEL = 'pending or in the dead-letter queue';
+
+// The project module gives this route 2 s. A scan of the day files takes about a second on a busy history (tens of MB), so the result is kept
+// until a day file changes (name, size or modification time): a page refreshed with nothing pushed in between costs nothing.
+const CACHE_MAX_PROJECTS = 50;
+const newestCache = new Map<string, { signature: string; entries: HistoryEntry[] }>();
+
+function historySignature(historyDir: string): string {
+  let names: string[];
+  try {
+    names = readdirSync(historyDir).filter((name) => name.endsWith('.ndjson')).sort();
+  } catch {
+    // No history folder yet: the reader answers with no entry, and the signature is empty
+    return '';
+  }
+  return names
+    .map((name) => {
+      const stat = statSync(join(historyDir, name), { throwIfNoEntry: false });
+      return stat === undefined ? name : `${name}:${stat.size}:${stat.mtimeMs}`;
+    })
+    .join('|');
+}
+
+function newestEntriesOf(historyDir: string, projectId: string): HistoryEntry[] {
+  const signature = historySignature(historyDir);
+  const key = `${historyDir}|${projectId}`;
+  const cached = newestCache.get(key);
+  if (cached !== undefined && cached.signature === signature) {
+    return cached.entries;
+  }
+  // Newest first; the event id breaks a tie so that the same files always give the same card
+  const entries = new HistoryReader(historyDir)
+    .readProject(projectId)
+    .sort((a, b) => b.ts.localeCompare(a.ts) || b.eventId.localeCompare(a.eventId))
+    .slice(0, RELATED_ITEMS_LIMIT);
+  if (newestCache.size >= CACHE_MAX_PROJECTS) {
+    newestCache.clear();
+  }
+  newestCache.set(key, { signature, entries });
+  return entries;
+}
 
 /** How many subscriber ids a subtitle names before it says `+N`. */
 const SUBSCRIBER_IDS_SHOWN = 2;
@@ -52,11 +93,7 @@ export function getRelatedForProject(configDir: string, registryDir: string, pro
   const inFlight = listInFlightEntries(configDir).filter((entry) => entry.meta.projectId === id).length;
   const given = listDlqEntries(configDir).filter((entry) => entry.meta.projectId === id).length;
 
-  // Newest first; the event id breaks a tie so that the same files always give the same card
-  const entries = new HistoryReader(join(configDir, 'history'))
-    .readProject(id)
-    .sort((a, b) => b.ts.localeCompare(a.ts) || b.eventId.localeCompare(a.eventId))
-    .slice(0, RELATED_ITEMS_LIMIT);
+  const entries = newestEntriesOf(join(configDir, 'history'), id);
 
   const projectParam = `project=${encodeURIComponent(id)}`;
   const items: RelatedItem[] = entries.map((entry) => ({

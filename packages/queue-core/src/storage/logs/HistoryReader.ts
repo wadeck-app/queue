@@ -484,14 +484,21 @@ export class HistoryReader {
     const acc = new Map<string, Accumulator>();
     if (candidates.size > 0) {
       for (const { file, bytes } of files) {
-        for (const line of bytes.toString('utf-8').split('\n')) {
-          const body = EVENT_ID_KEY.exec(line.slice(0, KEY_SEARCH_CHARS))?.[1];
+        // Line by line on the bytes: only the start of each line is decoded (a record can be several KB, a day file tens of MB: decoding
+        // and splitting them whole took ~1 s for 77 MB), the whole line only when its event is a candidate
+        for (let start = 0; start < bytes.length; ) {
+          const found = bytes.indexOf(10, start);
+          const end = found === -1 ? bytes.length : found;
+          // 4 bytes per character at most, so the first KEY_SEARCH_CHARS characters are all inside the decoded head
+          const head = bytes.toString('utf-8', start, Math.min(end, start + KEY_SEARCH_CHARS * 4)).slice(0, KEY_SEARCH_CHARS);
+          const body = EVENT_ID_KEY.exec(head)?.[1];
           if (body !== undefined && candidates.has(unescapeJson(body))) {
-            const record = parseRecordLine(tally, file, line);
+            const record = parseRecordLine(tally, file, bytes.toString('utf-8', start, end));
             if (record !== undefined) {
               this.applyRecord(acc, record);
             }
           }
+          start = end + 1;
         }
       }
     }
