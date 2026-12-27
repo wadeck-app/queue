@@ -44,7 +44,8 @@ describe('manifest.json (source manifest of the app-core-cli layout)', () => {
 
   it('references every view file of src/dsl-views: a view nobody lists is never shown', () => {
     const listed = manifest.extensionPoints.map((point) => point.view.value.replace('./src/dsl-views/', '')).sort();
-    const present = readdirSync(join(packageDir, 'src/dsl-views')).sort();
+    // Only the views: the folder also holds its README.md
+    const present = readdirSync(join(packageDir, 'src/dsl-views')).filter((name) => /\.ya?ml$/.test(name)).sort();
     expect(listed).toEqual(present);
   });
 
