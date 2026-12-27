@@ -8,8 +8,8 @@ Where things are. Every folder under `packages/*/src` has a README with one line
 |---|---|
 | Push protocol constants, SDK for other programs | `packages/queue-sdk/src` (`protocol.ts`, `publish/`, `daemon/`); rules in `docs/push-protocol.md` |
 | `subscribers.yml` loading, config dir | `packages/queue-core/src/config` |
-| WAL, DLQ, history, logs | `packages/queue-core/src/storage-{queues,logs,files}` |
-| Delivery to subscribers (cli, http), retry | `packages/queue-core/src/dispatch-*` |
+| WAL, DLQ, history, logs | `packages/queue-core/src/storage/{queues,logs,files}` |
+| Delivery to subscribers (cli, http), retry | `packages/queue-core/src/dispatch/*` |
 | Action plugins, `emit`, hop cap | `packages/queue-core/src/actions` |
 | Daemon service, RPC contract | `packages/queue-core/src/daemon` |
 | Event catalog | `packages/queue-core/src/catalog` |

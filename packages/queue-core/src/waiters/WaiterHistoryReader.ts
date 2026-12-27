@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import { parseLogDay } from '../storage-logs/LogRetention.js';
+import { parseLogDay } from '../storage/logs/LogRetention.js';
 import { waiterHistoryDir, waitersDir, type WaiterOutcome } from './WaiterHistory.js';
 import { defaultWaiterFs, errorCode, errorText, type WaiterFs } from './WaiterLiveness.js';
 import { listLiveWaiters } from './WaiterScan.js';

@@ -5,6 +5,52 @@
   "private": true,
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
+  "imports": {
+    "#actions/*.js": {
+      "source": "./src/actions/*.ts",
+      "default": "./dist/actions/*.js"
+    },
+    "#catalog/*.js": {
+      "source": "./src/catalog/*.ts",
+      "default": "./dist/catalog/*.js"
+    },
+    "#config/*.js": {
+      "source": "./src/config/*.ts",
+      "default": "./dist/config/*.js"
+    },
+    "#daemon/*.js": {
+      "source": "./src/daemon/*.ts",
+      "default": "./dist/daemon/*.js"
+    },
+    "#dispatch/*.js": {
+      "source": "./src/dispatch/*.ts",
+      "default": "./dist/dispatch/*.js"
+    },
+    "#operations/*.js": {
+      "source": "./src/operations/*.ts",
+      "default": "./dist/operations/*.js"
+    },
+    "#project/*.js": {
+      "source": "./src/project/*.ts",
+      "default": "./dist/project/*.js"
+    },
+    "#storage/*.js": {
+      "source": "./src/storage/*.ts",
+      "default": "./dist/storage/*.js"
+    },
+    "#util/*.js": {
+      "source": "./src/util/*.ts",
+      "default": "./dist/util/*.js"
+    },
+    "#waiters/*.js": {
+      "source": "./src/waiters/*.ts",
+      "default": "./dist/waiters/*.js"
+    },
+    "#types.js": {
+      "source": "./src/types.ts",
+      "default": "./dist/types.js"
+    }
+  },
   "scripts": {
     "build": "tsc --build tsconfig.json && tsc --noEmit -p ../../test-support/tsconfig.json",
     "pretest": "cd ../queue-sdk && npm run build",

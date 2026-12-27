@@ -1,6 +1,6 @@
 /** Test helper: the WAL and DLQ entries the tests write, built in one place so that a new field of an entry is added once. */
-import type { WalEntry } from '../storage-queues/Wal.js';
-import type { DlqEntry } from '../storage-queues/DlqStore.js';
+import type { WalEntry } from '../storage/queues/Wal.js';
+import type { DlqEntry } from '../storage/queues/DlqStore.js';
 
 /** A pending WAL entry of a plain event; every field can be replaced through `overrides`. */
 export function walEntry(id: string, overrides: Partial<WalEntry> = {}): WalEntry {

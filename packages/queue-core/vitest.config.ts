@@ -1,6 +1,9 @@
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
+  // The `source` condition of the `#` imports in package.json: tests run the sources, never a stale dist
+  resolve: { conditions: ['source'] },
+  ssr: { resolve: { conditions: ['source'] } },
   test: {
     globals: true,
     environment: 'node',

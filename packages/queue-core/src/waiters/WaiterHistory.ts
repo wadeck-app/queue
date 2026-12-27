@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { appendLine } from '../storage-files/AppendLine.js';
-import { describeRetention, pruneLogDir, type PruneOptions, type PruneReport, type RetentionLine } from '../storage-logs/LogRetention.js';
+import { appendLine } from '../storage/files/AppendLine.js';
+import { describeRetention, pruneLogDir, type PruneOptions, type PruneReport, type RetentionLine } from '../storage/logs/LogRetention.js';
 import type { WaiterRecord } from './WaiterRecord.js';
 import { getErrorMessage } from '../util/errors.js';
 

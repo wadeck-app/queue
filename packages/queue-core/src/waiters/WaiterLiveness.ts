@@ -1,5 +1,5 @@
 import { readFileSync, readdirSync, statSync, utimesSync, type Stats } from 'node:fs';
-import { processIsAlive } from '../storage-files/FileLock.js';
+import { processIsAlive } from '../storage/files/FileLock.js';
 import { getErrorMessage } from '../util/errors.js';
 
 /** A waiter is live while its process exists AND its file was touched this recently. The wait touches it every {@link WAITER_HEARTBEAT_MS}. */

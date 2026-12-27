@@ -5,12 +5,12 @@ import { tmpdir } from 'node:os';
 import { createQueueService, type QueueService } from './QueueService.js';
 import { createActionRegistry } from '../actions/createActionRegistry.js';
 import type { ActionPlugin, ActionResult } from '../actions/ActionPlugin.js';
-import { RetryScheduler } from '../dispatch-dispatchers/RetryScheduler.js';
-import { Wal, type WalEntry } from '../storage-queues/Wal.js';
-import { DlqStore, type DlqEntry } from '../storage-queues/DlqStore.js';
+import { RetryScheduler } from '../dispatch/dispatchers/RetryScheduler.js';
+import { Wal, type WalEntry } from '../storage/queues/Wal.js';
+import { DlqStore, type DlqEntry } from '../storage/queues/DlqStore.js';
 import { listDlqEntries } from '../operations/operations.js';
 import { waitFor } from '../operations/waitFor.testUtil.js';
-import { HistoryReader } from '../storage-logs/HistoryReader.js';
+import { HistoryReader } from '../storage/logs/HistoryReader.js';
 
 // Reliability of the daemon around the WAL: one delivery at a time per entry, a replay that cannot leave a delivered entry replayable, a retry that cannot be
 // scheduled is visible, a push that is recorded whole or not at all, a DLQ row that can never be announced is marked once.

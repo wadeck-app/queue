@@ -1,4 +1,4 @@
-import { eventPatternProblem } from '../dispatch-templating/EventMatcher.js';
+import { eventPatternProblem } from '../dispatch/templating/EventMatcher.js';
 import { waiterFileName, waiterNameProblem } from './waiterName.js';
 import { getErrorMessage } from '../util/errors.js';
 

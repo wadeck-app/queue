@@ -3,8 +3,8 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { createQueueService } from './QueueService.js';
-import { HistoryReader } from '../storage-logs/HistoryReader.js';
-import { Wal } from '../storage-queues/Wal.js';
+import { HistoryReader } from '../storage/logs/HistoryReader.js';
+import { Wal } from '../storage/queues/Wal.js';
 import { waitFor } from '../operations/waitFor.testUtil.js';
 import { asRecord } from '../util/isRecord.js';
 

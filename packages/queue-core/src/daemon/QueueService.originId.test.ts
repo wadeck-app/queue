@@ -3,8 +3,8 @@ import { appendFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFil
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { createQueueService } from './QueueService.js';
-import { HistoryReader } from '../storage-logs/HistoryReader.js';
-import { OriginSeenStore, ORIGIN_SEEN_TTL_MS } from '../storage-queues/OriginSeenStore.js';
+import { HistoryReader } from '../storage/logs/HistoryReader.js';
+import { OriginSeenStore, ORIGIN_SEEN_TTL_MS } from '../storage/queues/OriginSeenStore.js';
 
 // Push protocol 1.8.0: the network delivers a relayed event at least once, the queue runs it once. The key is the origin id of the push.
 let configDir: string;

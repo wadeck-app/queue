@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import type { HistoryEntry } from '../storage-logs/HistoryReader.js';
+import type { HistoryEntry } from '../storage/logs/HistoryReader.js';
 import { findMatch, toEnvelope, waiterCountsFor, whensHold } from './WaiterMatch.js';
 
 const T0 = Date.parse('2026-11-08T12:00:00.000Z');
