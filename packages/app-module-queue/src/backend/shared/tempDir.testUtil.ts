@@ -13,10 +13,18 @@ export function makeTempDir(prefix: string, subFolders: readonly string[] = []):
   return dir;
 }
 
-/** Windows keeps files open for a moment after a test (a server process that was just killed, measured as EPERM under a loaded machine): retry up to 6 s before failing. */
+/**
+ * Windows keeps files open for a moment after a test (a server process that was just killed). A removal that needs a retry is NOT silent: the first error (code, path, stack) is
+ * written to stderr, so the next occurrence says what held the directory. The retry then goes on for up to 6 s before failing.
+ */
 export function removeTempDir(...dirs: string[]): void {
   for (const dir of dirs) {
-    rmSync(dir, { recursive: true, force: true, maxRetries: 30, retryDelay: 200 });
+    try {
+      rmSync(dir, { recursive: true, force: true });
+    } catch (err) {
+      process.stderr.write(`[warn] removing ${dir} failed once, retrying for up to 6 s: ${err instanceof Error ? (err.stack ?? err.message) : String(err)}\n`);
+      rmSync(dir, { recursive: true, force: true, maxRetries: 30, retryDelay: 200 });
+    }
   }
 }
 
