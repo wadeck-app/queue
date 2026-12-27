@@ -1,6 +1,6 @@
 /**
  * The dashboard module cannot import queue-cli, so it keeps its own list of relay plugins (the ones that describe a delivery in one line) in
- * app-module-queue/src/backend/relayWebhooks.ts. It must name exactly the packages of BUILTIN_RELAY_PLUGINS, or the dashboard would describe
+ * app-module-queue/src/backend/relay/relayWebhooks.ts. It must name exactly the packages of BUILTIN_RELAY_PLUGINS, or the dashboard would describe
  * deliveries of a source differently from `queue relay webhook history` (or not at all).
  */
 import { describe, it, expect } from 'vitest';
@@ -8,7 +8,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { BUILTIN_RELAY_PLUGINS } from './builtinPlugins.js';
 
-const MODULE_SOURCE = fileURLToPath(new URL('../../../app-module-queue/src/backend/relayWebhooks.ts', import.meta.url));
+const MODULE_SOURCE = fileURLToPath(new URL('../../../app-module-queue/src/backend/relay/relayWebhooks.ts', import.meta.url));
 
 /** The packages the module lists: the identifiers of its `PLUGINS = [...]` array, mapped through its `import x from '@wadeck-app/plugin-...'` lines. */
 export function modulePluginPackages(source: string): string[] {
@@ -42,7 +42,7 @@ describe('the relay plugins of the dashboard module and of the CLI', () => {
     const inModule = modulePluginPackages(readFileSync(MODULE_SOURCE, 'utf8')).sort();
     const inCli = BUILTIN_RELAY_PLUGINS.map((entry) => entry.name).sort();
 
-    expect(inModule, 'app-module-queue/src/backend/relayWebhooks.ts PLUGINS differs from queue-cli BUILTIN_RELAY_PLUGINS: change both together').toEqual(inCli);
+    expect(inModule, 'app-module-queue/src/backend/relay/relayWebhooks.ts PLUGINS differs from queue-cli BUILTIN_RELAY_PLUGINS: change both together').toEqual(inCli);
   });
 
   it('the check itself sees a plugin that is missing from the module list', () => {
