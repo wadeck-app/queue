@@ -53,7 +53,7 @@ await Promise.all([
     supported: { 'top-level-await': false },
   }),
   build({
-    entryPoints: [join(rootDir, 'src/update/queue-updater-entry.ts')],
+    entryPoints: [join(rootDir, 'src/cli/update/queue-updater-entry.ts')],
     bundle: true,
     format: 'cjs',
     platform: 'node',

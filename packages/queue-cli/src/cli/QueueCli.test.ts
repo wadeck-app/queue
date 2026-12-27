@@ -38,7 +38,7 @@ vi.mock('@wadeck-app/shared-cli/CliLogger', () => ({
 	logCliInvocation: vi.fn(),
 }));
 
-vi.mock('../daemon-client/QueueClient.js', () => ({
+vi.mock('./daemon/QueueClient.js', () => ({
 	createQueueClient: vi.fn(() => ({
 		isRunning: vi.fn().mockResolvedValue(true),
 		send: vi.fn().mockResolvedValue({ status: 'ok' }),
@@ -229,7 +229,7 @@ describe('queue cli update', () => {
 
 describe('queue start / waitForDaemon', () => {
 	it('reports daemon already running when isRunning returns true', async () => {
-		const { createQueueClient } = await import('../daemon-client/QueueClient.js');
+		const { createQueueClient } = await import('./daemon/QueueClient.js');
 		vi.mocked(createQueueClient).mockReturnValue({
 			isRunning: vi.fn().mockResolvedValue(true),
 			send: vi.fn().mockResolvedValue({ status: 'ok' }),
@@ -240,7 +240,7 @@ describe('queue start / waitForDaemon', () => {
 	});
 
 	it('exits 1 when daemon fails to start within timeout (isRunning always false)', async () => {
-		const { createQueueClient } = await import('../daemon-client/QueueClient.js');
+		const { createQueueClient } = await import('./daemon/QueueClient.js');
 		vi.mocked(createQueueClient).mockReturnValue({
 			isRunning: vi.fn().mockResolvedValue(false),
 			send: vi.fn().mockResolvedValue({ status: 'ok' }),

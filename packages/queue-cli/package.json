@@ -2,6 +2,28 @@
   "name": "queue-cli",
   "version": "0.1.0",
   "type": "module",
+  "imports": {
+    "#actions/*.js": {
+      "source": "./src/actions/*.ts",
+      "default": "./dist/actions/*.js"
+    },
+    "#cli/*.js": {
+      "source": "./src/cli/*.ts",
+      "default": "./dist/cli/*.js"
+    },
+    "#daemon/*.js": {
+      "source": "./src/daemon/*.ts",
+      "default": "./dist/daemon/*.js"
+    },
+    "#relay/*.js": {
+      "source": "./src/relay/*.ts",
+      "default": "./dist/relay/*.js"
+    },
+    "#testing/*.js": {
+      "source": "./src/testing/*.ts",
+      "default": "./dist/testing/*.js"
+    }
+  },
   "private": true,
   "scripts": {
     "build": "tsc --build tsconfig.json && tsc --noEmit -p tsconfig.setup.json",
