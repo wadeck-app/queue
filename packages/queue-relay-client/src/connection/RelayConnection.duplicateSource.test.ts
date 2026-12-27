@@ -4,9 +4,9 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { WebSocketServer } from 'ws';
 import { RelayConnection } from './RelayConnection.js';
-import { waitFor } from './testing/waitFor.js';
+import { waitFor } from '../testing/waitFor.js';
 
-vi.mock('./push.js', () => ({
+vi.mock('../push/push.js', () => ({
   ensureDaemonRunning: vi.fn().mockResolvedValue(undefined),
   pushToQueue: vi.fn().mockResolvedValue({ status: 'ok' }),
 }));

@@ -4,8 +4,8 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { createDaemonClient } from '@wadeck-app/singleton-daemon-kit';
 import { startRelayDaemon, type RelayCommands } from './RelayDaemon.js';
-import { waitFor } from './testing/waitFor.js';
-import { markOnDemand, registerWaiter, unregisterWaiter, isOnDemand } from './onDemand.js';
+import { waitFor } from '../testing/waitFor.js';
+import { markOnDemand, registerWaiter, unregisterWaiter, isOnDemand } from '../onDemand.js';
 
 // A separate file from RelayDaemon.test.ts on purpose: the older tests there stop daemons without replacing the forced
 // process.exit that stop() arms 3 s later, so a longer file makes vitest fail on "process.exit unexpectedly called".

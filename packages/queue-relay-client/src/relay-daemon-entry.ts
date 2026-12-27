@@ -2,9 +2,9 @@
 // `queue relay start` the same way daemon-entry.ts is spawned for the main
 // queue daemon (see queue-cli/src/cli/QueueIndex.ts).
 import { join } from 'node:path';
-import { startRelayDaemon } from './RelayDaemon.js';
-import { createRelayLogger } from './RelayLogger.js';
-import { installLastResortHandlers } from './lastResort.js';
+import { startRelayDaemon } from './daemon/RelayDaemon.js';
+import { createRelayLogger } from './daemon/RelayLogger.js';
+import { installLastResortHandlers } from './daemon/lastResort.js';
 import { relayStateDir } from './relayClient.js';
 
 const configDir = process.env.QUEUE_CONFIG_DIR;

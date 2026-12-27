@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { load as yamlLoad } from 'js-yaml';
 import { z } from 'zod';
 import { getErrorMessage, isRecord, nearestEventNames } from '@wadeck-app/queue-core';
-import { resolveRelayToken } from './secrets.js';
+import { resolveRelayToken } from './identity/secrets.js';
 
 const SubscriptionConfigSchema = z.object({
   eventType: z.array(z.string()).optional(),

@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { WebSocketServer } from 'ws';
 import { RelayConnection, type RelayConnectionOptions } from './RelayConnection.js';
 
-vi.mock('./push.js', () => ({
+vi.mock('../push/push.js', () => ({
   ensureDaemonRunning: vi.fn().mockResolvedValue(undefined),
   pushToQueue: vi.fn().mockResolvedValue({ status: 'ok' }),
 }));

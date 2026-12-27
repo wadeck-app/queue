@@ -3,10 +3,10 @@ import type { DaemonHandle, ShutdownReason } from '@wadeck-app/singleton-daemon-
 import { join } from 'node:path';
 import { mkdirSync } from 'node:fs';
 import { DEFAULT_RELAY_DAEMON_PORT, getErrorMessage, resolveRelayDaemonPort } from '@wadeck-app/queue-core';
-import { RelayConnection, type RelayConnectionOptions } from './RelayConnection.js';
+import { RelayConnection, type RelayConnectionOptions } from '../connection/RelayConnection.js';
 import { createRelayLogger } from './RelayLogger.js';
-import { relayStateDir } from './relayClient.js';
-import { startIdleWatchdog, pinRelay, type IdleWatchdogOptions } from './onDemand.js';
+import { relayStateDir } from '../relayClient.js';
+import { startIdleWatchdog, pinRelay, type IdleWatchdogOptions } from '../onDemand.js';
 
 /** The port the relay daemon asks for when neither `options.port` nor QUEUE_RELAY_PORT is set. */
 export const RELAY_DAEMON_PORT = DEFAULT_RELAY_DAEMON_PORT;

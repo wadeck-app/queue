@@ -1,5 +1,5 @@
 import { isRecord } from '@wadeck-app/queue-core';
-import type { RelayPlugin } from './plugin-api.js';
+import type { RelayPlugin } from './plugins/plugin-api.js';
 /**
  * REST API client for the relay webhook service.
  * Handles authentication, error handling with specific error kinds,

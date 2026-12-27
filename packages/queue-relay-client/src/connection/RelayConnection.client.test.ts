@@ -4,12 +4,12 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { WebSocketServer } from 'ws';
 import { RelayConnection } from './RelayConnection.js';
-import { waitFor } from './testing/waitFor.js';
+import { waitFor } from '../testing/waitFor.js';
 
 const { mockPushModule } = vi.hoisted(() => ({
   mockPushModule: { ensureDaemonRunning: vi.fn().mockResolvedValue(undefined), pushToQueue: vi.fn().mockResolvedValue({ status: 'ok' }) },
 }));
-vi.mock('./push.js', () => mockPushModule);
+vi.mock('../push/push.js', () => mockPushModule);
 
 let tmpDir: string | undefined;
 

@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { createRelayApiClient, RelayApiError, summarizePayload } from './relayApi.js';
-import type { RelayPlugin } from './plugin-api.js';
+import type { RelayPlugin } from './plugins/plugin-api.js';
 import { getErrorMessage } from '@wadeck-app/queue-core';
 
 interface MockFetchOptions {

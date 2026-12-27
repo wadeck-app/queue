@@ -1,11 +1,11 @@
 import WebSocket from 'ws';
 import { getErrorMessage, isRecord } from '@wadeck-app/queue-core';
-import { loadRelayConfig, type RelayConfig, type PluginConfig } from './config.js';
-import { loadPlugin, type RelayPlugin, type RelayEnvelope } from './plugin-api.js';
-import { ensureDaemonRunning, pushToQueue } from './push.js';
-import { matchesPayload } from './payloadMatch.js';
-import { pushLogLine } from './pushLogLine.js';
-import { clientIdentity, type ClientIdentity } from './clientId.js';
+import { loadRelayConfig, type RelayConfig, type PluginConfig } from '../config.js';
+import { loadPlugin, type RelayPlugin, type RelayEnvelope } from '../plugins/plugin-api.js';
+import { ensureDaemonRunning, pushToQueue } from '../push/push.js';
+import { matchesPayload } from '../push/payloadMatch.js';
+import { pushLogLine } from '../push/pushLogLine.js';
+import { clientIdentity, type ClientIdentity } from '../identity/clientId.js';
 
 interface LoadedPlugin {
   plugin: RelayPlugin;

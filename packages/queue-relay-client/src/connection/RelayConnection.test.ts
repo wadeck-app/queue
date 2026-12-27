@@ -7,8 +7,8 @@ import { tmpdir } from 'node:os';
 import { WebSocketServer } from 'ws';
 import { isRecord } from '@wadeck-app/queue-core';
 import { RelayConnection, computeReconnectDelay } from './RelayConnection.js';
-import { waitFor } from './testing/waitFor.js';
-import { installLogicalClock } from './testing/logicalClock.js';
+import { waitFor } from '../testing/waitFor.js';
+import { installLogicalClock } from '../testing/logicalClock.js';
 
 // Mock push.js before RelayConnection imports it
 const { mockPushModule } = vi.hoisted(() => {
@@ -20,7 +20,7 @@ const { mockPushModule } = vi.hoisted(() => {
   };
 });
 
-vi.mock('./push.js', () => mockPushModule);
+vi.mock('../push/push.js', () => mockPushModule);
 
 /** The port a test server listens on. */
 function portOf(wss: WebSocketServer): number {

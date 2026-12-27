@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { createServer } from 'node:net';
 import { WebSocketServer, type WebSocket as ServerSocket } from 'ws';
 import { createDaemonClient, type DaemonClient } from '@wadeck-app/singleton-daemon-kit';
-import { waitFor } from './testing/waitFor.js';
+import { waitFor } from '../testing/waitFor.js';
 import { startRelayDaemon, handleConnectionCrash, type RelayCommands } from './RelayDaemon.js';
 
 // stop() arms a forced process.exit 3 s later (real timer): on a slow machine the worker is still running tests by then and vitest
