@@ -1,12 +1,12 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { loopbackRequest, type LoopbackRequest } from './http.js';
-import { PROTOCOL_VERSION } from './protocol.js';
+import { loopbackRequest, type LoopbackRequest } from '../daemon/http.js';
+import { PROTOCOL_VERSION } from '../protocol.js';
 import { createQueuePublisherWithDeps, type PublisherDeps, type QueuePublisher, type QueuePublisherOptions } from './publisher.js';
 import type { QueueFailure } from './report.js';
-import { closedPort, makeTempDir, removeDir, startFakeDaemon, type FakeDaemon, type FakeDaemonOptions } from './testing/fakeDaemon.js';
-import { waitFor } from './testing/waitFor.js';
+import { closedPort, makeTempDir, removeDir, startFakeDaemon, type FakeDaemon, type FakeDaemonOptions } from '../testing/fakeDaemon.js';
+import { waitFor } from '../testing/waitFor.js';
 
 interface Harness {
   dir: string;

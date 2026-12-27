@@ -1,4 +1,4 @@
-import { getErrorMessage } from './errors.js';
+import { getErrorMessage } from '../support/errors.js';
 import { request } from 'node:http';
 
 export interface LoopbackRequest {

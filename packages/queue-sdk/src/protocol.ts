@@ -1,5 +1,5 @@
-import { getErrorMessage } from './errors.js';
-import { parseRange, parseVersion, satisfies, compareVersions } from './semver.js';
+import { getErrorMessage } from './support/errors.js';
+import { parseRange, parseVersion, satisfies, compareVersions } from './support/semver.js';
 
 // The push wire contract has its own SemVer version, independent from the package versions (see docs/push-protocol.md in the
 // queue repository): MAJOR = breaking, MINOR = additive, PATCH = no wire change. Both ends read these constants, queue-core

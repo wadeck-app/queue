@@ -1,4 +1,4 @@
-import { getErrorMessage } from './errors.js';
+import { getErrorMessage } from '../support/errors.js';
 
 // Failure reporting. `onError` receives every failure; the default console output is deduplicated so a daemon that is down does
 // not print one line per event. Messages say what happened and what to do, and never contain the token.

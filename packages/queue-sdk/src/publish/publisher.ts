@@ -1,12 +1,12 @@
-import { getErrorMessage } from './errors.js';
+import { getErrorMessage } from '../support/errors.js';
 import { resolve } from 'node:path';
-import { createDaemonResolver, isPidAlive, type DaemonInfo, type Resolution } from './daemon.js';
-import { loopbackRequest, type HttpOutcome, type LoopbackRequest } from './http.js';
-import { resolveConfigDir } from './configDir.js';
-import type { PushDirection } from './protocol.js';
-import { daemonSupportsEventCatalog, daemonSupportsPushProject, daemonSupportsPushDirection, daemonSupportsPushWithoutCwd, checkPushDirection, isReservedEventName, RESERVED_EVENT_PREFIX, EVENT_CATALOG_MIN_VERSION, PROTOCOL_VERSION, PUSH_DIRECTION_MIN_VERSION, PUSH_PROJECT_MIN_VERSION, PUSH_WITHOUT_CWD_MIN_VERSION } from './protocol.js';
+import { createDaemonResolver, isPidAlive, type DaemonInfo, type Resolution } from '../daemon/daemon.js';
+import { loopbackRequest, type HttpOutcome, type LoopbackRequest } from '../daemon/http.js';
+import { resolveConfigDir } from '../daemon/configDir.js';
+import type { PushDirection } from '../protocol.js';
+import { daemonSupportsEventCatalog, daemonSupportsPushProject, daemonSupportsPushDirection, daemonSupportsPushWithoutCwd, checkPushDirection, isReservedEventName, RESERVED_EVENT_PREFIX, EVENT_CATALOG_MIN_VERSION, PROTOCOL_VERSION, PUSH_DIRECTION_MIN_VERSION, PUSH_PROJECT_MIN_VERSION, PUSH_WITHOUT_CWD_MIN_VERSION } from '../protocol.js';
 import { createReporter, describeHttpError, type FailureKind, type QueueFailure, type Reporter } from './report.js';
-import { defaultStartDeps, startDaemon, type RunOutcome, type StartDeps, type StartResult } from './start.js';
+import { defaultStartDeps, startDaemon, type RunOutcome, type StartDeps, type StartResult } from '../daemon/start.js';
 import {
   parsePushAnswer,
   parseRegisterAnswer,

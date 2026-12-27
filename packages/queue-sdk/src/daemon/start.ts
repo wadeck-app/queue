@@ -1,4 +1,4 @@
-import { getErrorMessage } from './errors.js';
+import { getErrorMessage } from '../support/errors.js';
 import { spawn } from 'node:child_process';
 import { statSync, accessSync, constants } from 'node:fs';
 import { delimiter, join } from 'node:path';

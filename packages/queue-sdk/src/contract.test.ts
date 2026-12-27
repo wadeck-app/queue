@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parsePushAnswer, parseRegisterAnswer, serializePushRequest, serializeRegisterRequest, type RegisterRequest } from './wire.js';
+import { parsePushAnswer, parseRegisterAnswer, serializePushRequest, serializeRegisterRequest, type RegisterRequest } from './publish/wire.js';
 
 // The recorded wire contract of push protocol 1.x (contract/protocol-1.json). queue-core replays the same file against the real
 // service (packages/queue-core/src/daemon/pushContract.test.ts); here it must be something the SDK can send and read.

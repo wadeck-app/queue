@@ -1,8 +1,8 @@
-import { getErrorMessage } from './errors.js';
+import { getErrorMessage } from '../support/errors.js';
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { loopbackRequest, type HttpOutcome, type LoopbackRequest } from './http.js';
-import { negotiate, parseDaemonProtocol, type QueueProtocolInfo } from './protocol.js';
+import { negotiate, parseDaemonProtocol, type QueueProtocolInfo } from '../protocol.js';
 
 export interface PortFile {
   port: number;

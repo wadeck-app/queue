@@ -23,7 +23,7 @@ import {
   REPLAYED_MIN_VERSION,
   ORIGIN_ID_MIN_VERSION,
 } from './protocol.js';
-import { satisfies } from './semver.js';
+import { satisfies } from './support/semver.js';
 
 describe('protocol constants', () => {
   it('start at 1.1.0 and are consistent with each other', () => {

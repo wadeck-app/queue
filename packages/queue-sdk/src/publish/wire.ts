@@ -1,5 +1,5 @@
-import { getErrorMessage } from './errors.js';
-import { MAX_PUSH_PAYLOAD_BYTES, payloadSizeProblem } from './protocol.js';
+import { getErrorMessage } from '../support/errors.js';
+import { MAX_PUSH_PAYLOAD_BYTES, payloadSizeProblem } from '../protocol.js';
 
 // The push wire contract as the SDK sees it. Nothing read from the daemon is trusted: unknown fields are ignored, unknown
 // status values are failures.

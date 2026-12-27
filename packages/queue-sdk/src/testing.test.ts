@@ -1,8 +1,8 @@
 import { join } from 'node:path';
 import { existsSync, readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
-import { loopbackRequest } from './http.js';
-import { createQueuePublisher } from './publisher.js';
+import { loopbackRequest } from './daemon/http.js';
+import { createQueuePublisher } from './publish/publisher.js';
 import { PROTOCOL_VERSION } from './protocol.js';
 import { startFakeQueueDaemon, type FakeQueueDaemon } from './testing.js';
 

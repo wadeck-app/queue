@@ -2,9 +2,9 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createDaemonResolver, locateDaemon, readToken, sameDirectory, type DaemonDeps } from './daemon.js';
-import { PROTOCOL_VERSION } from './protocol.js';
+import { PROTOCOL_VERSION } from '../protocol.js';
 import type { HttpOutcome, LoopbackRequest } from './http.js';
-import { closedPort, makeTempDir, removeDir, startFakeDaemon, type FakeDaemon } from './testing/fakeDaemon.js';
+import { closedPort, makeTempDir, removeDir, startFakeDaemon, type FakeDaemon } from '../testing/fakeDaemon.js';
 
 let dir: string;
 

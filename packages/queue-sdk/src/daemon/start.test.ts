@@ -2,8 +2,8 @@ import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { findQueueExecutable, runQueueStart, startDaemon, type StartDeps } from './start.js';
-import { makeFakeQueue } from './testing/fakeQueue.js';
-import { makeTempDir, removeDir } from './testing/fakeDaemon.js';
+import { makeFakeQueue } from '../testing/fakeQueue.js';
+import { makeTempDir, removeDir } from '../testing/fakeDaemon.js';
 
 let dir: string;
 
