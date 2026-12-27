@@ -12,41 +12,41 @@ import { cliLogsCommand, cliVersionCommand, cliUpdateCommand, cliRollbackCommand
 import { readChannelFromConfig } from '@wadeck-app/shared-cli/ChannelConfig';
 import { runSelfCheck } from '@wadeck-app/shared-cli';
 import { resolveOwnBundlePath } from '@wadeck-app/shared-cli/resolveOwnBundlePath';
-import { createQueueClient } from './QueueClient.js';
+import { createQueueClient } from './daemon/QueueClient.js';
 import { createRelayClient, relayStateDir } from '@wadeck-app/queue-relay-client/dist/relayClient.js';
-import { relayStop } from './relayStop.js';
-import { daemonStop } from './daemonStop.js';
+import { relayStop } from './relay/relayStop.js';
+import { daemonStop } from './daemon/daemonStop.js';
 import { exitCodesHelp } from './exitCodes.js';
 import { pinRelay } from '@wadeck-app/queue-relay-client/dist/onDemand.js';
-import { queueWaitCommand, WAIT_HELP } from './waitCli.js';
-import { waitersCommand, waitingNowSection, WAITERS_HELP } from './waitersCli.js';
-import { isQuietRun } from './pluginRegistry.js';
-import { pluginCommand, PLUGIN_HELP } from './pluginCli.js';
+import { queueWaitCommand, WAIT_HELP } from './wait/waitCli.js';
+import { waitersCommand, waitingNowSection, WAITERS_HELP } from './wait/waitersCli.js';
+import { isQuietRun } from './plugins/pluginRegistry.js';
+import { pluginCommand, PLUGIN_HELP } from './plugins/pluginCli.js';
 import { eventsCommand, EVENTS_HELP } from './eventsCli.js';
 import { DaemonCommandNotFoundError } from '@wadeck-app/singleton-daemon-kit';
-import { relayStart } from './relayStart.js';
-import { daemonStartFailureMessage, readDaemonLogTail } from './daemonStartFailure.js';
-import { formatUptime, fetchStatus, relayStatusLines } from './relayStatusView.js';
-import { relayYmlTemplate, missingRelayYmlMessage } from './relayYmlTemplate.js';
-import { diffNewEntries } from './HistoryFollower.js';
+import { relayStart } from './relay/relayStart.js';
+import { daemonStartFailureMessage, readDaemonLogTail } from './daemon/daemonStartFailure.js';
+import { formatUptime, fetchStatus, relayStatusLines } from './relay/relayStatusView.js';
+import { relayYmlTemplate, missingRelayYmlMessage } from './relay/relayYmlTemplate.js';
+import { diffNewEntries } from './history/HistoryFollower.js';
 import { FOLLOW_POLL_INTERVAL_MS } from '@wadeck-app/shared-cli/FollowSnapshot';
-import { HistoryFormatter } from './HistoryFormatter.js';
+import { HistoryFormatter } from './history/HistoryFormatter.js';
 import { getErrorMessage, getQueueConfigDir, PROTOCOL_VERSION, HistoryReader, readQueueCounts, listReplayedEntries, REPLAYED_LOOKBACK_MS, DEFAULT_HISTORY_LIMIT, spawnDetachedProcess, LogFormatter, readLogTail, describeHistoryLimits, replayReservedProblem, InvalidPortEnvError, QUEUE_DAEMON_PORT_ENV, QUEUE_RELAY_PORT_ENV, assertPortEnvValid, readPortEnv } from '@wadeck-app/queue-core';
-import { spawnDaemon, getDaemonScriptPath } from './spawnDaemon.js';
-import { pushFailure, pushMessage } from './pushOutcome.js';
+import { spawnDaemon, getDaemonScriptPath } from './daemon/spawnDaemon.js';
+import { pushFailure, pushMessage } from './push/pushOutcome.js';
 import { isReleaseVersion, devBuildRefusalMessage } from '@wadeck-app/shared-cli/ReleaseVersion';
-import { runSubCommand } from './subCommand.js';
+import { runSubCommand } from './subscribers/subCommand.js';
 import { readFlagValue } from './flagScan.js';
 import { checkCommandFlags } from './commandFlags.js';
-import { readStdinPayload } from './stdinPayload.js';
+import { readStdinPayload } from './push/stdinPayload.js';
 import { nestedScopeDir, scanLeftoverPlatformPackages, leftoverPlatformPackageWarnings, unreadableLeftoverWarnings } from '@wadeck-app/shared-cli';
-import { disabledMarker, subscriberTarget } from './subscriberEntry.js';
+import { disabledMarker, subscriberTarget } from './subscribers/subscriberEntry.js';
 import { createBuiltinActionRegistry } from '../actions/builtinActions.js';
-import { parseProjectFlag, parseDirectionFlag, resolvePushProject, resolveProjectId, onlyProject } from './pushProject.js';
-import { readDaemonPort, readDaemonVersion, versionMismatchWarning } from './daemonVersion.js';
+import { parseProjectFlag, parseDirectionFlag, resolvePushProject, resolveProjectId, onlyProject } from './push/pushProject.js';
+import { readDaemonPort, readDaemonVersion, versionMismatchWarning } from './daemon/daemonVersion.js';
 import { defaultRegistryDir } from '@wadeck-app/project-sdk';
 import type { HistoryFilter, HistoryEntry } from '@wadeck-app/queue-core';
-import type { RelayStartDeps } from './relayStart.js';
+import type { RelayStartDeps } from './relay/relayStart.js';
 
 declare const __QUEUE_CLI_VERSION__: string;
 
@@ -889,7 +889,7 @@ async function relayCommand(configDir: string, rest: string[]): Promise<void> {
     });
 
     if (webhookCmd === 'list') {
-      const { relayWebhookList } = await import('./relayWebhookList.js');
+      const { relayWebhookList } = await import('./relay/relayWebhookList.js');
       const json = rest.slice(2).includes('--json');
       const { httpBaseFromRelayUrl } = await import('@wadeck-app/queue-relay-client/dist/relayApi.js');
       const exitCode = await relayWebhookList(apiClient, { stdout: process.stdout, stderr: process.stderr }, { json, origin: httpBaseFromRelayUrl(config.relayUrl) });
@@ -900,7 +900,7 @@ async function relayCommand(configDir: string, rest: string[]): Promise<void> {
     }
 
     if (webhookCmd === 'history') {
-      const { relayWebhookHistory } = await import('./relayWebhookHistory.js');
+      const { relayWebhookHistory } = await import('./relay/relayWebhookHistory.js');
       const { BUILTIN_RELAY_PLUGINS } = await import('../relay/builtinPlugins.js');
       const json = rest.slice(2).includes('--json');
       const exitCode = await relayWebhookHistory(apiClient, { stdout: process.stdout, stderr: process.stderr }, { json, plugins: BUILTIN_RELAY_PLUGINS.map((entry) => entry.plugin) }, rest.slice(2));
@@ -1149,7 +1149,7 @@ async function main(): Promise<void> {
     }
 
     // The directory decides which subscribers fire: the recorded one, or the one named with --cwd, never a guess
-    const { resolveReplayCwd } = await import('./replayCwd.js');
+    const { resolveReplayCwd } = await import('./push/replayCwd.js');
     const resolved = resolveReplayCwd(entry, cwdFlag.value);
     if (!resolved.ok) {
       process.stderr.write(resolved.message + '\n');

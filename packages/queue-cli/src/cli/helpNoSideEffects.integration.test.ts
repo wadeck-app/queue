@@ -6,7 +6,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { existsSync, readdirSync } from 'node:fs';
 import { createIsolatedCliEnv, type IsolatedCliEnv } from '../testing/isolatedCliEnv.js';
 import { runQueueCli } from '../testing/runCli.js';
-import { missingRelayYmlMessage } from './relayYmlTemplate.js';
+import { missingRelayYmlMessage } from './relay/relayYmlTemplate.js';
 
 let iso: IsolatedCliEnv;
 

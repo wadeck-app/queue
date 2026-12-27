@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { HistoryReader, getQueueProtocolInfo } from '@wadeck-app/queue-core';
 import { addProject, projectToolDir } from '@wadeck-app/project-sdk';
 import { startDaemon } from './QueueDaemon.js';
-import { waitFor } from '../testWaitFor.js';
+import { waitFor } from '../testing/testWaitFor.js';
 
 // Reads a file once the daemon wrote it
 const waitForFile = (path: string): Promise<string> => waitFor(() => (existsSync(path) ? readFileSync(path, 'utf8') : undefined), path + ' to appear');

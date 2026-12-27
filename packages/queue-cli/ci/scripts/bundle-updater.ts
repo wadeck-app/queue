@@ -19,7 +19,7 @@ const pkgVersion = (JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 
 const version = process.env['BUNDLE_VERSION'] ?? pkgVersion;
 
 await build({
-    entryPoints: [path.join(root, 'src/cli/queue-updater-entry.ts')],
+    entryPoints: [path.join(root, 'src/cli/update/queue-updater-entry.ts')],
     bundle: true,
     platform: 'node',
     target: 'node24',

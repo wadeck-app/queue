@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync, existsSync, writeFileSync, mkdirSync, readFileSync
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { createRequire } from 'node:module';
-import { spawnOwned, waitFor, removeDirWhenFree, withHangGuard } from '../testWaitFor.js';
+import { spawnOwned, waitFor, removeDirWhenFree, withHangGuard } from '../testing/testWaitFor.js';
 import { createIsolatedCliEnv, type IsolatedCliEnv } from '../testing/isolatedCliEnv.js';
 import { createCliRunner } from '../testing/runCli.js';
 import { testBundleFile } from '../testing/testBundle.js';

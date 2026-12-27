@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { Wal } from '@wadeck-app/queue-core';
 import { createIsolatedCliEnv, type IsolatedCliEnv } from '../testing/isolatedCliEnv.js';
 import { runQueueCli } from '../testing/runCli.js';
-import { waitFor, waitForPortFree } from '../testWaitFor.js';
+import { waitFor, waitForPortFree } from '../testing/testWaitFor.js';
 
 let iso: IsolatedCliEnv | undefined;
 

@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { createQueuePublisher, PROTOCOL_VERSION, type QueueFailure } from '@wadeck-app/queue-sdk';
 import { getEventDetail, listEvents } from '@wadeck-app/queue-core';
 import { startDaemon } from './QueueDaemon.js';
-import { waitFor } from '../testWaitFor.js';
+import { waitFor } from '../testing/testWaitFor.js';
 
 // The public SDK against the real daemon (kit + queue service) on a free port in a throwaway config dir: what an integration meets.
 // `queue start` is never run here: PATH is emptied in the stopped-daemon test, so no real daemon can be started by accident.
