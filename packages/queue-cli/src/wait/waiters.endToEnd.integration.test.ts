@@ -184,7 +184,9 @@ describe.skipIf(!WAKE_SUPPORTED)('the daemon wakes the waits that listen (bundle
     await playWait('i4.real', 'onI4.wake', (hint) => { heard.push(hint); release(hint); });
     // A listener on its own derived pipe, but its record claims the address of i4.real: the daemon must not connect to what a record says
     const victim = deriveWakeAddress(iso.configDir, 'i4.victim');
-    if (victim.kind !== 'pipe') throw new Error('no address for the test');
+    if (victim.kind !== 'pipe') {
+      throw new Error('no address for the test');
+    }
     await playWait('i4.victim', 'onI4.wake', (hint) => { forged.push(hint); });
     await playWait('i4.forger', 'onI4.wake', () => undefined, victim.path);
 

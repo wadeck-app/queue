@@ -2,7 +2,7 @@
 // machine allows a command by its exact text or by a typed template (`<e:name(dot)>`, `<d:duration(1,31536000)>`, `<a:uuid>` ...): a text built here is always one of the shapes
 // listed by {@link allowEntriesFor}, so an admin signs a handful of entries once, whatever the event, never one per call. Every value is validated here BEFORE it is
 // put in a text (one line of printable ASCII, no shell metacharacter, 2048 characters at most): the text is also what the peer's admin reads.
-import { MAX_NAME_LENGTH, NAME_PATTERN } from '@wadeck-app/queue-core';
+import { MAX_NAME_LENGTH, NAME_PATTERN, getErrorMessage } from '@wadeck-app/queue-core';
 
 /** machine's own limit on a command text. */
 export const COMMAND_MAX_CHARS = 2048;
@@ -185,7 +185,7 @@ export function waitInputProblem(input: { event: string; whens: readonly string[
     waitCommand({ event: input.event, whens: input.whens, since: '1s', ...(input.afterId !== undefined && { afterId: input.afterId }), name: 'remote.check', timeoutSeconds: 1 });
     return undefined;
   } catch (error) {
-    return error instanceof RemoteCommandError ? error.message : String(error);
+    return getErrorMessage(error);
   }
 }
 

@@ -2,6 +2,7 @@
 // It is the only place that knows machine's log (MACHINE_LOG_*), the replay rule and the printers of what the admin applies; queue itself only offers its generic
 // `queue push <event> --stdin --origin-id <id> [--replayed]`, which `apply` calls.
 import { join } from 'node:path';
+import { getErrorMessage } from '@wadeck-app/queue-core';
 import { aliasDefinition, aliasMismatch, applySchemaProblem, DistributeCommandError, SUPPORTED_APPLY_SCHEMAS, distributeEventProblem, distributeManifest, distributePayloadProblem } from './command/distributeCommand.js';
 import { DistributeConfigError, loadDistributeConfig } from './command/distributeConfig.js';
 import { missedText, type MissedRow } from './command/missed.js';
@@ -76,7 +77,7 @@ export function distributeMain(args: string[], deps: MainDeps): number {
       return 0;
     } catch (error) {
       if (error instanceof DistributeConfigError || error instanceof DistributeCommandError) {
-        return fail(error.message);
+        return fail(getErrorMessage(error));
       }
       throw error;
     }
@@ -97,10 +98,15 @@ export function distributeMain(args: string[], deps: MainDeps): number {
         if (value === undefined || value.startsWith('--')) {
           return fail(`${flag} needs a value.\n${USAGE}`);
         }
-        if (flag === '--machine') machine = value;
-        else if (flag === '--check') signed = value;
-        else if (flag === '--bin') binPath = value;
-        else nodePath = value;
+        if (flag === '--machine') {
+          machine = value;
+        } else if (flag === '--check') {
+          signed = value;
+        } else if (flag === '--bin') {
+          binPath = value;
+        } else {
+          nodePath = value;
+        }
         index += 1;
       } else {
         return fail(`unexpected argument '${flag}'.\n${USAGE}`);
@@ -126,7 +132,7 @@ export function distributeMain(args: string[], deps: MainDeps): number {
       return 0;
     } catch (error) {
       if (error instanceof DistributeCommandError) {
-        return fail(error.message);
+        return fail(getErrorMessage(error));
       }
       throw error;
     }
@@ -141,7 +147,7 @@ export function distributeMain(args: string[], deps: MainDeps): number {
       out(missedText(deps.replayedSince(configDir, now - REPLAYED_WINDOW_MS), now));
       return 0;
     } catch (error) {
-      return fail(`the history in ${configDir} could not be read: ${error instanceof Error ? error.message : String(error)}. Fix: check that folder is readable.`);
+      return fail(`the history in ${configDir} could not be read: ${getErrorMessage(error)}. Fix: check that folder is readable.`);
     }
   }
 
@@ -159,7 +165,7 @@ function payloadProblem(body: string): string | undefined {
   try {
     JSON.parse(body);
   } catch (error) {
-    return `the standard input is not valid JSON (${error instanceof Error ? error.message : String(error)}). Fix: propose the payload as one JSON document.`;
+    return `the standard input is not valid JSON (${getErrorMessage(error)}). Fix: propose the payload as one JSON document.`;
   }
   return distributePayloadProblem(body.trim());
 }
@@ -202,7 +208,7 @@ function apply(tail: string[], deps: MainDeps, configDir: string, failWith: (mes
     announced = loadDistributeConfig(configDir).events;
   } catch (error) {
     if (error instanceof DistributeConfigError) {
-      return fail(error.message);
+      return fail(getErrorMessage(error));
     }
     throw error;
   }

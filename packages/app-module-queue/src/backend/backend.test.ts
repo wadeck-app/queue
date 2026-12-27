@@ -612,7 +612,7 @@ describe('backend', () => {
       const reply = fakeReply();
       await routes.get('GET /related/project/:projectId')!(fakeReq({ params: { projectId: 'deadbeef' } }), asReply(reply));
       expect(reply.code).toHaveBeenCalledWith(status);
-      expect(reply.send).toHaveBeenCalledWith({ error: error.message });
+      expect(reply.send).toHaveBeenCalledWith({ error: getErrorMessage(error) });
     }
   });
 
@@ -921,7 +921,7 @@ describe('backend', () => {
       const reply = fakeReply();
       await routes.get('POST /log-files/:kind/:day/:variant/delete')!(fakeReq({ params: { kind: 'logs', day: 'x', variant: 'daemon' } }), asReply(reply));
       expect(reply.code).toHaveBeenCalledWith(status);
-      expect(reply.send).toHaveBeenCalledWith({ error: error.message });
+      expect(reply.send).toHaveBeenCalledWith({ error: getErrorMessage(error) });
     }
   });
 

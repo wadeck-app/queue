@@ -51,7 +51,7 @@ describe('walkPayloadPath', () => {
 
   describe('forbidden segments', () => {
     it.each(['__proto__', 'constructor', 'prototype'])('%s is never read, as the whole key, first segment or inner segment, own property or not', (segment) => {
-      const payload = JSON.parse(`{"${segment}": {"x": "leak"}, "a": {"${segment}": {"x": "leak"}}}`) as unknown;
+      const payload = JSON.parse(`{"${segment}": {"x": "leak"}, "a": {"${segment}": {"x": "leak"}}}`);
       expect(walkPayloadPath(payload, segment)).toBeUndefined();
       expect(walkPayloadPath(payload, `${segment}.x`)).toBeUndefined();
       expect(walkPayloadPath(payload, `a.${segment}`)).toBeUndefined();

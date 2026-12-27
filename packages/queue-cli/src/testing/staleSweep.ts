@@ -1,4 +1,5 @@
 // Removes the throwaway directories a killed vitest run left behind (its global teardown never ran): see vitest.globalSetup.ts.
+import { getErrorMessage } from '@wadeck-app/queue-core';
 import { lstatSync, readdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -43,7 +44,7 @@ export function sweepStaleTestDirs(options: SweepOptions): string[] {
       remove(path);
       removed.push(path);
     } catch (err) {
-      warn(`Could not remove the stale test directory ${path}: ${err instanceof Error ? err.message : String(err)}. Fix: delete it by hand.`);
+      warn(`Could not remove the stale test directory ${path}: ${getErrorMessage(err)}. Fix: delete it by hand.`);
     }
   }
   return removed;

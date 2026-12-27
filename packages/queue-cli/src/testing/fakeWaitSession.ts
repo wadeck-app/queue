@@ -71,11 +71,15 @@ export function fakeWaitSession(registry: WaitSessionDeps['registry'], wake?: Fa
     ...(wake !== undefined && {
       sweepWake: async () => {
         fake.wakeCalls.push('sweep');
-        if (wake.sweepThrows !== undefined) throw wake.sweepThrows;
+        if (wake.sweepThrows !== undefined) {
+          throw wake.sweepThrows;
+        }
       },
       openWake: async (name: string, onWake: (hint: WakeHint) => void): Promise<WakeListener> => {
         fake.wakeCalls.push(`open ${name}`);
-        if (wake.throws !== undefined) throw wake.throws;
+        if (wake.throws !== undefined) {
+          throw wake.throws;
+        }
         fake.wakeHandlers.push(onWake);
         const contact: WaiterContact = wake.warning !== undefined ? { kind: 'none' } : (wake.contact ?? { kind: 'pipe', path: `/fake/wake-${name}.sock` });
         return { contact, ...(wake.warning !== undefined && { warning: wake.warning }), close: () => { fake.wakeCalls.push('close'); } };

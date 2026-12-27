@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { mkdirSync, readFileSync, utimesSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { readWaiterHistory, waitersDir } from '@wadeck-app/queue-core';
 import { WAITER_STALE_AFTER_MS as STALE_AFTER_MS } from '@wadeck-app/queue-core';
@@ -24,7 +25,7 @@ const get = (overrides: { now?: number; isAlive?: (pid: number) => boolean } = {
 /** Rewrites one field of a waiter file (a record another process could have written) and keeps its heartbeat time. */
 function editFile(name: string, edit: (record: Record<string, unknown>) => void): void {
   const path = join(waitersDir(configDir), `waiter-${name}.json`);
-  const record = JSON.parse(readFileSync(path, 'utf8')) as Record<string, unknown>;
+  const record: Record<string, unknown> = JSON.parse(readFileSync(path, 'utf8'));
   edit(record);
   writeFileSync(path, JSON.stringify(record) + '\n');
   utimesSync(path, new Date(NOW), new Date(NOW));
@@ -132,8 +133,9 @@ describe('getWaiters: the waits running now, read from the waiter files (no daem
   });
 
   it('shows the filters and the working directory as written (no payload is stored, nothing to mask)', () => {
-    registerFixtureWait(configDir, { name: 'a.one', at: NOW, whens: ['payload.token=hunter2'], cwd: 'C:\\Users\\me\\app' });
-    expect(get().waiters[0]).toMatchObject({ whens: ['payload.token=hunter2'], cwd: 'C:\\Users\\me\\app' });
+    const cwd = join(tmpdir(), 'me', 'app');
+    registerFixtureWait(configDir, { name: 'a.one', at: NOW, whens: ['payload.token=hunter2'], cwd });
+    expect(get().waiters[0]).toMatchObject({ whens: ['payload.token=hunter2'], cwd });
   });
 
   it('a record that cannot be used is reported with its path and the others are still listed (never a silent shorter list)', () => {

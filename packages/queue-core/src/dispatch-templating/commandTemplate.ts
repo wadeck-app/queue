@@ -6,6 +6,7 @@
 
 import { findForbiddenSegment, walkPayloadPath, type WalkOptions } from '../util/walkPayloadPath.js';
 import { EventRefError } from './refResolver.js';
+import { getErrorMessage } from '../util/errors.js';
 
 /** One placeholder: `{{ field }}` or `{{ payload.field }}`. Sticky copies are used to match at a given position. */
 const PLACEHOLDER_SOURCE = '\\{\\{\\s*([\\w.]+)\\s*\\}\\}';
@@ -194,7 +195,7 @@ export function findTemplateProblem(command: string): string | undefined {
     result = scan(command);
   } catch (err) {
     if (err instanceof CommandTemplateError) {
-      return err.message;
+      return getErrorMessage(err);
     }
     throw err;
   }

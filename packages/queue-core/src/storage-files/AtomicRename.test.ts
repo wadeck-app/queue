@@ -54,7 +54,9 @@ describe('renameReplacing classifies the failure before waiting', () => {
     const sleeps: number[] = [];
     renameReplacing('a.tmp', 'a', {
       rename: () => {
-        if (failures-- > 0) throw errno('EBUSY');
+        if (failures-- > 0) {
+          throw errno('EBUSY');
+        }
       },
       sleep: ms => { sleeps.push(ms); },
       access: denied('EPERM'),
@@ -67,7 +69,9 @@ describe('renameReplacing classifies the failure before waiting', () => {
     const sleeps: number[] = [];
     renameReplacing('a.tmp', 'a', {
       rename: () => {
-        if (failures-- > 0) throw errno(code);
+        if (failures-- > 0) {
+          throw errno(code);
+        }
       },
       sleep: ms => { sleeps.push(ms); },
       access: ok,
@@ -111,7 +115,9 @@ describe('renameReplacing classifies the failure before waiting', () => {
     const accessed: string[] = [];
     const missingTarget = (path: string): void => {
       accessed.push(path);
-      if (path === 'dir/a') throw errno('ENOENT');
+      if (path === 'dir/a') {
+        throw errno('ENOENT');
+      }
     };
     let failures = 1;
     renameReplacing('dir/a.tmp', 'dir/a', {
@@ -151,7 +157,7 @@ describe('renameReplacing classifies the failure before waiting', () => {
     const source = join(dir, 'wal.ndjson.1.tmp');
     writeFileSync(target, 'old');
     writeFileSync(source, 'new');
-    execFileSync('attrib', ['+R', target]);
+    execFileSync('attrib', ['+R', target], { windowsHide: true });
     const sleeps: number[] = [];
     let message = '';
     try {
@@ -161,7 +167,7 @@ describe('renameReplacing classifies the failure before waiting', () => {
         message = (err as Error).message;
       }
     } finally {
-      execFileSync('attrib', ['-R', target]);
+      execFileSync('attrib', ['-R', target], { windowsHide: true });
       rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
     }
     expect(sleeps).toEqual([]);

@@ -111,6 +111,6 @@ describe('renderActionTemplate', () => {
   });
 
   it('counts bytes, not characters', () => {
-    expect(() => render('{{ payload.a }}', { a: 'é'.repeat(MAX_RENDERED_FIELD_BYTES / 2 + 1) })).toThrow(/bytes/);
+    expect(() => render('{{ payload.a }}', { a: '\u00e9'.repeat(MAX_RENDERED_FIELD_BYTES / 2 + 1) })).toThrow(/bytes/);
   });
 });

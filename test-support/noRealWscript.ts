@@ -20,7 +20,9 @@ const allowedCount = (): number => state[ALLOWED] ?? 0;
 
 export function forbidRealWscript(): void {
   const childProcess = createRequire(import.meta.url)('node:child_process') as { spawn: ((...args: unknown[]) => unknown) & { [GUARDED]?: true } };
-  if (childProcess.spawn[GUARDED] === true) return;
+  if (childProcess.spawn[GUARDED] === true) {
+    return;
+  }
   const realSpawn = childProcess.spawn;
   const guarded = function guardedSpawn(this: unknown, command: unknown, ...rest: unknown[]): unknown {
     if (allowedCount() === 0 && typeof command === 'string' && WSCRIPT.test(command)) {

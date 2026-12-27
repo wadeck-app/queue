@@ -19,6 +19,7 @@ import type { QueueLogWriter } from '../storage-logs/EventLogger.js';
 import type { HistoryWriter } from '../storage-logs/HistoryLog.js';
 import type { EventEnvelope, EventMeta, ResolvedSubscriber } from '../types.js';
 import { HISTORY_MAX_AGE_DAYS, HISTORY_MAX_TOTAL_BYTES } from '../storage-logs/LogRetention.js';
+import { getErrorMessage } from '../util/errors.js';
 
 const IS_WINDOWS = process.platform === 'win32';
 const NODE = process.execPath;
@@ -111,10 +112,10 @@ describe('RefResolver', () => {
     const error = caught as EventRefError;
     expect(error.permanent).toBe(true);
     expect(error.refId).toBe('gone-9');
-    expect(error.message).toContain('gone-9');
-    expect(error.message).toContain(`last ${HISTORY_MAX_AGE_DAYS + 1} calendar days`);
-    expect(error.message).toContain(`${Math.round(HISTORY_MAX_TOTAL_BYTES / (1024 * 1024))} MB`);
-    expect(error.message).toContain('queue history --event-id gone-9');
+    expect(getErrorMessage(error)).toContain('gone-9');
+    expect(getErrorMessage(error)).toContain(`last ${HISTORY_MAX_AGE_DAYS + 1} calendar days`);
+    expect(getErrorMessage(error)).toContain(`${Math.round(HISTORY_MAX_TOTAL_BYTES / (1024 * 1024))} MB`);
+    expect(getErrorMessage(error)).toContain('queue history --event-id gone-9');
   });
 
   it('a null reference (legacy dead-letter entry) is a permanent error that says there is no base event', () => {

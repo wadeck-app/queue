@@ -48,7 +48,7 @@ export function findOrchProgram(env: NodeJS.ProcessEnv = process.env, platform: 
     return findWindowsProgram('orch', undefined, env) ?? null;
   }
   try {
-    const result = execFileSync('which', ['orch'], { encoding: 'utf-8', stdio: ['pipe', 'pipe', 'pipe'] });
+    const result = execFileSync('which', ['orch'], { encoding: 'utf-8', stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
     const line = result.trim().split('\n')[0]?.trim();
     return line && line.length > 0 ? line : null;
   } catch {

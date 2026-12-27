@@ -82,10 +82,10 @@ export function createRemoteAction(runner: MachineRunner): ActionPlugin {
       } catch (err) {
         // The history could not be read right now: a retry can work
         if (err instanceof EventRefError) {
-          return { success: false, error: `action 'remote' cannot render 'with.payload': ${err.message}` };
+          return { success: false, error: `action 'remote' cannot render 'with.payload': ${getErrorMessage(err)}` };
         }
         if (err instanceof ActionTemplateError) {
-          return { success: false, permanent: true, error: `action 'remote' cannot render ${err.message}` };
+          return { success: false, permanent: true, error: `action 'remote' cannot render ${getErrorMessage(err)}` };
         }
         return { success: false, permanent: true, error: `action 'remote' cannot render 'with.payload': ${getErrorMessage(err)}` };
       }
@@ -97,7 +97,7 @@ export function createRemoteAction(runner: MachineRunner): ActionPlugin {
       try {
         command = pushCommand(event);
       } catch (error) {
-        return { success: false, permanent: true, error: `action 'remote': ${error instanceof RemoteCommandError ? error.message : getErrorMessage(error)}` };
+        return { success: false, permanent: true, error: `action 'remote': ${getErrorMessage(error)}` };
       }
       // The signal stops `machine` when the daemon gives this run up (its retry sends the event): the push is not left running on its own. A push that did complete is
       // reported as done whatever the signal says, so the retry does not send it twice.

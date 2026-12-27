@@ -87,7 +87,7 @@ export function loadDistributeConfig(configDir: string): DistributeConfig {
   if (typeof parsed !== 'object' || Array.isArray(parsed)) {
     return fail(file, 'the file must be a mapping (key: value lines).', `write for example "replayMaxAge: ${spell(REPLAY_MAX_AGE_LIMIT_MS)}".`);
   }
-  const record = parsed as Record<string, unknown>;
+  const record: Record<string, unknown> = Object.fromEntries(Object.entries(parsed));
   for (const key of Object.keys(record)) {
     if (!KNOWN_KEYS.includes(key)) {
       return fail(file, `unknown key '${key}' (known: ${KNOWN_KEYS.join(', ')}).`, `rename or remove '${key}'.`);

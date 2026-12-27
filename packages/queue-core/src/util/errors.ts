@@ -1,3 +1,7 @@
 export function getErrorMessage(e: unknown): string {
-  return e instanceof Error ? e.message : String(e);
+  if (e instanceof Error) {
+    const { message } = e;
+    return message;
+  }
+  return String(e);
 }

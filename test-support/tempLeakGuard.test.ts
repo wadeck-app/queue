@@ -255,7 +255,7 @@ describe('the globalSetup, in a real vitest run', () => {
 
   it('counts a leak made by a process the test spawned (a daemon, a bundle), not only by the test itself', () => {
     const { status, output } = runProject(
-      `import { execFileSync } from 'node:child_process';\nit('spawns', () => { execFileSync(process.execPath, [process.cwd() + '/child.mjs']); });\n`,
+      `import { execFileSync } from 'node:child_process';\nit('spawns', () => { execFileSync(process.execPath, [process.cwd() + '/child.mjs'], { windowsHide: true }); });\n`,
       { 'child.mjs': `import { mkdtempSync } from 'node:fs';\nimport { tmpdir } from 'node:os';\nimport { join } from 'node:path';\nmkdtempSync(join(tmpdir(), 'queue-fixture-child-'));\n` }
     );
     expect(output).toContain('queue-fixture-child (1)');

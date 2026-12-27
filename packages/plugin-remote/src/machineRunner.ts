@@ -4,6 +4,7 @@
 // the stdin channel (`--stdin -`), with the input declared as a rule (`--stdin-format json --stdin-chars utf8-text --stdin-max 64k`) so that a command the peer
 // does not allow yet can be reviewed by its admin. This is machine's own security model: the runner never sends the data any other way.
 import { spawn } from 'node:child_process';
+import { getErrorMessage, isRecord } from '@wadeck-app/queue-core';
 
 /** One call of `machine run`. The `command` was validated by remoteCommand.ts (one line of printable ASCII, no shell metacharacter). */
 export interface MachineCall {
@@ -83,8 +84,8 @@ export function launchOf(platform: NodeJS.Platform, env: NodeJS.ProcessEnv, args
 
 export interface RunningProcess {
   stdin: { end(data: string): unknown; on(event: 'error', listener: () => void): unknown };
-  stdout: { on(event: 'data', listener: (chunk: Buffer | string) => void): unknown };
-  stderr: { on(event: 'data', listener: (chunk: Buffer | string) => void): unknown };
+  stdout: { on(event: 'data', listener: (chunk: unknown) => void): unknown };
+  stderr: { on(event: 'data', listener: (chunk: unknown) => void): unknown };
   once(event: 'close', listener: (code: number | null) => void): unknown;
   once(event: 'error', listener: (error: Error & { code?: string }) => void): unknown;
   kill(): unknown;
@@ -148,15 +149,14 @@ function optionalText(value: unknown): string | undefined {
 function parseDocument(text: string): MachineDocument | undefined {
   let parsed: unknown;
   try {
-    parsed = JSON.parse(text) as unknown;
+    parsed = JSON.parse(text);
   } catch {
     return undefined;
   }
-  if (typeof parsed !== 'object' || parsed === null) {
+  if (!isRecord(parsed)) {
     return undefined;
   }
-  const value = parsed as Record<string, unknown>;
-  const { exitCode, stdout, stderr, timedOut, truncated, type, code, message, reason } = value;
+  const { exitCode, stdout, stderr, timedOut, truncated, type, code, message, reason } = parsed;
   if (exitCode !== null && exitCode !== undefined && typeof exitCode !== 'number') {
     return undefined;
   }
@@ -173,12 +173,15 @@ function parseDocument(text: string): MachineDocument | undefined {
   };
 }
 
-function chunkText(chunk: Buffer | string): string {
-  return typeof chunk === 'string' ? chunk : chunk.toString('utf8');
+function chunkText(chunk: unknown): string {
+  if (typeof chunk === 'string') {
+    return chunk;
+  }
+  return Buffer.isBuffer(chunk) ? chunk.toString('utf8') : String(chunk);
 }
 
 export function createNodeMachineRunner(deps: NodeRunnerDeps = {}): MachineRunner {
-  const doSpawn: SpawnFn = deps.spawn ?? ((file, args, options) => spawn(file, args, options) as unknown as RunningProcess);
+  const doSpawn: SpawnFn = deps.spawn ?? ((file, args, options) => spawn(file, args, { ...options, windowsHide: true }) as unknown as RunningProcess);
   const platform = deps.platform ?? process.platform;
   const env = deps.env ?? process.env;
   const killTree = deps.killTree ?? defaultKillTree(platform, doSpawn, env);
@@ -191,7 +194,7 @@ export function createNodeMachineRunner(deps: NodeRunnerDeps = {}): MachineRunne
         try {
           child = doSpawn(launch.file, launch.args, { shell: false, windowsHide: true, env, stdio: ['pipe', 'pipe', 'pipe'] });
         } catch (error) {
-          resolve({ kind: 'failed', message: `could not start machine: ${error instanceof Error ? error.message : String(error)}. Fix: check that \`machine --help\` works in this terminal.` });
+          resolve({ kind: 'failed', message: `could not start machine: ${getErrorMessage(error)}. Fix: check that \`machine --help\` works in this terminal.` });
           return;
         }
         let out = '';
@@ -233,7 +236,7 @@ export function createNodeMachineRunner(deps: NodeRunnerDeps = {}): MachineRunne
         });
         // A closed pipe (the process ended before reading its stdin) is told by its exit, not by this error
         child.stdin.on('error', () => undefined);
-        child.once('error', (error) => finish({ kind: 'failed', message: error.code === 'ENOENT' ? MACHINE_NOT_FOUND : `could not run machine: ${error.message}` }));
+        child.once('error', (error) => finish({ kind: 'failed', message: error.code === 'ENOENT' ? MACHINE_NOT_FOUND : `could not run machine: ${getErrorMessage(error)}` }));
         child.once('close', (code) => {
           // The document first, whatever the exit code: machine tells a refusal or an unknown peer there, with the stable code the caller acts on
           const document = parseDocument(out);

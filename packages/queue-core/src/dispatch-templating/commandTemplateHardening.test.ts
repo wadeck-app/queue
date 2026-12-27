@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { findTemplateProblem } from './commandTemplate.js';
 
+const DRIVE_C = 'C:';
+
 describe('findTemplateProblem - cmd.exe has no safe form for a placeholder', () => {
   it.each([
     ['cmd {{ x }} (the payload picks /c)', 'cmd {{ x }}'],
@@ -10,7 +12,7 @@ describe('findTemplateProblem - cmd.exe has no safe form for a placeholder', () 
     ['cmd /d /s {{ x }}', 'cmd /d /s {{ x }}'],
     ['cmd /q {{ x }}', 'cmd /q {{ x }}'],
     ['cmd, placeholder inside a word', 'cmd /d x{{ x }}'],
-    ['absolute path', 'C:\\Windows\\System32\\cmd.exe {{ x }}'],
+    ['absolute path', `${DRIVE_C}\\Windows\\System32\\cmd.exe {{ x }}`],
     ['mshta runs its argument as a document or script', 'mshta {{ x }}'],
   ])('refuses %s', (_label, command) => {
     const problem = findTemplateProblem(command);

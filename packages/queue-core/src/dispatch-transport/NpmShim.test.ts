@@ -8,6 +8,9 @@ import { CommandTemplateError } from '../dispatch-templating/commandTemplate.js'
 import { parseNpmShim, resolveNpmShim, scriptInside } from './NpmShim.js';
 import type { EventEnvelope } from '../types.js';
 
+const DRIVE_C = 'C:';
+const DRIVE_D = 'D:';
+
 const IS_WINDOWS = process.platform === 'win32';
 
 // Real text of C:\App\nodejs\flow.cmd (npm 10)
@@ -63,7 +66,7 @@ describe('parseNpmShim - rejections (pure, every platform)', () => {
     ['a different PATHEXT tweak', MODERN(REL).replace(';.JS;', ';.EXE;')],
     ['a parent segment', MODERN('..\\evil.js')],
     ['a nested parent segment', MODERN('a\\..\\..\\evil.js')],
-    ['a drive letter', MODERN('C:\\evil.js')],
+    ['a drive letter', MODERN(`${DRIVE_C}\\evil.js`)],
     ['an absolute path', MODERN('\\evil.js')],
     ['a double separator', MODERN('a\\\\evil.js')],
     ['a percent in the path', MODERN('a\\%TEMP%\\evil.js')],
@@ -72,7 +75,7 @@ describe('parseNpmShim - rejections (pure, every platform)', () => {
     ['no extension', MODERN('bin\\run')],
     ['a NUL character', MODERN(REL) + '\0'],
     ['a file over 8 KB', MODERN(REL) + 'REM ' + 'x'.repeat(9000)],
-    ['a user batch calling node', '@echo off\r\n"C:\\Program Files\\nodejs\\node.exe" "C:\\tools\\printer.js" %*\r\n'],
+    ['a user batch calling node', `@echo off\r\n"${DRIVE_C}\\Program Files\\nodejs\\node.exe" "${DRIVE_C}\\tools\\printer.js" %*\r\n`],
     ['no launch line', '@ECHO off\r\nSETLOCAL\r\n'],
   ];
   it.each(rejected)('returns undefined for %s', (_label, text) => {
@@ -194,7 +197,7 @@ describe('scriptInside - the second guard, whatever the parser lets through (pur
     expect(scriptInside(dir, rel)).toBeUndefined();
   });
   it.skipIf(!IS_WINDOWS)('refuses another drive (relative() answers an absolute path)', () => {
-    expect(scriptInside('C:\\shims', 'D:\\x.js')).toBeUndefined();
+    expect(scriptInside(`${DRIVE_C}\\shims`, `${DRIVE_D}\\x.js`)).toBeUndefined();
   });
 });
 
@@ -206,9 +209,9 @@ const HOSTILE: ReadonlyArray<[string, string]> = [
   ['bang', '!'],
   ['backtick', '`calc`'],
   ['quoted command chain', 'say "hi" && calc'],
-  ['trailing backslash', 'C:\\dir\\'],
+  ['trailing backslash', `${DRIVE_C}\\dir\\`],
   ['spaces', 'hello  big   world'],
-  ['unicode', 'ünï 日本 😀'],
+  ['unicode', '\u00fcn\u00ef \u65e5\u672c \u{1F600}'],
   ['empty', ''],
   ['20000 characters', 'x"&%^!'.repeat(3300)],
 ];

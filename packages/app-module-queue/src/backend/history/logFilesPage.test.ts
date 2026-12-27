@@ -9,6 +9,10 @@ import { registeredRoutes } from '../shared/registeredRoutes.testUtil.js';
 type Node = Record<string, unknown>;
 
 const here = dirname(fileURLToPath(import.meta.url));
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
+}
 const doc = yaml.load(readFileSync(join(here, '../../dsl-views/log-files-page.yaml'), 'utf-8')) as Node;
 const sections = doc['sections'] as Node[];
 const actions = doc['$actions'] as Record<string, { url: string; confirm?: string; reloadSources?: boolean; errorPrefix?: string; successMessage?: string }>;
@@ -32,15 +36,19 @@ describe('log-files-page.yaml', () => {
   });
 
   it('binds only keys the route answers', () => {
-    const response = getLogFiles(join(here, 'no-such-dir-for-the-page-test')) as unknown as Record<string, unknown>;
+    const response: unknown = getLogFiles(join(here, 'no-such-dir-for-the-page-test'));
     const text = readFileSync(join(here, '../../dsl-views/log-files-page.yaml'), 'utf-8');
     for (const [, path] of text.matchAll(/\$sources\.files\.([A-Za-z.]+)/g)) {
       let node: unknown = response;
       for (const key of path!.split('.')) {
         // lastPrune and warning exist only when there is something to say; length is the array property
-        if (key === 'lastPrune' || key === 'warning' || key === 'length') break;
-        node = (node as Record<string, unknown>)[key];
-        if (node === undefined) throw new Error(`the page binds $sources.files.${path} but the route does not answer ${key}`);
+        if (key === 'lastPrune' || key === 'warning' || key === 'length') {
+          break;
+        }
+        node = isRecord(node) ? node[key] : undefined;
+        if (node === undefined) {
+          throw new Error(`the page binds $sources.files.${path} but the route does not answer ${key}`);
+        }
       }
     }
   });
@@ -68,10 +76,13 @@ describe('log-files-page.yaml', () => {
   it('every action name used by a button or a row exists, and every action reloads the sources', () => {
     const used = new Set<string>();
     const walk = (node: unknown): void => {
-      if (Array.isArray(node)) node.forEach(walk);
-      else if (node && typeof node === 'object') {
-        const record = node as Record<string, unknown>;
-        if (typeof record['action'] === 'string') used.add(record['action']);
+      if (Array.isArray(node)) {
+        node.forEach(walk);
+      } else if (isRecord(node)) {
+        const record = node;
+        if (typeof record['action'] === 'string') {
+          used.add(record['action']);
+        }
         Object.values(record).forEach(walk);
       }
     };

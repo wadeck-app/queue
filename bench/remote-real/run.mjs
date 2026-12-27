@@ -19,7 +19,7 @@ function fail(message) {
 }
 
 function run(command, args, input) {
-  const result = spawnSync(command, args, { encoding: 'utf-8', input, timeout: 120_000, shell: process.platform === 'win32' });
+  const result = spawnSync(command, args, { encoding: 'utf-8', input, timeout: 120_000, shell: process.platform === 'win32', windowsHide: true });
   if (result.error) {
     fail(`${command} ${args.join(' ')} could not run: ${result.error.message}`);
   }
@@ -52,7 +52,7 @@ const event = 'remote.test.real';
 const runId = randomUUID();
 const probe = { probe: 'remote-test', from: 'queue-owner', runId };
 const startedAt = Date.now();
-const waiter = spawn('queue', ['wait', event, '--remote', peer, '--since', '1m', '--timeout', '55s', '--name', 'queue-owner.remote-test', '--json', '--cli-foreground'], { shell: process.platform === 'win32', stdio: ['ignore', 'pipe', 'pipe'] });
+const waiter = spawn('queue', ['wait', event, '--remote', peer, '--since', '1m', '--timeout', '55s', '--name', 'queue-owner.remote-test', '--json', '--cli-foreground'], { shell: process.platform === 'win32', windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
 let out = '';
 let err = '';
 waiter.stdout.on('data', (chunk) => { out += chunk; });

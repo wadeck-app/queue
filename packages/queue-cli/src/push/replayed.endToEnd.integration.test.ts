@@ -37,7 +37,9 @@ const ran = (): string[] => (existsSync(marker) ? readFileSync(marker, 'utf8').s
 const waitRan = async (count: number): Promise<void> => {
   const deadline = Date.now() + 20_000;
   while (ran().length < count) {
-    if (Date.now() > deadline) throw new Error(`the subscriber ran ${ran().length} time(s), expected ${count}`);
+    if (Date.now() > deadline) {
+      throw new Error(`the subscriber ran ${ran().length} time(s), expected ${count}`);
+    }
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
 };

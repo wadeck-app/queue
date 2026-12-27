@@ -137,7 +137,7 @@ afterAll(() => {
 });
 
 function runConsumer(file: string): Seen {
-  const out = execFileSync(process.execPath, [join(consumerDir, file)], { cwd: consumerDir, encoding: 'utf8' });
+  const out = execFileSync(process.execPath, [join(consumerDir, file)], { cwd: consumerDir, encoding: 'utf8', windowsHide: true });
   return JSON.parse(out.trim().split('\n').pop() ?? '') as Seen;
 }
 

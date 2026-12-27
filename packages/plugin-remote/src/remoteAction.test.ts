@@ -7,7 +7,7 @@ const envelope: EventEnvelope = {
   id: 'wal-id',
   timestamp: '2026-01-02T03:04:05.000Z',
   event: 'task.status.changed',
-  payload: { taskId: 'c4bd94c6', status: 'on-hold', note: 'a "quoted" é' },
+  payload: { taskId: 'c4bd94c6', status: 'on-hold', note: 'a "quoted" \u00e9' },
   meta: { eventId: 'first-push' },
 };
 
@@ -57,7 +57,7 @@ describe('remote action: run', () => {
     expect(calls).toHaveLength(1);
     expect(calls[0]!.peer).toBe('thinkcentre');
     expect(calls[0]!.command).toBe('queue push todo.task.updated --stdin --cli-foreground');
-    expect(JSON.parse(calls[0]!.stdin!)).toEqual({ taskId: 'c4bd94c6', status: 'on-hold', note: 'a "quoted" é' });
+    expect(JSON.parse(calls[0]!.stdin!)).toEqual({ taskId: 'c4bd94c6', status: 'on-hold', note: 'a "quoted" \u00e9' });
     expect(calls[0]!.command).not.toContain('c4bd94c6');
   });
 

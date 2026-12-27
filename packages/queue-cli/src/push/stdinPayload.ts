@@ -1,3 +1,4 @@
+import { getErrorMessage } from '@wadeck-app/queue-core';
 /**
  * `queue push <event> --stdin`: the JSON payload comes from the standard input instead of the command line. It exists for a caller that must not put data in the
  * command text: a `machine run` on a peer allows a command by its exact text (or a typed template) and carries the data on the stdin channel, 512 KiB at most.
@@ -40,7 +41,7 @@ export function readStdinPayload(stdin: StdinSource, maxBytes: number = STDIN_PA
       }
       text += chunk;
     });
-    stdin.on('error', (error) => finish({ ok: false, message: `could not read the payload from stdin: ${error.message}` }));
+    stdin.on('error', (error) => finish({ ok: false, message: `could not read the payload from stdin: ${getErrorMessage(error)}` }));
     stdin.on('end', () => {
       if (done) {
         return;
@@ -52,7 +53,7 @@ export function readStdinPayload(stdin: StdinSource, maxBytes: number = STDIN_PA
       try {
         finish({ ok: true, payload: JSON.parse(text) });
       } catch (error) {
-        finish({ ok: false, message: `the payload on stdin is not valid JSON (${error instanceof Error ? error.message : String(error)}). Fix: send one JSON document, for example {"key":"value"}.` });
+        finish({ ok: false, message: `the payload on stdin is not valid JSON (${getErrorMessage(error)}). Fix: send one JSON document, for example {"key":"value"}.` });
       }
     });
   });

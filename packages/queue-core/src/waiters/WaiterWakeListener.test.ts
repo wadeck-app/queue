@@ -109,7 +109,9 @@ describe.skipIf(!REAL_SUPPORTED)('a real wake pipe on this platform', () => {
   // A crashed wait leaves its socket file. POSIX only (a Windows pipe vanishes with its owner); the owner is a real process killed with SIGKILL
   it.skipIf(process.platform === 'win32')('a socket file left by a killed owner is swept by the next wait, and a wait with the same name listens in its place', async () => {
     const address = deriveWakeAddress(configDir, 'a.round');
-    if (address.kind !== 'pipe') throw new Error('no address for the test');
+    if (address.kind !== 'pipe') {
+      throw new Error('no address for the test');
+    }
     mkdirSync(join(configDir, 'waiters'), { recursive: true });
     const owner = spawn(process.execPath, [fileURLToPath(new URL('./wakeSocketOwner.testUtil.mjs', import.meta.url)), address.path], { stdio: ['ignore', 'pipe', 'inherit'] });
     await new Promise<void>((resolve, reject) => {
@@ -145,7 +147,9 @@ function fakeFs(entries: Record<string, FakeStat>, calls: string[]): WakeFs {
     mkdir: (path, mode) => { calls.push(`mkdir ${path} ${mode.toString(8)}`); },
     lstat: (path) => {
       const entry = entries[path];
-      if (entry === undefined) throw Object.assign(new Error('ENOENT'), { code: 'ENOENT' });
+      if (entry === undefined) {
+        throw Object.assign(new Error('ENOENT'), { code: 'ENOENT' });
+      }
       return {
         isSocket: () => entry.kind === 'socket',
         isDirectory: () => entry.kind === 'dir',
@@ -158,7 +162,9 @@ function fakeFs(entries: Record<string, FakeStat>, calls: string[]): WakeFs {
     chmod: (path, mode) => {
       calls.push(`chmod ${path} ${mode.toString(8)}`);
       const entry = entries[path];
-      if (entry !== undefined && entry.kind === 'dir') entries[path] = { ...entry, mode: 0o40000 | mode };
+      if (entry !== undefined && entry.kind === 'dir') {
+        entries[path] = { ...entry, mode: 0o40000 | mode };
+      }
     },
     readdir: (path) => Object.keys(entries).filter((p) => p.startsWith(`${path}/`) && !p.slice(path.length + 1).includes('/')).map((p) => p.slice(path.length + 1)),
   };
@@ -187,7 +193,9 @@ describe('openWakeListener: what it checks before it listens (injected file syst
   const waiters = '/home/me/.config/queue/waiters';
   const socketPath = (name: string): string => {
     const a = deriveWakeAddress(configDir, name, LINUX);
-    if (a.kind !== 'pipe') throw new Error('no address');
+    if (a.kind !== 'pipe') {
+      throw new Error('no address');
+    }
     return a.path;
   };
   const server = (fail?: string): { create: () => net.Server; instance: FakeServer } => {

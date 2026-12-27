@@ -235,7 +235,9 @@ function snapshotOf(dir: string): Record<string, string> {
   const walk = (current: string): void => {
     for (const entry of readdirSync(current, { withFileTypes: true })) {
       const path = join(current, entry.name);
-      if (entry.isDirectory()) walk(path);
+      if (entry.isDirectory()) {
+        walk(path);
+      }
       else out[path] = `${readFileSync(path, 'utf8')}@${statSync(path).mtimeMs}`;
     }
   };

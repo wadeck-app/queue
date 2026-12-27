@@ -3,6 +3,7 @@ import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { WebSocketServer } from 'ws';
+import { isRecord } from '@wadeck-app/queue-core';
 import { RelayConnection } from './RelayConnection.js';
 import { waitFor } from '../testing/waitFor.js';
 
@@ -37,7 +38,10 @@ async function runAgainstFakeRelay(clientVersion: string | undefined): Promise<{
   wss.on('connection', (ws, request) => {
     userAgent = request.headers['user-agent'];
     ws.on('message', (data) => {
-      const message = JSON.parse(String(data)) as Record<string, unknown>;
+      const message: unknown = JSON.parse(String(data));
+      if (!isRecord(message)) {
+        return;
+      }
       // Only the auth message is answered, as the real relay does: the subscribe that follows must not count as a second authentication
       if (message['type'] === 'auth') {
         auth = message;

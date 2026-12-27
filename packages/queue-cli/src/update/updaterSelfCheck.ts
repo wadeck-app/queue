@@ -1,5 +1,14 @@
 import { join } from 'node:path';
 
+// Local on purpose: the updater bundle must not import the queue runtime (queue-core).
+function errorReason(err: unknown): string {
+  if (err instanceof Error) {
+    const { message } = err;
+    return message;
+  }
+  return String(err);
+}
+
 export interface SelfCheckDeps {
   pkgName: string;
   execPath: string;
@@ -24,7 +33,7 @@ export function prepareSelfCheck(deps: SelfCheckDeps): SelfCheckSetup {
   try {
     npmRoot = deps.execNpm(['root', '-g']).trim();
   } catch (err) {
-    const reason = err instanceof Error ? err.message : String(err);
+    const reason = errorReason(err);
     return {
       warning: `the post-install self-check is skipped, so a broken install will NOT be rolled back automatically: "npm root -g" failed: ${reason}. Fix: make npm work in this environment, then run 'queue cli self-check' after the update.`,
     };

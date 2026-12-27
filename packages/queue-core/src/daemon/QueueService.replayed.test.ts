@@ -6,6 +6,7 @@ import { createQueueService } from './QueueService.js';
 import { HistoryReader } from '../storage-logs/HistoryReader.js';
 import { Wal } from '../storage-queues/Wal.js';
 import { waitFor } from '../operations/waitFor.testUtil.js';
+import { asRecord } from '../util/isRecord.js';
 
 // Push protocol 1.9.0: a REPLAYED push (an old event seen again, e.g. by a node that did not see it live) updates the state (history, dedupe) and runs no subscriber.
 let configDir: string;
@@ -43,7 +44,7 @@ describe('a push with replayed: true', () => {
     expect(walEntries()).toBe(0);
     const [entry] = history();
     expect(entry).toMatchObject({ eventId: answer.eventId, matchedCount: 0 });
-    expect((entry as unknown as Record<string, unknown>)['replayed']).toBe(true);
+    expect(asRecord(entry)['replayed']).toBe(true);
   });
 
   it('claims the origin id: the same entry applied again is a duplicate, live or replayed', async () => {

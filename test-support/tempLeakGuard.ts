@@ -2,13 +2,22 @@
 //
 // Design: the guard cannot compare "the temp dir before and after" (another vitest run, another session or any other tool writes there at the same time and
 // would make it fail for nothing). Instead each run gets a private temp root, and everything the run creates, in the test processes AND in the processes they
-// spawn (daemons, bundles), lands in it because TMPDIR / TEMP / TMP point to it for the whole run. What is left in it when the run ends was created by this
+// starting (daemons, bundles), lands in it because TMPDIR / TEMP / TMP point to it for the whole run. What is left in it when the run ends was created by this
 // run and not removed: that is a leak, by construction, whatever the name or the way it was created.
 //
 // Not a package: no import from or to a package (queue-sdk is published and stays free of test code).
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+
+// Local on purpose: this folder imports nothing from a package.
+function errorText(err: unknown): string {
+  if (err instanceof Error) {
+    const { message } = err;
+    return message;
+  }
+  return String(err);
+}
 
 /**
  * Prefix of the private root. Deliberately short: product code derives unix socket paths from the temp dir (`<tmpdir>/queue-wait-<uid>/...sock`, 104 bytes
@@ -65,7 +74,7 @@ function removeRunRoot(root: string): void {
     }
     remove(root);
   } catch (err) {
-    console.warn(`Could not remove the temp dir of the test run ${root}: ${err instanceof Error ? err.message : String(err)}. A process started by a test may still use it; the next run removes it once it is a day old. Fix: delete it by hand.`);
+    console.warn(`Could not remove the temp dir of the test run ${root}: ${errorText(err)}. A process started by a test may still use it; the next run removes it once it is a day old. Fix: delete it by hand.`);
   }
 }
 
@@ -118,7 +127,7 @@ export function sweepStaleRunRoots(realTmp: string, options: { now?: () => numbe
       remove(path);
       removed.push(path);
     } catch (err) {
-      warn(`Could not remove the stale test run directory ${path}: ${err instanceof Error ? err.message : String(err)}. Fix: delete it by hand.`);
+      warn(`Could not remove the stale test run directory ${path}: ${errorText(err)}. Fix: delete it by hand.`);
     }
   }
   return removed;

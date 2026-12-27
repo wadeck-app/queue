@@ -267,9 +267,9 @@ export function commandHelp(command: string, rest: readonly string[]): string | 
       return PLUGIN_HELP;
     case 'events':
       return EVENTS_HELP;
-    default:
-      return usageLinesOf(command);
   }
+  // Any other command: its lines of the global usage
+  return usageLinesOf(command);
 }
 
 /** The lines of the global usage that describe `queue <command>` (the line and its indented continuation), the whole usage when none does. */
@@ -671,7 +671,7 @@ function exitOnInvalidPortEnv(variables: readonly string[]): void {
     assertPortEnvValid(variables);
   } catch (err: unknown) {
     if (err instanceof InvalidPortEnvError) {
-      process.stderr.write(`[fail] ${err.message}\n`);
+      process.stderr.write(`[fail] ${getErrorMessage(err)}\n`);
       process.exit(1);
     }
     throw err;
@@ -984,7 +984,9 @@ async function main(): Promise<void> {
   if (flagCheck?.problem !== undefined) {
     for (const message of flagCheck.problem.messages) process.stderr.write(`[fail] ${message}\n`);
     process.stderr.write(`Usage: ${flagCheck.problem.usage}\n`);
-    if (flagCheck.problem.hint !== undefined) process.stderr.write(`${flagCheck.problem.hint}\n`);
+    if (flagCheck.problem.hint !== undefined) {
+      process.stderr.write(`${flagCheck.problem.hint}\n`);
+    }
     process.exit(1);
   }
 
@@ -1489,7 +1491,9 @@ async function main(): Promise<void> {
           // The package dir is the folder of the bundle: the copy installed next to it (top level) and the one nested inside it are both looked at
           const packageDir = pathDirname(fileURLToPath(import.meta.url));
           const { found: leftovers, unreadable } = scanLeftoverPlatformPackages([pathDirname(packageDir), nestedScopeDir(packageDir)], { cliName: 'queue-cli' });
-          for (const line of [...leftoverPlatformPackageWarnings(leftovers, 'queue'), ...unreadableLeftoverWarnings(unreadable)]) process.stderr.write(`[warn] launcher — ${line}\n`);
+          for (const line of [...leftoverPlatformPackageWarnings(leftovers, 'queue'), ...unreadableLeftoverWarnings(unreadable)]) {
+            process.stderr.write(`[warn] launcher - ${line}\n`);
+          }
           const found = leftovers.length === 0 ? 'no native launcher installed' : `${leftovers.length} old native launcher package(s) found (see the warning)`;
           return { name: 'launcher', ok: true, detail: unreadable.length === 0 ? found : `${found}; ${unreadable.length} folder(s) could not be checked (see the warning)` };
         },

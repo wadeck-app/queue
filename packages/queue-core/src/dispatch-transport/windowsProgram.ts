@@ -53,7 +53,7 @@ export function describePathEntryCount(env: NodeJS.ProcessEnv): string {
  * The file `program` designates on Windows, trying the PATHEXT extensions. A bare name (`tool`) is looked up on PATH ONLY: the working directory of a
  * subscriber is often a cloned project, and a `tool.cmd` planted there must not run in place of the real tool (cmd.exe would run it; this does not).
  * Relative PATH entries (`.`, `bin`) are skipped for the same reason.
- * A program written with a directory (`./tool.cmd`, `sub\tool`, `C:\x\tool.exe`) is resolved as given, relative to the working directory.
+ * A program written with a directory (`./tool.cmd`, `sub\tool`, `<drive>\x\tool.exe`) is resolved as given, relative to the working directory.
  * Node itself only tries .com and .exe, which is why a .cmd shim like `npm` or `queue` needs this.
  */
 export function findWindowsProgram(program: string, cwd: string | undefined, env: NodeJS.ProcessEnv): string | undefined {

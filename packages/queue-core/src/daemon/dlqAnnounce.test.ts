@@ -13,6 +13,7 @@ import { HistoryReader, type HistoryEntry } from '../storage-logs/HistoryReader.
 import { listDlqEntries } from '../operations/operations.js';
 import { waitFor } from '../operations/waitFor.testUtil.js';
 import { seededDlqEntry } from '../operations/queueEntries.testUtil.js';
+import { asRecord } from '../util/isRecord.js';
 
 // queue.dlq.added is never lost: when the emit does not succeed the row is still written, marked announce 'pending', and the daemon emits it later.
 
@@ -39,7 +40,7 @@ afterEach(() => {
 const wal = (): WalEntry[] => new Wal(join(configDir, 'wal.ndjson')).readAll();
 const history = (): HistoryReader => new HistoryReader(join(configDir, 'history'));
 const added = (): HistoryEntry[] => history().read({ event: 'queue.dlq.added' }).reverse();
-const payloadOf = (entry: HistoryEntry): Record<string, unknown> => entry.payload as Record<string, unknown>;
+const payloadOf = (entry: HistoryEntry): Record<string, unknown> => asRecord(entry.payload);
 
 let ymlPath = '';
 

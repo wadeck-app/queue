@@ -129,10 +129,10 @@ export const emitAction: ActionPlugin = {
     } catch (err) {
       // The history could not be read right now: a retry can work
       if (err instanceof EventRefError) {
-        return { success: false, error: `action 'emit' cannot render 'with.payload': ${err.message}` };
+        return { success: false, error: `action 'emit' cannot render 'with.payload': ${getErrorMessage(err)}` };
       }
       if (err instanceof ActionTemplateError) {
-        return { success: false, permanent: true, error: `action 'emit' cannot render ${err.message}` };
+        return { success: false, permanent: true, error: `action 'emit' cannot render ${getErrorMessage(err)}` };
       }
       return { success: false, permanent: true, error: `action 'emit' cannot render 'with.payload': ${getErrorMessage(err)}` };
     }

@@ -6,6 +6,7 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { getErrorMessage } from '@wadeck-app/queue-core';
 import { listPlugins, PLUGIN_NAME_PATTERN, pluginEnvironment } from './pluginRegistry.js';
 
 export interface PluginCliDeps {
@@ -38,7 +39,7 @@ export function pluginCommand(args: string[], deps: PluginCliDeps): number {
   }
   const result = spawnSync(process.execPath, [file, ...rest], { stdio: 'inherit', env: pluginEnvironment(packageDir, deps.configDir), windowsHide: true });
   if (result.error !== undefined) {
-    deps.io.stderr.write(`[fail] cannot run the plugin ${name}: ${result.error.message}\n`);
+    deps.io.stderr.write(`[fail] cannot run the plugin ${name}: ${getErrorMessage(result.error)}\n`);
     return 1;
   }
   return result.status ?? 1;

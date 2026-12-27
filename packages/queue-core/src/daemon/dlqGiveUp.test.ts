@@ -14,6 +14,7 @@ import { listDlqEntries } from '../operations/operations.js';
 import { waitFor } from '../operations/waitFor.testUtil.js';
 import type { EventEnvelope } from '../types.js';
 import { seededDlqEntry, seededWalEntry } from '../operations/queueEntries.testUtil.js';
+import { asRecord } from '../util/isRecord.js';
 
 // The loss window (emit BEFORE the DLQ row) and the daemon RPCs `give-up` / `give-up-stuck`, which run the operation themselves and emit the events from what they moved.
 // No client can supply the data an event is built from: the RPCs take an id (or nothing) and the daemon reads everything else from its own files.
@@ -43,7 +44,7 @@ const history = (): HistoryReader => new HistoryReader(join(configDir, 'history'
 const emitted = (event: string): HistoryEntry[] => history().read({ event }).reverse();
 const added = (): HistoryEntry[] => emitted('queue.dlq.added');
 const removed = (): HistoryEntry[] => emitted('queue.dlq.removed');
-const payloadOf = (entry: HistoryEntry): Record<string, unknown> => entry.payload as Record<string, unknown>;
+const payloadOf = (entry: HistoryEntry): Record<string, unknown> => asRecord(entry.payload);
 
 async function projectWith(yml: string): Promise<string> {
   const project = await addProject(registryDir, { name: 'app', path: projectDir });

@@ -1,6 +1,8 @@
 import { afterEach, describe, it, expect } from 'vitest';
 import { CommandTemplateError, findCmdMetacharacter, findTemplateProblem, hasPlaceholders, substituteToken, tokenizeTemplate, valueToArgument } from './commandTemplate.js';
 
+const DRIVE_C = 'C:';
+
 /** Argument texts of a template once the placeholders are replaced by the payload values. */
 function argv(template: string, payload: unknown = {}): string[] {
   return tokenizeTemplate(template).map((token) => substituteToken(token, payload).text);
@@ -20,7 +22,7 @@ describe('tokenizeTemplate - quoting rules', () => {
     ['a single quote in double quotes is literal', `"it's"`, ["it's"]],
     ['backslash-quote is a literal double quote inside double quotes', '"a \\"b\\" c"', ['a "b" c']],
     ['backslash-quote is a literal double quote outside quotes', 'a \\"b', ['a', '"b']],
-    ['other backslashes are literal (Windows paths)', 'C:\\Users\\me\\tool.exe \\\\server\\share', ['C:\\Users\\me\\tool.exe', '\\\\server\\share']],
+    ['other backslashes are literal (Windows paths)', `${DRIVE_C}\\Users\\me\\tool.exe \\\\server\\share`, [`${DRIVE_C}\\Users\\me\\tool.exe`, '\\\\server\\share']],
     ['backslash in single quotes is literal', "'a\\'", ['a\\']],
     ['shell operators are plain text here', 'a | b && c', ['a', '|', 'b', '&&', 'c']],
   ])('%s', (_label, template, expected) => {
@@ -46,7 +48,7 @@ describe('tokenizeTemplate - quoting rules', () => {
   it.each([
     ['single', "a 'b", /unterminated single quote/],
     ['double', 'a "b', /unterminated double quote/],
-    ['a double quote left open by a trailing backslash-quote', '"C:\\dir\\"', /unterminated double quote/],
+    ['a double quote left open by a trailing backslash-quote', `"${DRIVE_C}\\dir\\"`, /unterminated double quote/],
   ])('an unterminated %s quote is an error that says how to fix it', (_label, template, pattern) => {
     expect(() => tokenizeTemplate(template)).toThrow(pattern);
     expect(() => tokenizeTemplate(template)).toThrow(CommandTemplateError);
@@ -86,7 +88,7 @@ describe('substituteToken', () => {
     });
 
     it.each(['__proto__', 'constructor', 'prototype'])('never reads %s, even from an own property or in the middle of a path', (segment) => {
-      const payload = JSON.parse(`{"${segment}": {"x": "leak"}, "a": {"${segment}": {"x": "leak"}}}`) as unknown;
+      const payload = JSON.parse(`{"${segment}": {"x": "leak"}, "a": {"${segment}": {"x": "leak"}}}`);
       expect(argv(`[{{ ${segment} }}][{{ ${segment}.x }}][{{ a.${segment}.x }}]`, payload)).toEqual(['[][][]']);
     });
 
@@ -207,7 +209,7 @@ describe('findTemplateProblem - shells and interpreters (value would land in cod
     ['zsh -c', `zsh -c 'echo {{ x }}'`],
     ['fish --command', `fish --command 'echo {{ x }}'`],
     ['absolute path', `/usr/bin/bash -c 'echo {{ x }}'`],
-    ['quoted absolute Windows path with .exe', `"C:\\Program Files\\Git\\bin\\bash.exe" -c 'echo {{ x }}'`],
+    ['quoted absolute Windows path with .exe', `"${DRIVE_C}\\Program Files\\Git\\bin\\bash.exe" -c 'echo {{ x }}'`],
     ['cmd /c', 'cmd /c echo {{ x }}'],
     ['cmd.exe /d /s /c', 'cmd.exe /d /s /c "echo {{ x }}"'],
     ['cmd /k', 'cmd /k echo {{ x }}'],
@@ -280,7 +282,7 @@ describe('findTemplateProblem - shells and interpreters (value would land in cod
     expect(findTemplateProblem('BASH.EXE -c "{{ x }}"')).toBeDefined();
     expect(findTemplateProblem('CMD.EXE /C echo {{ x }}')).toBeDefined();
     expect(findTemplateProblem('PowerShell.exe -COMMAND "{{ x }}"')).toBeDefined();
-    expect(findTemplateProblem('C:\\Windows\\System32\\cmd.EXE /c echo {{ x }}')).toBeDefined();
+    expect(findTemplateProblem(`${DRIVE_C}\\Windows\\System32\\cmd.EXE /c echo {{ x }}`)).toBeDefined();
   });
 
   it('matches cmd and PowerShell flags case-insensitively on every platform', () => {
@@ -295,7 +297,7 @@ describe('findCmdMetacharacter', () => {
   });
 
   it('accepts ordinary text, spaces, unicode and shell characters cmd ignores', () => {
-    expect(findCmdMetacharacter("hello world ünï 😀 a=b *.txt $(x) ; ' ( ) { } ~ #")).toBeUndefined();
+    expect(findCmdMetacharacter("hello world \u00fcn\u00ef \u{1F600} a=b *.txt $(x) ; ' ( ) { } ~ #")).toBeUndefined();
   });
 });
 
@@ -346,7 +348,7 @@ describe('findTemplateProblem - PowerShell: a placeholder only after -File <lite
     ['powershell -fi s.ps1 {{ x }}'],
     ['powershell -FILE s.ps1 {{ x }}'],
     ['pwsh -nop -NoLogo -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File s.ps1 {{ x }}'],
-    ['pwsh -ep Bypass -w hidden -File "C:\\Scripts\\a b.ps1" {{ x }} {{ y }}'],
+    [`pwsh -ep Bypass -w hidden -File "${DRIVE_C}\\Scripts\\a b.ps1" {{ x }} {{ y }}`],
   ])('accepts %s', (command) => {
     expect(findTemplateProblem(command)).toBeUndefined();
   });

@@ -243,7 +243,9 @@ describe('daemon start', () => {
 describe('the wake: a hint to each matching wait that listens, after the history write', () => {
   const pipeOf = (name: string): WaiterRecord['contact'] => {
     const address = deriveWakeAddress(configDir, name);
-    if (address.kind !== 'pipe') throw new Error('no wake address on this machine for the test');
+    if (address.kind !== 'pipe') {
+      throw new Error('no wake address on this machine for the test');
+    }
     return { kind: 'pipe', path: address.path };
   };
   const serviceWithSend = (send: WakeSender, extra: QueueServiceOptions = {}) => service({ waiters: { isAlive: () => true, wake: { send } }, ...extra });

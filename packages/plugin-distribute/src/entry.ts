@@ -1,7 +1,7 @@
 // The program `queue plugin distribute` starts (bundled as plugins/distribute.cjs of the queue-cli package).
 import { readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
-import { listReplayedEntries } from '@wadeck-app/queue-core';
+import { getErrorMessage, listReplayedEntries } from '@wadeck-app/queue-core';
 import { distributeMain } from './distributeMain.js';
 
 const code = distributeMain(process.argv.slice(2), {
@@ -21,7 +21,7 @@ const code = distributeMain(process.argv.slice(2), {
   pushToQueue: (bundleFile, args, env, stdin) => {
     const result = spawnSync(process.execPath, [bundleFile, ...args], { stdio: ['pipe', 'inherit', 'inherit'], input: stdin, env, windowsHide: true });
     if (result.error !== undefined) {
-      process.stderr.write(`[fail] cannot run queue (${bundleFile}): ${result.error.message}. Fix: queue cli update, or reinstall: npm install -g @wadeck-app/queue-cli\n`);
+      process.stderr.write(`[fail] cannot run queue (${bundleFile}): ${getErrorMessage(result.error)}. Fix: queue cli update, or reinstall: npm install -g @wadeck-app/queue-cli\n`);
       return 1;
     }
     return result.status ?? 1;

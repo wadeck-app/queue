@@ -80,7 +80,9 @@ describe('acquireBuildLock', () => {
       isAlive,
       // This contender has read the dead owner; before it acts, another run replaces the stale lock by its own, live one
       onOwnerRead: () => {
-        if (contenderSeen) return;
+        if (contenderSeen) {
+          return;
+        }
         contenderSeen = true;
         rmSync(lockDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
         writeOwner(ALIVE);

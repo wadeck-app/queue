@@ -1,4 +1,5 @@
 // What `queue push --from-machine-log` pushes: the id of the replicated command as the origin id, and whether the entry is a replay.
+import { getErrorMessage } from '@wadeck-app/queue-core';
 import { DistributeConfigError, loadDistributeConfig } from '../command/distributeConfig.js';
 import { readMachineLogContext, replayVerdict } from './machineLogContext.js';
 
@@ -14,7 +15,7 @@ export function resolveMachineLogPush(env: NodeJS.ProcessEnv, configDir: string,
     config = loadDistributeConfig(configDir);
   } catch (error) {
     if (error instanceof DistributeConfigError) {
-      return { ok: false, message: error.message };
+      return { ok: false, message: getErrorMessage(error) };
     }
     throw error;
   }

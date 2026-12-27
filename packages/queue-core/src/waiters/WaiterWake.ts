@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { tmpdir as osTmpdir } from 'node:os';
 import { posix, win32 } from 'node:path';
 import { waiterNameProblem } from './waiterName.js';
+import { isRecord } from '../util/isRecord.js';
 
 /**
  * The wake of a waiting `queue wait`: after the history write of a push the daemon connects to the wait's named pipe (Windows) or unix socket (POSIX) and sends one short line.
@@ -111,10 +112,10 @@ export function parseWake(line: string): WakeHint | undefined {
   } catch {
     return undefined;
   }
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+  if (!isRecord(value)) {
     return undefined;
   }
-  const fields = value as Record<string, unknown>;
+  const fields = value;
   const keys = Object.keys(fields).sort();
   if (keys.length !== 3 || keys[0] !== 'event' || keys[1] !== 'eventId' || keys[2] !== 'wake' || fields['wake'] !== 1) {
     return undefined;

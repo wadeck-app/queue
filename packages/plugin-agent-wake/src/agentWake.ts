@@ -1,5 +1,5 @@
 import {
-  ActionTemplateError, findActionTemplateProblem, renderActionTemplate,
+  ActionTemplateError, findActionTemplateProblem, getErrorMessage, renderActionTemplate,
   type ActionConfig, type ActionPlugin, type ActionResult, type EventEnvelope,
 } from '@wadeck-app/queue-core';
 
@@ -172,7 +172,7 @@ async function run(config: ActionConfig, envelope: EventEnvelope, context: Param
     payload = { to, text, from, mode: (config['mode'] as string | undefined) ?? 'wake', ref };
   } catch (err) {
     if (err instanceof ActionTemplateError) {
-      return { success: false, permanent: true, error: `action 'agent-wake' cannot send the message: ${err.message}` };
+      return { success: false, permanent: true, error: `action 'agent-wake' cannot send the message: ${getErrorMessage(err)}` };
     }
     throw err;
   }

@@ -83,7 +83,7 @@ export default function (ctx: ModuleContext): void {
   // The update test of app-core-cli (GET /health of a module, 200 with { ok, checks }): the same reads the pages do, read only, milliseconds, see health.ts
   ctx.registerRoute('GET', '/health', async (_req, reply) => {
     try {
-      return reply.code(200).send(await getHealth(configDir, defaultRegistryDir(process.env)));
+      return reply.code(200).send(await getHealth(configDir, defaultRegistryDir(process.env), ctx));
     } catch (err) {
       return reply.code(500).send({ error: getErrorMessage(err) });
     }

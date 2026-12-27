@@ -65,10 +65,10 @@ export function createDistributeAction(runner: DistributeRunner): ActionPlugin {
         payload = renderPayload(config['payload'] ?? {}, envelope, 'with.payload', 0, { subscriber: context.subscriber, ...(context.resolveRef !== undefined && { resolveRef: context.resolveRef }) });
       } catch (err) {
         if (err instanceof EventRefError) {
-          return { success: false, error: `action 'distribute' cannot render 'with.payload': ${err.message}` };
+          return { success: false, error: `action 'distribute' cannot render 'with.payload': ${getErrorMessage(err)}` };
         }
         if (err instanceof ActionTemplateError) {
-          return { success: false, permanent: true, error: `action 'distribute' cannot render ${err.message}` };
+          return { success: false, permanent: true, error: `action 'distribute' cannot render ${getErrorMessage(err)}` };
         }
         return { success: false, permanent: true, error: `action 'distribute' cannot render 'with.payload': ${getErrorMessage(err)}` };
       }
@@ -81,7 +81,7 @@ export function createDistributeAction(runner: DistributeRunner): ActionPlugin {
       try {
         command = pushCommandText(event);
       } catch (error) {
-        return { success: false, permanent: true, error: `action 'distribute': ${error instanceof DistributeCommandError ? error.message : getErrorMessage(error)}` };
+        return { success: false, permanent: true, error: `action 'distribute': ${getErrorMessage(error)}` };
       }
       const outcome = await runner.run({ command, stdin: body, timeoutMs: PROPOSE_TIMEOUT_MS, signal: context.signal });
 

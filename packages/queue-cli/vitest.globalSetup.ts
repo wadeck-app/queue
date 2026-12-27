@@ -9,6 +9,7 @@ import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { getErrorMessage } from '@wadeck-app/queue-core';
 import { TEST_BUNDLE_DIR_ENV } from './src/testing/testBundle.js';
 import { acquireBuildLock, releaseBuildLock } from './src/testing/buildLock.js';
 import { sweepStaleTestDirs } from './src/testing/staleSweep.js';
@@ -38,8 +39,8 @@ export default async function setup(): Promise<() => void> {
         env: { ...process.env, BUNDLE_VERSION: '0.0.0-test-integration', BUNDLE_OUT_DIR: outDir },
       });
     } catch (err) {
-      const e = err as { message: string; stdout?: string; stderr?: string };
-      throw new Error(`Building the test bundle into ${outDir} failed: ${e.message}\n${e.stdout ?? ''}\n${e.stderr ?? ''}`);
+      const e = err as { stdout?: string; stderr?: string };
+      throw new Error(`Building the test bundle into ${outDir} failed: ${getErrorMessage(err)}\n${e.stdout ?? ''}\n${e.stderr ?? ''}`);
     }
     // The build is over: the next run may build
     releaseBuildLock(LOCK_DIR);

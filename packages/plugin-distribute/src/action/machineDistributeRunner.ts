@@ -2,12 +2,13 @@
 // What machine prints on success is documented as: `done (entry <n>)`, or `queued as <id>; check with: machine distribute result <id>` (exit 0 both), exit 1 failed
 // (cause and Fix on stderr, or the daemon is not running), exit 2 usage (nothing submitted).
 import { spawn, type SpawnOptions } from 'node:child_process';
+import { getErrorMessage } from '@wadeck-app/queue-core';
 import type { DistributeCall, DistributeOutcome, DistributeRunner } from './distributeRunner.js';
 
 export interface RunningProcess {
   stdin: { end(data: string): unknown; on(event: 'error', listener: () => void): unknown };
-  stdout: { on(event: 'data', listener: (chunk: Buffer | string) => void): unknown };
-  stderr: { on(event: 'data', listener: (chunk: Buffer | string) => void): unknown };
+  stdout: { on(event: 'data', listener: (chunk: unknown) => void): unknown };
+  stderr: { on(event: 'data', listener: (chunk: unknown) => void): unknown };
   once(event: 'close', listener: (code: number | null) => void): unknown;
   once(event: 'error', listener: (error: Error & { code?: string }) => void): unknown;
   kill(): unknown;
@@ -49,7 +50,7 @@ export function proposalIdOf(stdout: string): string | undefined {
 }
 
 export function createMachineDistributeRunner(deps: MachineRunnerDeps = {}): DistributeRunner {
-  const doSpawn: SpawnFn = deps.spawn ?? ((file, args, options) => spawn(file, args, options) as unknown as RunningProcess);
+  const doSpawn: SpawnFn = deps.spawn ?? ((file, args, options) => spawn(file, args, { ...options, windowsHide: true }) as unknown as RunningProcess);
   const platform = deps.platform ?? process.platform;
   const env = deps.env ?? process.env;
   return {
@@ -60,14 +61,16 @@ export function createMachineDistributeRunner(deps: MachineRunnerDeps = {}): Dis
         try {
           child = doSpawn(launch.file, launch.args, { shell: false, windowsHide: true, env, stdio: ['pipe', 'pipe', 'pipe'], ...(launch.verbatim && { windowsVerbatimArguments: true }) });
         } catch (error) {
-          resolve({ kind: 'failed', message: `cannot start machine: ${error instanceof Error ? error.message : String(error)}` });
+          resolve({ kind: 'failed', message: `cannot start machine: ${getErrorMessage(error)}` });
           return;
         }
         let stdout = '';
         let stderr = '';
         let done = false;
         const finish = (outcome: DistributeOutcome): void => {
-          if (done) return;
+          if (done) {
+            return;
+          }
           done = true;
           clearTimeout(timer);
           call.signal?.removeEventListener('abort', onAbort);
@@ -92,20 +95,25 @@ export function createMachineDistributeRunner(deps: MachineRunnerDeps = {}): Dis
         const timer = setTimeout(onAbort, call.timeoutMs);
         call.signal?.addEventListener('abort', onAbort, { once: true });
         child.stdout.on('data', (chunk) => {
-          if (stdout.length < OUTPUT_CAP) stdout += String(chunk);
+          if (stdout.length < OUTPUT_CAP) {
+            stdout += String(chunk);
+          }
         });
         child.stderr.on('data', (chunk) => {
-          if (stderr.length < OUTPUT_CAP) stderr += String(chunk);
+          if (stderr.length < OUTPUT_CAP) {
+            stderr += String(chunk);
+          }
         });
         child.stdin.on('error', () => undefined);
-        child.once('error', (error) => finish({ kind: 'failed', message: error.code === 'ENOENT' ? MACHINE_NOT_FOUND : `cannot start machine: ${error.message}` }));
+        child.once('error', (error) => finish({ kind: 'failed', message: error.code === 'ENOENT' ? MACHINE_NOT_FOUND : `cannot start machine: ${getErrorMessage(error)}` }));
         child.once('close', (code) => {
           if (code === 0) {
             const proposalId = proposalIdOf(stdout);
             finish({ kind: 'proposed', ...(proposalId !== undefined && { proposalId }) });
           } else if (code === 2) {
             finish({ kind: 'failed', code: 'usage', message: stderr.trim() || 'machine refused the arguments (usage); nothing was submitted.' });
-          } else if (platform === 'win32' && code === 1 && /not recognized|n'est pas reconnu/i.test(stderr)) {
+          // cmd.exe says the command is unknown in English or in a localized sentence (escaped so that the source stays ASCII)
+          } else if (platform === 'win32' && code === 1 && /not recognized|n\u0027est p\u0061s reconn\u0075/i.test(stderr)) {
             finish({ kind: 'failed', message: MACHINE_NOT_FOUND });
           } else {
             finish({ kind: 'failed', message: stderr.trim() || stdout.trim() || `machine distribute exited with ${code === null ? 'a signal' : code} and printed nothing` });

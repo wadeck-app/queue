@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { EventEmitter } from 'node:events';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { createNodeMachineRunner, launchOf, machineArgs, STDIN_ARGS, type RunningProcess, type SpawnFn } from './machineRunner.js';
 
 describe('machineArgs', () => {
@@ -14,9 +16,12 @@ describe('machineArgs', () => {
   });
 });
 
+// Any path works: launchOf only hands the ComSpec value over
+const COMSPEC = join(tmpdir(), 'cmd.exe');
+
 describe('launchOf', () => {
   it('goes through cmd.exe on Windows (machine is an npm .cmd shim), straight on the other systems', () => {
-    expect(launchOf('win32', { ComSpec: 'C:\\Windows\\System32\\cmd.exe' }, ['run', 'box'])).toEqual({ file: 'C:\\Windows\\System32\\cmd.exe', args: ['/d', '/s', '/c', 'machine', 'run', 'box'] });
+    expect(launchOf('win32', { ComSpec: COMSPEC }, ['run', 'box'])).toEqual({ file: COMSPEC, args: ['/d', '/s', '/c', 'machine', 'run', 'box'] });
     expect(launchOf('linux', {}, ['run', 'box'])).toEqual({ file: 'machine', args: ['run', 'box'] });
   });
 });
@@ -36,10 +41,19 @@ function fakeSpawn(script: FakeScript): { spawn: SpawnFn; spawned: Array<{ file:
       end: (data: string) => {
         received = data;
         queueMicrotask(() => {
-          if (script.never) return;
-          if (script.spawnError) { child.emit('error', script.spawnError); return; }
-          if (script.stdout !== undefined) stdout.emit('data', Buffer.from(script.stdout));
-          if (script.stderr !== undefined) stderr.emit('data', script.stderr);
+          if (script.never) {
+            return;
+          }
+          if (script.spawnError) {
+            child.emit('error', script.spawnError);
+            return;
+          }
+          if (script.stdout !== undefined) {
+            stdout.emit('data', Buffer.from(script.stdout));
+          }
+          if (script.stderr !== undefined) {
+            stderr.emit('data', script.stderr);
+          }
           child.emit('close', script.code ?? 0);
         });
       },
@@ -49,15 +63,15 @@ function fakeSpawn(script: FakeScript): { spawn: SpawnFn; spawned: Array<{ file:
   return { spawn, spawned, stdinText: () => received, killed: () => wasKilled };
 }
 
-const call = { peer: 'box', command: 'queue push a --stdin', stdin: '{"é":1}', timeoutMs: 5_000 };
+const call = { peer: 'box', command: 'queue push a --stdin', stdin: '{"\u00e9":1}', timeoutMs: 5_000 };
 const doc = (over: Record<string, unknown>): string => JSON.stringify({ type: 'result', code: 'ok', exitCode: 0, stdout: '', stderr: '', timedOut: false, truncated: false, ...over });
 
 describe('createNodeMachineRunner', () => {
   it('sends the request on stdin, never in the arguments', async () => {
     const fake = fakeSpawn({ stdout: doc({ stdout: 'done' }) });
     await createNodeMachineRunner({ spawn: fake.spawn, platform: 'linux', env: {} }).run(call);
-    expect(fake.stdinText()).toBe('{"é":1}');
-    expect(fake.spawned[0]!.args.join(' ')).not.toContain('é');
+    expect(fake.stdinText()).toBe('{"\u00e9":1}');
+    expect(fake.spawned[0]!.args.join(' ')).not.toContain('\u00e9');
   });
 
   it('a command that ran: its exit code, output, and the two limits', async () => {

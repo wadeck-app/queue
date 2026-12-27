@@ -2,7 +2,7 @@
 // machine kills a command at 60 s and has no queue, retry or idempotence (a retry after a lost answer is a NEW request), so the loop lives here, on the
 // sender: slices of 50 s, the `--after-id` cursor so a slice never returns what a previous one did, backoff while the peer is unreachable (a sleeping laptop wakes
 // up and the next slice finds the event: the peer's history keeps it), and every machine outcome mapped to something the user can act on.
-import { isRecord } from '@wadeck-app/queue-core';
+import { getErrorMessage, isRecord } from '@wadeck-app/queue-core';
 import { SLICE_SECONDS, RemoteCommandError, allowLine, firstLine, manifestPipeline, sinceText, waitAllowEntries, waitCommand } from './remoteCommand.js';
 import type { MachineRunner } from './machineRunner.js';
 
@@ -69,7 +69,7 @@ export async function followRemote(options: FollowRemoteOptions, deps: FollowRem
     try {
       command = waitCommand({ event: options.event, whens: options.whens, since: sinceText(options.sinceSeconds + Math.ceil((deps.now() - startedAt) / 1000)), ...(afterId !== undefined && { afterId }), name: options.name, timeoutSeconds: seconds });
     } catch (error) {
-      return { kind: 'failed', failure: 'usage', message: error instanceof RemoteCommandError ? error.message : String(error) };
+      return { kind: 'failed', failure: 'usage', message: getErrorMessage(error) };
     }
     let outcome = await deps.runner.run({ peer: options.peer, command, timeoutMs: seconds * 1000 + MACHINE_OVERHEAD_MS });
     // The peer does not allow the command yet: ask its admin ONCE (a held request they approve with their passphrase) instead of only printing what to sign. The rest of the loop is unchanged.

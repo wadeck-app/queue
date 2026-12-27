@@ -4,6 +4,11 @@ import type { SubscriberConfig } from '@wadeck-app/queue-core';
 
 const FORBIDDEN_KEY_SEGMENTS = new Set(['__proto__', 'prototype', 'constructor']);
 
+/** An object or an array (anything `typeof` calls an object, but null). */
+function isObjectLike(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
+}
+
 /** Applies one `--set key=value` to `target`; returns the problem (what is wrong and what to write), undefined when it was applied. */
 function setSetting(target: Record<string, unknown>, text: string): string | undefined {
   const eq = text.indexOf('=');
@@ -28,8 +33,8 @@ function setSetting(target: Record<string, unknown>, text: string): string | und
       const created: Record<string, unknown> = {};
       level[segment] = created;
       level = created;
-    } else if (typeof next === 'object' && next !== null) {
-      level = next as Record<string, unknown>;
+    } else if (isObjectLike(next)) {
+      level = next;
     } else {
       return `Invalid --set "${text}": '${segment}' is already set to a plain value, it cannot also hold nested keys. Fix: set either '${segment}' or '${segment}.<key>'`;
     }
@@ -404,7 +409,7 @@ export function mergeSubscriberEntry(previous: SubscriberConfig, input: MergeInp
   const unset = input.unset.map((path) => (path === 'reason' ? 'disabledReason' : path));
   const errors: string[] = [];
   const notes: string[] = [];
-  const entry = structuredClone(previous) as unknown as Record<string, unknown>;
+  const entry: Record<string, unknown> = { ...structuredClone(previous) };
   const toType = config.type ?? previous.type;
 
   // The type comes from the entry: the flags of the other type would be silently useless, so they are refused (parseSubFlags did it when --type was given)

@@ -1,6 +1,7 @@
 import { closeSync, existsSync, openSync, readdirSync, readFileSync, readSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import type { CausedBy } from './HistoryLog.js';
+import { isRecord } from '../util/isRecord.js';
 
 export interface HistorySubscriberOutcome {
   subscriberId: string;
@@ -170,7 +171,12 @@ function parseRecordLine(tally: Tally, file: string, line: string): Record<strin
     return undefined;
   }
   try {
-    return JSON.parse(trimmed) as Record<string, unknown>;
+    const parsed: unknown = JSON.parse(trimmed);
+    if (isRecord(parsed)) {
+      return parsed;
+    }
+    noteMalformed(tally, file, trimmed);
+    return undefined;
   } catch {
     noteMalformed(tally, file, trimmed);
     return undefined;

@@ -12,6 +12,7 @@ import { HistoryReader, type HistoryEntry } from '../storage-logs/HistoryReader.
 import { clearDlqEntriesReturning, listDlqEntries } from '../operations/operations.js';
 import { waitFor } from '../operations/waitFor.testUtil.js';
 import { seededDlqEntry } from '../operations/queueEntries.testUtil.js';
+import { asRecord } from '../util/isRecord.js';
 
 // dlq-replay: the subscriber is resolved BEFORE the row is touched. A replay that cannot run answers an error that says what to fix and leaves the DLQ as it was.
 
@@ -165,6 +166,6 @@ describe('a replay that can run', () => {
     const svc = service();
     await svc.commands['dlq-replay']({ id: 'r6' });
     await waitFor('the event', () => removed().length === 1 && svc.isIdle());
-    expect((removed()[0]!.payload as Record<string, unknown>)).toMatchObject({ entryId: 'r6', reason: 'replayed' });
+    expect(asRecord(removed()[0]!.payload)).toMatchObject({ entryId: 'r6', reason: 'replayed' });
   });
 });

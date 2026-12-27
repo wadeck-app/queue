@@ -24,7 +24,9 @@ function withTz<T>(tz: string, fn: () => T): T {
     }
     return fn();
   } finally {
-    if (original === undefined) delete process.env['TZ'];
+    if (original === undefined) {
+      delete process.env['TZ'];
+    }
     else process.env['TZ'] = original;
   }
 }
@@ -190,7 +192,9 @@ describe('retention protection and shared policy', () => {
     // The dashboard (or the daemon at midnight) deleted the first file just before us
     const unlink = (path: string): void => {
       unlinkSync(path);
-      if (path.endsWith('2020-01-01.ndjson')) throw errno('ENOENT');
+      if (path.endsWith('2020-01-01.ndjson')) {
+        throw errno('ENOENT');
+      }
     };
 
     const report = pruneLogDir(dir, { now: NOW, keepDay: TODAY, unlink });
@@ -217,7 +221,9 @@ describe('retention protection and shared policy', () => {
     put(dir, '2026-10-10.ndjson', 60);
     put(dir, `${TODAY}.ndjson`, 5);
     const unlink = (path: string): void => {
-      if (path.endsWith('2020-01-01.ndjson')) throw errno('EBUSY');
+      if (path.endsWith('2020-01-01.ndjson')) {
+        throw errno('EBUSY');
+      }
       unlinkSync(path);
     };
 
@@ -451,7 +457,9 @@ describe('deleteLogFile', () => {
       };
       const result = del('logs', '2020-01-01', 'launcher', { unlink });
       expect(result).toMatchObject({ status: 'failed', file: '2020-01-01-launcher.log' });
-      if (result.status !== 'failed') throw new Error('expected failed');
+      if (result.status !== 'failed') {
+        throw new Error('expected failed');
+      }
       expect(result.error).toContain(code);
       expect(result.fix).toContain('held open by a running program');
       expect(result.fix).toContain('queue stop');

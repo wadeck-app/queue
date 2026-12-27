@@ -13,7 +13,7 @@ import { Wal, type WalEntry } from '../storage-queues/Wal.js';
 import { HistoryReader } from '../storage-logs/HistoryReader.js';
 import { waitFor } from '../operations/waitFor.testUtil.js';
 import { addProject, projectToolDir } from '@wadeck-app/project-sdk';
-import { isRecord } from '../util/isRecord.js';
+import { isRecord, asRecord } from '../util/isRecord.js';
 import { listDlqEntries } from '../operations/operations.js';
 
 let configDir: string;
@@ -73,7 +73,7 @@ describe('createQueueService', () => {
 
     expect(readFileSync(`${wal}.corrupt`, 'utf-8')).toBe('this is not json\n');
     const day = new Date().toISOString().slice(0, 10);
-    const records = readFileSync(join(configDir, 'logs', `${day}.ndjson`), 'utf-8').trim().split('\n').map((l) => JSON.parse(l) as Record<string, unknown>);
+    const records = readFileSync(join(configDir, 'logs', `${day}.ndjson`), 'utf-8').trim().split('\n').map((l) => asRecord(JSON.parse(l)));
     expect(records.some((r) => r['source'] === 'Wal' && r['level'] === 'warn' && String(r['message']).includes('wal.ndjson.corrupt'))).toBe(true);
   });
 

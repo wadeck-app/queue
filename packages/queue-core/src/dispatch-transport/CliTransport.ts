@@ -56,7 +56,7 @@ function planDirectLaunch(command: string, envelope: EventEnvelope, cwd: string 
   } catch (err) {
     // The label first: which subscriber, then the field and the reference
     if (err instanceof CommandTemplateError) {
-      throw new CommandTemplateError(`${label}: ${err.message}`);
+      throw new CommandTemplateError(`${label}: ${getErrorMessage(err)}`);
     }
     if (err instanceof EventRefError) {
       throw err.withContext(label);
@@ -170,7 +170,7 @@ function killProcessTree(child: ChildProcess, signal: 'SIGTERM' | 'SIGKILL', rep
   }
   if (process.platform === 'win32') {
     // The system copy, not a name looked up on PATH or in the working directory of the daemon
-    const taskkill = join(envValue(process.env, 'SystemRoot') ?? 'C:\\Windows', 'System32', 'taskkill.exe');
+    const taskkill = join(envValue(process.env, 'SystemRoot') ?? `${envValue(process.env, 'SystemDrive') ?? 'C:'}\\Windows`, 'System32', 'taskkill.exe');
     execFile(taskkill, ['/T', '/F', '/PID', String(pid)], { windowsHide: true }, (err, _stdout, stderr) => {
       if (err !== null && child.exitCode === null) {
         report(`taskkill failed: ${(stderr.trim() || getErrorMessage(err))}`);
@@ -223,17 +223,17 @@ export class CliTransport {
         plan = planDirectLaunch(command, envelope, cwd, spawnEnv, subscriber, baseOptions, resolveRef);
       } catch (err) {
         if (err instanceof CommandTemplateError) {
-          return { success: false, error: err.message, permanent: true, durationMs: Date.now() - start };
+          return { success: false, error: getErrorMessage(err), permanent: true, durationMs: Date.now() - start };
         }
         // The history could not be read right now: a retry can work
         if (err instanceof EventRefError) {
-          return { success: false, error: err.message, durationMs: Date.now() - start };
+          return { success: false, error: getErrorMessage(err), durationMs: Date.now() - start };
         }
         throw err;
       }
-      launch = () => spawn(plan.file, plan.args, { ...plan.options, shell: false });
+      launch = () => spawn(plan.file, plan.args, { ...plan.options, shell: false, windowsHide: true });
     } else {
-      launch = () => spawn(command, [], { ...baseOptions, shell: true });
+      launch = () => spawn(command, [], { ...baseOptions, shell: true, windowsHide: true });
     }
 
     return new Promise<DispatchResult>((resolvePromise) => {

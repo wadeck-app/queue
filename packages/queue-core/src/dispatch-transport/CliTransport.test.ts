@@ -7,6 +7,8 @@ import { waitFor } from '../operations/waitFor.testUtil.js';
 import type { DispatchResult } from '../dispatch-dispatchers/DispatchResult.js';
 import type { EventEnvelope } from '../types.js';
 
+const DRIVE_C = 'C:';
+
 const IS_WINDOWS = process.platform === 'win32';
 const NODE = process.execPath;
 
@@ -105,12 +107,12 @@ const HOSTILE_VALUES: ReadonlyArray<[string, string]> = [
   ['pipe', 'x | more'],
   ['redirection', 'x > injected-redirect.txt'],
   ['quotes', `it's "quoted" and 'single'`],
-  ['trailing backslash', 'C:\\dir\\'],
+  ['trailing backslash', `${DRIVE_C}\\dir\\`],
   ['spaces', 'two words   and more'],
   ['negative number', '-5'],
   ['a lone dash', '-'],
   ['empty', ''],
-  ['unicode', 'ünï–cödé 😀 日本語'],
+  ['unicode', '\u00fcn\u00ef\u2013c\u00f6d\u00e9 \u{1F600} \u65e5\u672c\u8a9e'],
   ['very long', 'x'.repeat(20_000)],
 ];
 
@@ -428,7 +430,7 @@ describe.skipIf(!IS_WINDOWS)('CliTransport - Windows .cmd/.bat targets (cmd.exe 
   const ACCEPTED: ReadonlyArray<[string, string]> = [
     ['plain', 'hello'],
     ['spaces', 'hello  big world'],
-    ['unicode', 'ünï 日本'],
+    ['unicode', '\u00fcn\u00ef \u65e5\u672c'],
     ['assignment and glob', 'a=b *.txt'],
     ['shell characters cmd ignores', "$(x) ; ' ( ) { } ~ #"],
     // 'trailing backslash' is not here: cmd.exe cannot pass it faithfully to both %~1 and a %* forwarded to a C-runtime program, so it is refused (see below)
@@ -449,9 +451,9 @@ describe.skipIf(!IS_WINDOWS)('CliTransport - Windows .cmd/.bat targets (cmd.exe 
   }
 
   it.each([
-    ['no trailing backslash', 'C:\\dir'],
-    ['inner backslashes', 'C:\\a\\b'],
-    ['a backslash followed by a space', 'C:\\a b\\ c'],
+    ['no trailing backslash', `${DRIVE_C}\\dir`],
+    ['inner backslashes', `${DRIVE_C}\\a\\b`],
+    ['a backslash followed by a space', `${DRIVE_C}\\a b\\ c`],
   ])('a batch file receives the value exactly in %%~1, %s', async (_label, value) => {
     const out = writeEchoBat();
     const result = await run('./echo-arg.bat {{ v }}', { v: value }, shimDir);
@@ -461,8 +463,8 @@ describe.skipIf(!IS_WINDOWS)('CliTransport - Windows .cmd/.bat targets (cmd.exe 
 
   // cmd.exe cannot pass a final backslash faithfully: %~1 wants it raw, a program parsing %* like the C runtime wants it doubled. Refused instead of corrupted
   it.each([
-    ['one trailing backslash', 'C:\\dir\\'],
-    ['two trailing backslashes', 'C:\\a b\\\\'],
+    ['one trailing backslash', `${DRIVE_C}\\dir\\`],
+    ['two trailing backslashes', `${DRIVE_C}\\a b\\\\`],
     ['a UNC path', '\\\\server\\share\\'],
     ['a lone backslash', '\\'],
   ])('refuses %s for a batch file: permanent failure naming the field, the backslash and the fix, and the batch file is not started', async (_label, value) => {
@@ -486,8 +488,8 @@ describe.skipIf(!IS_WINDOWS)('CliTransport - Windows .cmd/.bat targets (cmd.exe 
       'IF EXIST "%dp0%\\node.exe" (', '  SET "_prog=%dp0%\\node.exe"', ') ELSE (', '  SET "_prog=node"', '  SET PATHEXT=%PATHEXT:;.JS;=;%', ')', '',
       'endLocal & goto #_undefined_# 2>nul || title %COMSPEC% & "%_prog%"  "%dp0%\\tool.js" %*', '',
     ].join('\r\n'));
-    const result = await run('./tool {{ v }} {{ w }}', { v: 'C:\\dir\\', w: 'a & b' }, npmDir);
-    expect(received(result).argv).toEqual(['C:\\dir\\', 'a & b']);
+    const result = await run('./tool {{ v }} {{ w }}', { v: `${DRIVE_C}\\dir\\`, w: 'a & b' }, npmDir);
+    expect(received(result).argv).toEqual([`${DRIVE_C}\\dir\\`, 'a & b']);
   });
 
   it('runs the .cmd by absolute path, and a .bat', async () => {

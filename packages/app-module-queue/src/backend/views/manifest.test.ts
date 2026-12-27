@@ -77,8 +77,8 @@ describe('manifest.json figures next to menu entries (count)', () => {
     try {
       // The routes a count may read, each answered by its own function on an empty folder
       const answers: Record<string, Record<string, unknown>> = {
-        '/status': getStatus(dir) as unknown as Record<string, unknown>,
-        '/waiters': getWaiters(dir) as unknown as Record<string, unknown>,
+        '/status': { ...getStatus(dir) },
+        '/waiters': { ...getWaiters(dir) },
       };
       const counted = pages.filter((page) => page.count !== undefined);
       expect(counted.length).toBeGreaterThan(0);

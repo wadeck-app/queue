@@ -41,7 +41,7 @@ export function isDlqEventExcluded(entry: Pick<DlqEntry, 'event'>): boolean {
 }
 
 function capError(error: string): string {
-  return error.length <= MAX_DLQ_EVENT_ERROR_CHARS ? error : `${error.slice(0, MAX_DLQ_EVENT_ERROR_CHARS - 1)}…`;
+  return error.length <= MAX_DLQ_EVENT_ERROR_CHARS ? error : `${error.slice(0, MAX_DLQ_EVENT_ERROR_CHARS - 1)}\u2026`;
 }
 
 /** The fields both events carry; `eventId` is absent (and `original` points at nothing) for an entry written before events were tracked by id. */

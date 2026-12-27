@@ -18,7 +18,7 @@ function source(chunks: string[], over: { isTTY?: boolean; error?: Error } = {})
 
 describe('readStdinPayload', () => {
   it('reads one JSON document, whatever the chunks', async () => {
-    expect(await readStdinPayload(source(['{"a":', '1,"é":"€"}\n']))).toEqual({ ok: true, payload: { a: 1, 'é': '€' } });
+    expect(await readStdinPayload(source(['{"a":', '1,"\u00e9":"\u20ac"}\n']))).toEqual({ ok: true, payload: { a: 1, '\u00e9': '\u20ac' } });
   });
 
   it('keeps a JSON scalar or array as the payload (the same as the argument form)', async () => {

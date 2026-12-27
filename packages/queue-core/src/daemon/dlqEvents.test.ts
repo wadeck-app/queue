@@ -15,6 +15,7 @@ import { listDlqEntries } from '../operations/operations.js';
 import { waitFor } from '../operations/waitFor.testUtil.js';
 import type { EventEnvelope } from '../types.js';
 import { seededDlqEntry } from '../operations/queueEntries.testUtil.js';
+import { asRecord } from '../util/isRecord.js';
 
 // The queue.dlq.added / queue.dlq.removed events, emitted by the daemon, against a real QueueService on temp dirs (real WAL, DLQ, history, child processes).
 
@@ -45,7 +46,7 @@ const history = (): HistoryReader => new HistoryReader(join(configDir, 'history'
 const emitted = (event: string): HistoryEntry[] => history().read({ event }).reverse();
 const added = (): HistoryEntry[] => emitted('queue.dlq.added');
 const removed = (): HistoryEntry[] => emitted('queue.dlq.removed');
-const payloadOf = (entry: HistoryEntry): Record<string, unknown> => entry.payload as Record<string, unknown>;
+const payloadOf = (entry: HistoryEntry): Record<string, unknown> => asRecord(entry.payload);
 
 /** Registers `projectDir` with this subscribers.yml; returns the project id. */
 async function projectWith(yml: string): Promise<string> {
@@ -201,7 +202,7 @@ describe('queue.dlq.added', () => {
     const text = JSON.stringify(envelope.payload);
     expect(text).not.toContain('T-42');
     expect(text).not.toContain('S3CRET');
-    expect((envelope.payload as Record<string, unknown>)['original']).toEqual({ $eventRef: expect.any(String) });
+    expect(asRecord(envelope.payload)['original']).toEqual({ $eventRef: expect.any(String) });
   });
 
   it('a cli subscriber on it reads a field of the base event through {{ payload.original.<field> }} (real child process, argv)', async () => {

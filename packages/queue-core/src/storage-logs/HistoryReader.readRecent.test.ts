@@ -132,8 +132,8 @@ describe('HistoryReader.readRecent', () => {
   });
 
   it('reads a file far bigger than one chunk, with multibyte text cut by chunk borders and lines longer than a chunk', () => {
-    const filler = Array.from({ length: 400 }, (_, i) => trigger('2026-01-05', `x-${i}`, 'onB', { payload: { text: 'é€'.repeat(2000) } }));
-    const huge = trigger('2026-01-05', 'a-big', 'onA', { payload: { text: 'é'.repeat(1_500_000) } });
+    const filler = Array.from({ length: 400 }, (_, i) => trigger('2026-01-05', `x-${i}`, 'onB', { payload: { text: '\u00e9\u20ac'.repeat(2000) } }));
+    const huge = trigger('2026-01-05', 'a-big', 'onA', { payload: { text: '\u00e9'.repeat(1_500_000) } });
     writeDay('2026-01-05', [...filler.slice(0, 200), huge, ...filler.slice(200), trigger('2026-01-05', 'a-last')]);
 
     const entries = new HistoryReader(historyDir).readRecent({ event: 'onA', sinceMs: SINCE });
@@ -150,8 +150,8 @@ describe('HistoryReader.readRecent', () => {
 describe('HistoryReader.eventActivity (streamed)', () => {
   it('counts the same on a file bigger than one chunk, with a line longer than a chunk', () => {
     const records = [
-      ...Array.from({ length: 300 }, (_, i) => trigger('2026-01-05', `x-${i}`, 'onB', { payload: { text: 'é€'.repeat(3000) } })),
-      trigger('2026-01-05', 'big', 'onA', { payload: { text: 'é'.repeat(1_500_000) } }),
+      ...Array.from({ length: 300 }, (_, i) => trigger('2026-01-05', `x-${i}`, 'onB', { payload: { text: '\u00e9\u20ac'.repeat(3000) } })),
+      trigger('2026-01-05', 'big', 'onA', { payload: { text: '\u00e9'.repeat(1_500_000) } }),
       trigger('2026-01-05', 'a-1'),
     ];
     writeDay('2026-01-05', records);

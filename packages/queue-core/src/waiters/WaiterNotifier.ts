@@ -34,7 +34,9 @@ export function sendWakeLine(path: string, line: string, deps: SendWakeDeps = {}
       settled = true;
       clearTimer(timer);
       socket.destroy();
-      if (error === undefined) resolve();
+      if (error === undefined) {
+        resolve();
+      }
       else reject(error);
     };
     socket.once('error', (error) => { done(error); });

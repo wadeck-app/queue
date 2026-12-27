@@ -22,7 +22,9 @@ function errno(code: string): Error {
 // An unlink that fails with EBUSY for the file whose name ends with `busyName` (held open by another program), and works for the others
 function busyUnlink(busyName: string): (path: string) => void {
   return path => {
-    if (path.endsWith(busyName)) throw errno('EBUSY');
+    if (path.endsWith(busyName)) {
+      throw errno('EBUSY');
+    }
     unlinkSync(path);
   };
 }

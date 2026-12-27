@@ -4,6 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { findOrchProgram, resolveOrchLaunch } from './RetryScheduler.js';
 
+const DRIVE_C = 'C:';
+
 const IS_WINDOWS = process.platform === 'win32';
 const ARGS = ['add', '--once', 'queue-retry-x', '--delay', '1m', '--command', 'queue retry --event x'];
 
@@ -19,16 +21,16 @@ describe('resolveOrchLaunch - how orch is started (every platform)', () => {
     expect(resolveOrchLaunch('/usr/local/bin/orch', ARGS, {}, 'linux')).toEqual({ file: '/usr/local/bin/orch', args: ARGS });
   });
 
-  it.each(['C:\\tools\\orch.exe', 'C:\\tools\\orch.com'])('starts %s directly on Windows', (found) => {
+  it.each([`${DRIVE_C}\\tools\\orch.exe`, `${DRIVE_C}\\tools\\orch.com`])('starts %s directly on Windows', (found) => {
     expect(resolveOrchLaunch(found, ARGS, {}, 'win32')).toEqual({ file: found, args: ARGS });
   });
 
   it('refuses a .cmd that is not a standard npm shim, with the way out (never through cmd.exe)', () => {
-    expect(() => resolveOrchLaunch('C:\\does-not-exist\\orch.cmd', ARGS, {}, 'win32')).toThrow(/not a standard npm shim[\s\S]*orch\.exe/);
+    expect(() => resolveOrchLaunch(`${DRIVE_C}\\does-not-exist\\orch.cmd`, ARGS, {}, 'win32')).toThrow(/not a standard npm shim[\s\S]*orch\.exe/);
   });
 
   it('refuses a program without a launchable extension on Windows (an sh script such as the extensionless npm shim)', () => {
-    expect(() => resolveOrchLaunch('C:\\App\\nodejs\\orch', ARGS, {}, 'win32')).toThrow(/cannot be started[\s\S]*orch\.cmd|orch\.exe/);
+    expect(() => resolveOrchLaunch(`${DRIVE_C}\\App\\nodejs\\orch`, ARGS, {}, 'win32')).toThrow(/cannot be started[\s\S]*orch\.cmd|orch\.exe/);
   });
 });
 

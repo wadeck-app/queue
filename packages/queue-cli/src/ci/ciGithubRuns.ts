@@ -1,4 +1,4 @@
-import type { HistoryEntry } from '@wadeck-app/queue-core';
+import { getErrorMessage, type HistoryEntry } from '@wadeck-app/queue-core';
 import { WORKFLOW_RUN_EVENT, shaMatches } from './ciWait.js';
 
 /** A read of the runs of a commit from GitHub that did not give them; the message says what failed and what to do. */
@@ -64,7 +64,7 @@ export async function readGithubRunEntries(request: GithubRunsRequest): Promise<
   try {
     response = await doFetch(url, { headers, signal: AbortSignal.timeout(15_000) });
   } catch (err) {
-    throw new GithubRunsError(`GitHub could not be reached (${err instanceof Error ? err.message : String(err)}). Fix: check the network; the wait goes on with what the relay delivers.`);
+    throw new GithubRunsError(`GitHub could not be reached (${getErrorMessage(err)}). Fix: check the network; the wait goes on with what the relay delivers.`);
   }
 
   if (response.status === 401) {

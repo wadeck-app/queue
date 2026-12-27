@@ -9,6 +9,7 @@ import type { ActionPlugin } from '../actions/ActionPlugin.js';
 import { RetryScheduler } from '../dispatch-dispatchers/RetryScheduler.js';
 import { waitFor } from '../operations/waitFor.testUtil.js';
 import { listDlqEntries } from '../operations/operations.js';
+import { asRecord } from '../util/isRecord.js';
 
 // A subscriber that cannot run (unknown action, a plugin that refuses its `with`, a plugin whose validate throws) must not look healthy until an event fires:
 // it is said once per daemon run in the log, and listed with a `problem`.
@@ -44,7 +45,7 @@ const FILE = [
 
 function logMessages(): string[] {
   const day = new Date().toISOString().slice(0, 10);
-  return readFileSync(join(configDir, 'logs', `${day}.ndjson`), 'utf-8').trim().split('\n').map((line) => String((JSON.parse(line) as Record<string, unknown>)['message']));
+  return readFileSync(join(configDir, 'logs', `${day}.ndjson`), 'utf-8').trim().split('\n').map((line) => String(asRecord(JSON.parse(line))['message']));
 }
 
 describe('ConfigLoader: a plugin whose validate throws', () => {

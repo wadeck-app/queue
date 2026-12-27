@@ -1,5 +1,6 @@
 import { eventPatternProblem } from '../dispatch-templating/EventMatcher.js';
 import { waiterFileName, waiterNameProblem } from './waiterName.js';
+import { getErrorMessage } from '../util/errors.js';
 
 /** The version of the waiter file format (a local file contract, not a wire one). A reader ignores a record of another version and says so. */
 export const WAITER_RECORD_VERSION = 1;
@@ -104,7 +105,7 @@ export function parseWaiterRecord(text: string, fileName: string): ParsedWaiterR
   try {
     value = JSON.parse(text);
   } catch (error) {
-    return { ok: false, kind: 'malformed', problem: `${fileName} is not valid JSON (${error instanceof Error ? error.message : String(error)})` };
+    return { ok: false, kind: 'malformed', problem: `${fileName} is not valid JSON (${getErrorMessage(error)})` };
   }
   if (!isRecord(value)) {
     return { ok: false, kind: 'malformed', problem: `${fileName} does not hold a JSON object` };
@@ -114,18 +115,40 @@ export function parseWaiterRecord(text: string, fileName: string): ParsedWaiterR
   }
   const bad = (what: string) => ({ ok: false as const, kind: 'malformed' as const, problem: `${fileName} has an invalid ${what}` });
   const { id, name, events, whens, label, contact, pid, cwd, since, startedAt } = value;
-  if (typeof id !== 'string' || id === '') return bad('id');
-  if (typeof name !== 'string' || waiterNameProblem(name) !== undefined) return bad('name');
-  if (waiterFileName(name) !== fileName) return { ok: false, kind: 'malformed', problem: `${fileName} holds the name '${name}', which is not the name in the file name` };
-  if (!stringList(events, WAITER_LIMITS.maxEvents) || events.length === 0) return bad('events list');
-  if (!stringList(whens, WAITER_LIMITS.maxWhens)) return bad('whens list');
-  if (typeof label !== 'string' || label.length > WAITER_LIMITS.maxLabelChars) return bad('label');
+  if (typeof id !== 'string' || id === '') {
+    return bad('id');
+  }
+  if (typeof name !== 'string' || waiterNameProblem(name) !== undefined) {
+    return bad('name');
+  }
+  if (waiterFileName(name) !== fileName) {
+    return { ok: false, kind: 'malformed', problem: `${fileName} holds the name '${name}', which is not the name in the file name` };
+  }
+  if (!stringList(events, WAITER_LIMITS.maxEvents) || events.length === 0) {
+    return bad('events list');
+  }
+  if (!stringList(whens, WAITER_LIMITS.maxWhens)) {
+    return bad('whens list');
+  }
+  if (typeof label !== 'string' || label.length > WAITER_LIMITS.maxLabelChars) {
+    return bad('label');
+  }
   const parsedContact = parseWaiterContact(contact);
-  if (parsedContact === undefined) return bad('contact');
-  if (typeof pid !== 'number' || !Number.isInteger(pid) || pid <= 0) return bad('pid');
-  if (typeof cwd !== 'string') return bad('cwd');
-  if (!isIsoDate(since)) return bad('since');
-  if (!isIsoDate(startedAt)) return bad('startedAt');
+  if (parsedContact === undefined) {
+    return bad('contact');
+  }
+  if (typeof pid !== 'number' || !Number.isInteger(pid) || pid <= 0) {
+    return bad('pid');
+  }
+  if (typeof cwd !== 'string') {
+    return bad('cwd');
+  }
+  if (!isIsoDate(since)) {
+    return bad('since');
+  }
+  if (!isIsoDate(startedAt)) {
+    return bad('startedAt');
+  }
   return { ok: true, record: { v: WAITER_RECORD_VERSION, id, name, events, whens, label, contact: parsedContact, pid, cwd, since, startedAt } };
 }
 

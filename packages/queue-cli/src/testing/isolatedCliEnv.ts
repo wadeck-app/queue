@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { installFakeOrch, type FakeOrch } from './fakeOrch.js';
-import { QUEUE_DAEMON_PORT_ENV, QUEUE_RELAY_PORT_ENV } from '@wadeck-app/queue-core';
+import { getErrorMessage, QUEUE_DAEMON_PORT_ENV, QUEUE_RELAY_PORT_ENV } from '@wadeck-app/queue-core';
 
 /** Nothing listens on the discard port: any npm network access fails fast instead of installing. */
 export const UNREACHABLE_REGISTRY = 'http://127.0.0.1:9';
@@ -41,7 +41,7 @@ export function allocateFreePorts(runScript: (script: string) => string = runFre
     try {
       output = runScript(script);
     } catch (err) {
-      throw new Error(`Cannot allocate free ports for the isolated test environment (${script}): ${err instanceof Error ? err.message : String(err)}`);
+      throw new Error(`Cannot allocate free ports for the isolated test environment (${script}): ${getErrorMessage(err)}`);
     }
     const [daemonPort, relayPort] = output.trim().split(/\s+/).map(Number);
     if (!Number.isInteger(daemonPort) || !Number.isInteger(relayPort)) {

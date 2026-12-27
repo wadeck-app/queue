@@ -1,6 +1,7 @@
 import type { EventEnvelope } from '../types.js';
 import { describeHistoryLimits } from '../storage-logs/LogRetention.js';
 import { KEEP_AS_DATA, type ResolveRef } from '../util/walkPayloadPath.js';
+import { getErrorMessage } from '../util/errors.js';
 
 /**
  * Lazy `{ "$eventRef": "<eventId>" }` references in the payload of the events the daemon builds about itself (`queue.dlq.added`,
@@ -88,7 +89,7 @@ export class RefResolver {
       try {
         found = this.lookup(ref);
       } catch (err) {
-        const reason = err instanceof Error ? err.message : String(err);
+        const reason = getErrorMessage(err);
         throw new EventRefError(`the history could not be read to load the base event ${ref} (${reason}). Fix: check the 'history' folder of the queue configuration; the delivery is retried.`, ref, false);
       }
       if (found === undefined) {

@@ -25,12 +25,16 @@ export const ROOT_PROPS: Readonly<Record<string, readonly string[]>> = {
   Badge: ['label', 'variant', 'href', 'tone', 'size'],
 };
 
+function isMapping(value: unknown): value is object {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
 /** The root keys of a parsed view that no rule allows, each with why. */
 export function unknownRootKeys(doc: unknown): string[] {
-  if (typeof doc !== 'object' || doc === null || Array.isArray(doc)) {
+  if (!isMapping(doc)) {
     return ['(the view is not a mapping)'];
   }
-  const root = doc as Record<string, unknown>;
+  const root: Record<string, unknown> = { ...doc };
   const type = root['$type'];
   if (typeof type !== 'string') {
     return ['$type (missing: the root of a view needs a $type)'];

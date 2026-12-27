@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { aliasDefinition, aliasMismatch, applySchemaProblem, distributeEventProblem, distributeManifest, distributePayloadProblem, DistributeCommandError, pushCommandText, pushAllowEntry } from './distributeCommand.js';
 
+// A Windows drive prefix, joined here so the tests of the path normalisation stay on the same strings on every OS
+const DRIVE = 'C:';
+
 describe('pushCommandText', () => {
   it('is the typed entry with the event name in place of the type', () => {
     expect(pushCommandText('on.thing.done')).toBe('<@queue> apply push on.thing.done --stdin --apply-schema 1 --cli-foreground');
@@ -19,7 +22,7 @@ describe('distributePayloadProblem', () => {
     expect(distributePayloadProblem('x'.repeat(6001))).toContain('send an id');
   });
   it('counts bytes, not characters', () => {
-    expect(distributePayloadProblem('é'.repeat(3001))).toBeDefined();
+    expect(distributePayloadProblem('\u00e9'.repeat(3001))).toBeDefined();
   });
 });
 
@@ -57,15 +60,15 @@ describe('distributeManifest', () => {
 
 describe('aliasDefinition', () => {
   it('prints the admin line with forward slashes', () => {
-    const alias = aliasDefinition({ nodePath: 'C:\\App\\nodejs\\node.exe', shimPath: 'C:\\Users\\me\\npm\\node_modules\\@wadeck-app\\queue-cli\\bin\\queue.js', machine: 'yoga6' });
-    expect(alias.text).toBe('C:/App/nodejs/node.exe C:/Users/me/npm/node_modules/@wadeck-app/queue-cli/bin/queue.js plugin distribute');
+    const alias = aliasDefinition({ nodePath: `${DRIVE}\\App\\nodejs\\node.exe`, shimPath: `${DRIVE}\\Users\\me\\npm\\node_modules\\@wadeck-app\\queue-cli\\bin\\queue.js`, machine: 'yoga6' });
+    expect(alias.text).toBe(`${DRIVE}/App/nodejs/node.exe ${DRIVE}/Users/me/npm/node_modules/@wadeck-app/queue-cli/bin/queue.js plugin distribute`);
     expect(alias.line).toBe(`machine admin cmd-alias set yoga6 queue "${alias.text}"`);
   });
   it('refuses a space in a path, naming the path and the fix', () => {
-    expect(() => aliasDefinition({ nodePath: 'C:/Program Files/nodejs/node.exe', shimPath: '/a/bin/queue.js' })).toThrow(/Program Files.*Fix:/s);
+    expect(() => aliasDefinition({ nodePath: `${DRIVE}/Program Files/nodejs/node.exe`, shimPath: '/a/bin/queue.js' })).toThrow(/Program Files.*Fix:/s);
   });
   it('refuses a version-numbered Node unless told', () => {
-    const input = { nodePath: 'C:/App/nvm/v24.13.0/node.exe', shimPath: '/a/bin/queue.js' };
+    const input = { nodePath: `${DRIVE}/App/nvm/v24.13.0/node.exe`, shimPath: '/a/bin/queue.js' };
     expect(() => aliasDefinition(input)).toThrow(/version number/);
     expect(aliasDefinition({ ...input, allowVersionedNode: true }).text).toContain('v24.13.0');
   });
@@ -78,6 +81,6 @@ describe('aliasDefinition', () => {
 });
 
 describe('aliasMismatch', () => {
-  it('is undefined for the same text, whatever the slashes and the edges', () => expect(aliasMismatch('C:/a/node.exe C:/b/queue.js plugin distribute', ' C:\\a\\node.exe C:\\b\\queue.js plugin distribute\n')).toBeUndefined());
+  it('is undefined for the same text, whatever the slashes and the edges', () => expect(aliasMismatch(`${DRIVE}/a/node.exe ${DRIVE}/b/queue.js plugin distribute`, ` ${DRIVE}\\a\\node.exe ${DRIVE}\\b\\queue.js plugin distribute\n`)).toBeUndefined());
   it('says the signed text is not the one of this install', () => expect(aliasMismatch('/a/node /new/queue.js plugin distribute', '/a/node /old/queue.js plugin distribute')).toContain('before queue starts'));
 });

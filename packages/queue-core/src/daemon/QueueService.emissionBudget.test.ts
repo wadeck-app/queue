@@ -8,6 +8,7 @@ import { RetryScheduler } from '../dispatch-dispatchers/RetryScheduler.js';
 import { HistoryReader } from '../storage-logs/HistoryReader.js';
 import { listDlqEntries } from '../operations/operations.js';
 import { waitFor } from '../operations/waitFor.testUtil.js';
+import { asRecord } from '../util/isRecord.js';
 
 // The hop cap bounds the depth of a chain, not its width: three emitters of the event they listen to made 364 events for one push.
 // A budget per root event (the first push of the chain) bounds the total.
@@ -30,7 +31,7 @@ const emitter = (name: string, to: string): string => `    - { type: action, nam
 
 function diagnostics(): Array<Record<string, unknown>> {
   const day = new Date().toISOString().slice(0, 10);
-  return readFileSync(join(configDir, 'logs', `${day}.ndjson`), 'utf-8').trim().split('\n').map((line) => JSON.parse(line) as Record<string, unknown>);
+  return readFileSync(join(configDir, 'logs', `${day}.ndjson`), 'utf-8').trim().split('\n').map((line) => asRecord(JSON.parse(line)));
 }
 
 describe('per-root emission budget', () => {

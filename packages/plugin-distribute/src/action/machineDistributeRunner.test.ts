@@ -25,8 +25,12 @@ function fakeChild(): Fake {
   return {
     child, emitter, stdinText: () => stdin, killed: () => killed,
     finish: (code, o = '', e = '') => {
-      if (o) out.emit('data', o);
-      if (e) err.emit('data', e);
+      if (o) {
+        out.emit('data', o);
+      }
+      if (e) {
+        err.emit('data', e);
+      }
       emitter.emit('close', code);
     },
   };

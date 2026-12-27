@@ -92,7 +92,8 @@ describe('listHistory', () => {
   describe('detailsText (the compact details of the row expansion)', () => {
     const detailsOf = (eventId: string): Record<string, unknown> => {
       const entry = listHistory(configDir).entries.find((candidate) => candidate.eventId === eventId)!;
-      return JSON.parse(entry.detailsText!) as Record<string, unknown>;
+      const details: Record<string, unknown> = JSON.parse(entry.detailsText!);
+      return details;
     };
 
     it('says which subscriber of which event emitted this one (causedBy)', () => {

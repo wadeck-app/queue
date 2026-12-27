@@ -6,6 +6,7 @@ import { WaiterHistoryLog, waiterHistoryDir, waitersDir, type WaiterEndRecord } 
 import { WaiterInputError, WaiterNameTakenError, WaiterRegistry, type WaiterRegistryDeps } from './WaiterRegistry.js';
 import { parseWaiterRecord } from './WaiterRecord.js';
 import { WAITER_TTL_MS } from './WaiterLiveness.js';
+import { asRecord } from '../util/isRecord.js';
 
 const T0 = Date.parse('2026-11-08T10:00:00.000Z');
 
@@ -24,7 +25,7 @@ afterEach(() => {
   rmSync(configDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 });
 
-/** A registry as seen from "process" `pid`; the clock, the pids that are alive and the ids are the test's. */
+/** A registry as seen from the process `pid`; the clock, the pids that are alive and the ids are the test's. */
 function registryFor(pid: number, extra: Partial<WaiterRegistryDeps> = {}): WaiterRegistry {
   return new WaiterRegistry(configDir, {
     pid,
@@ -42,8 +43,10 @@ const fileOf = (name = input.name): string => join(waitersDir(configDir), `waite
 
 function historyLines(): Array<Record<string, unknown>> {
   const dir = waiterHistoryDir(configDir);
-  if (!existsSync(dir)) return [];
-  return readdirSync(dir).sort().flatMap((name) => readFileSync(join(dir, name), 'utf8').split('\n').filter((line) => line !== '').map((line) => JSON.parse(line) as Record<string, unknown>));
+  if (!existsSync(dir)) {
+    return [];
+  }
+  return readdirSync(dir).sort().flatMap((name) => readFileSync(join(dir, name), 'utf8').split('\n').filter((line) => line !== '').map((line) => asRecord(JSON.parse(line))));
 }
 
 function setMtime(path: string, ms: number): void {

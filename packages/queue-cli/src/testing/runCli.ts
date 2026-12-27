@@ -18,6 +18,7 @@ export function runQueueCli(env: NodeJS.ProcessEnv, args: string[], options: { e
     ...(options.input !== undefined && { input: options.input }),
     timeout: 300_000,
     ...(options.cwd !== undefined && { cwd: options.cwd }),
+    windowsHide: true,
     env: { ...env, ...options.extraEnv },
   });
   return { stdout: result.stdout ?? '', stderr: result.stderr ?? '', exitCode: result.status ?? -1 };
@@ -44,6 +45,7 @@ export function runQueueCliAsync(env: NodeJS.ProcessEnv, args: string[], options
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [testBundleFile('queue.cjs'), ...args], {
       ...(options.cwd !== undefined && { cwd: options.cwd }),
+      windowsHide: true,
       env: fullEnv,
       stdio: ['ignore', 'pipe', 'pipe'],
     });

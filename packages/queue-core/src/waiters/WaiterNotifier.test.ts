@@ -15,7 +15,9 @@ const HINT: WakeHint = { event: 'onTaskDone', eventId: 'evt-1' };
 
 function pipeOf(name: string, deps = LINUX): WaiterContact {
   const a = deriveWakeAddress(CONFIG, name, deps);
-  if (a.kind !== 'pipe') throw new Error('no address');
+  if (a.kind !== 'pipe') {
+    throw new Error('no address');
+  }
   return { kind: 'pipe', path: a.path };
 }
 

@@ -1,5 +1,6 @@
 import { lstatSync, readdirSync, unlinkSync, type Stats } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
+import { getErrorMessage } from '../util/errors.js';
 
 /** A log file is kept this many days at most (counted from the date in its name). */
 export const LOG_MAX_AGE_DAYS = 90;
@@ -103,7 +104,7 @@ function errorCode(err: unknown): string | undefined {
 }
 
 function errorMessage(err: unknown): string {
-  return err instanceof Error ? err.message : String(err);
+  return getErrorMessage(err);
 }
 
 /**
@@ -111,9 +112,13 @@ function errorMessage(err: unknown): string {
  * V8 rolls 2026-02-30 over to March, so the date is parsed back and must print as the same text. Days before 1970 are refused.
  */
 export function parseLogDay(day: string): number | undefined {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return undefined;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) {
+    return undefined;
+  }
   const ms = Date.parse(`${day}T00:00:00.000Z`);
-  if (Number.isNaN(ms) || ms < FIRST_LOG_DAY_MS) return undefined;
+  if (Number.isNaN(ms) || ms < FIRST_LOG_DAY_MS) {
+    return undefined;
+  }
   return new Date(ms).toISOString().slice(0, 10) === day ? ms : undefined;
 }
 
@@ -140,24 +145,38 @@ function localDay(date: Date, offsetDays = 0): string {
  */
 export function protectionReason(file: { day: string; variant: LogVariant; mtimeMs: number }, now: Date, keepDay?: string): ProtectionReason | undefined {
   const today = utcDay(now);
-  if (file.day === today || file.day === keepDay) return 'today (UTC)';
-  if (file.day > today) return 'future';
+  if (file.day === today || file.day === keepDay) {
+    return 'today (UTC)';
+  }
+  if (file.day > today) {
+    return 'future';
+  }
   if (file.variant === 'launcher') {
-    if (file.day === localDay(now)) return 'today (local)';
-    if (file.day === localDay(now, 1)) return 'future';
+    if (file.day === localDay(now)) {
+      return 'today (local)';
+    }
+    if (file.day === localDay(now, 1)) {
+      return 'future';
+    }
   }
   const age = now.getTime() - file.mtimeMs;
   const window = file.variant === 'launcher' ? LAUNCHER_RECENT_MTIME_MS : RECENT_MTIME_MS;
   // A negative age (mtime in the future) is protected on purpose, see above
-  if (age < window) return 'recently modified';
+  if (age < window) {
+    return 'recently modified';
+  }
   return undefined;
 }
 
 function classify(name: string, kind: RetentionKind): { day: string; variant: LogVariant } | undefined {
   const match = (kind === 'history' ? HISTORY_FILE_PATTERN : LOG_FILE_PATTERN).exec(name);
-  if (!match) return undefined;
+  if (!match) {
+    return undefined;
+  }
   const day = match[1]!;
-  if (parseLogDay(day) === undefined) return undefined;
+  if (parseLogDay(day) === undefined) {
+    return undefined;
+  }
   return { day, variant: match[2] === '-launcher.log' ? 'launcher' : 'daemon' };
 }
 
@@ -182,7 +201,9 @@ function collectLogFiles(dir: string, names: string[], kind: RetentionKind, io: 
   const failures: PruneFailure[] = [];
   for (const name of names) {
     const info = classify(name, kind);
-    if (!info) continue;
+    if (!info) {
+      continue;
+    }
     try {
       const stat = lstat(join(dir, name));
       // A directory or a link named like a log file is not ours to delete (unlink would fail every new day with advice that does not fit): it is reported, not counted
@@ -197,7 +218,9 @@ function collectLogFiles(dir: string, names: string[], kind: RetentionKind, io: 
       files.push({ name, ...info, bytes: stat.size, mtimeMs: stat.mtimeMs });
     } catch (err) {
       // Gone between the directory read and now: nothing to retain
-      if (errorCode(err) === 'ENOENT') continue;
+      if (errorCode(err) === 'ENOENT') {
+        continue;
+      }
       failures.push({
         file: name,
         error: errorMessage(err),
@@ -239,7 +262,9 @@ function applyPolicy(files: LogFile[], policy: Policy, remove: (file: LogFile, r
   const isHistory = policy.kind === 'history';
   for (const f of files) {
     const reason = protectionReason(f, policy.now, policy.keepDay);
-    if (reason) f.protectedReason = reason;
+    if (reason) {
+      f.protectedReason = reason;
+    }
   }
 
   // Step 1: age, counted from the clock but never from further than CLOCK_MARGIN_DAYS after the newest file: after a forward clock jump
@@ -270,8 +295,12 @@ function applyPolicy(files: LogFile[], policy: Policy, remove: (file: LogFile, r
     );
   }
   let kept = files.filter(f => {
-    if (!overAge(f) || massDelete) return true;
-    if (remove(f, ageReason)) return false;
+    if (!overAge(f) || massDelete) {
+      return true;
+    }
+    if (remove(f, ageReason)) {
+      return false;
+    }
     failedToRemove.add(f);
     return true;
   });
@@ -282,15 +311,21 @@ function applyPolicy(files: LogFile[], policy: Policy, remove: (file: LogFile, r
   const removable = (f: LogFile): boolean => !f.protectedReason && !failedToRemove.has(f);
   const days = [...new Set(kept.filter(removable).map(f => f.day))].sort();
   for (const day of days) {
-    if (total() <= policy.maxTotalBytes) break;
+    if (total() <= policy.maxTotalBytes) {
+      break;
+    }
     for (const f of kept.filter(x => x.day === day && removable(x))) {
-      if (remove(f, sizeReason)) kept = kept.filter(x => x !== f);
+      if (remove(f, sizeReason)) {
+        kept = kept.filter(x => x !== f);
+      }
     }
   }
 
   report.remainingBytes = total();
   const ageWarning = warnings.join(' ');
-  if (ageWarning !== '') report.warning = ageWarning;
+  if (ageWarning !== '') {
+    report.warning = ageWarning;
+  }
   if (report.remainingBytes > policy.maxTotalBytes) {
     if (kept.every(f => f.protectedReason)) {
       if (kept.every(f => f.day === policy.keepDay)) {
@@ -307,7 +342,9 @@ function applyPolicy(files: LogFile[], policy: Policy, remove: (file: LogFile, r
       report.warning = `${isHistory ? 'History still uses' : 'Logs still use'} ${report.remainingBytes} bytes, over the ${policy.maxTotalBytes} byte cap, because some files could not be deleted (see failures).`;
     }
     // The size warning follows the age warning: both are true and the user needs both
-    if (ageWarning !== '') report.warning = `${ageWarning} ${report.warning}`;
+    if (ageWarning !== '') {
+      report.warning = `${ageWarning} ${report.warning}`;
+    }
   }
   return kept;
 }
@@ -415,7 +452,9 @@ export function listLogFiles(dir: string, options: ListLogFilesOptions): LogFile
   try {
     names = readdirSync(dir);
   } catch (err) {
-    if (errorCode(err) === 'ENOENT') return { ...listing, exists: false };
+    if (errorCode(err) === 'ENOENT') {
+      return { ...listing, exists: false };
+    }
     throw new Error(`Cannot read the ${policy.kind} directory ${dir}: ${errorMessage(err)}. Check that it is a readable directory (permissions, not a file), then reload the page.`);
   }
   const { files, failures } = collectLogFiles(dir, names, policy.kind, options);
@@ -443,7 +482,9 @@ export function listLogFiles(dir: string, options: ListLogFilesOptions): LogFile
     .sort((a, b) => (a.day === b.day ? a.variant.localeCompare(b.variant) : a.day < b.day ? 1 : -1));
   listing.prunableCount = planned.size;
   listing.prunableBytes = files.filter(f => planned.has(f.name)).reduce((sum, f) => sum + f.bytes, 0);
-  if (report.warning) listing.warning = report.warning;
+  if (report.warning) {
+    listing.warning = report.warning;
+  }
   return listing;
 }
 
@@ -511,7 +552,9 @@ export function deleteLogFile(dir: string, ref: LogFileRef, options: DeleteLogFi
   try {
     stat = lstat(path);
   } catch (err) {
-    if (errorCode(err) === 'ENOENT') return { status: 'already-gone', file: name };
+    if (errorCode(err) === 'ENOENT') {
+      return { status: 'already-gone', file: name };
+    }
     return { status: 'failed', file: name, error: errorMessage(err), fix: `Check that ${path} is readable (permissions), then try again.` };
   }
   if (!stat.isFile()) {
@@ -530,7 +573,9 @@ export function deleteLogFile(dir: string, ref: LogFileRef, options: DeleteLogFi
     unlink(path);
     return { status: 'deleted', file: name, bytes: stat.size };
   } catch (err) {
-    if (errorCode(err) === 'ENOENT') return { status: 'already-gone', file: name };
+    if (errorCode(err) === 'ENOENT') {
+      return { status: 'already-gone', file: name };
+    }
     return { status: 'failed', file: name, error: errorMessage(err), fix: unlinkFix(path, errorCode(err), 'dashboard') };
   }
 }
@@ -552,7 +597,9 @@ export function statQueueFiles(configDir: string, io: Pick<RetentionIo, 'lstat'>
       const stat = lstat(path);
       return { name, path, exists: true, bytes: stat.size, mtimeMs: stat.mtimeMs };
     } catch (err) {
-      if (errorCode(err) === 'ENOENT') return { name, path, exists: false, bytes: 0 };
+      if (errorCode(err) === 'ENOENT') {
+        return { name, path, exists: false, bytes: 0 };
+      }
       throw new Error(`Cannot read ${path}: ${errorMessage(err)}. Check its permissions, then reload the page.`);
     }
   });
@@ -575,7 +622,9 @@ export function describeRetention(label: string, report: PruneReport): Retention
     lines.push({ level: 'info', message: `${label} retention deleted ${report.deleted.length} file(s), ${freed} bytes freed: ${what}` });
   }
   const problems = report.failures.map(f => `${f.file}: ${f.error}. ${f.fix}`);
-  if (report.warning) problems.unshift(report.warning);
+  if (report.warning) {
+    problems.unshift(report.warning);
+  }
   if (problems.length > 0) {
     lines.push({ level: 'warn', message: `${label} retention: ${problems.join(' | ')}` });
   }

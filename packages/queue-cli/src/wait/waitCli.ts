@@ -428,7 +428,7 @@ export async function queueWaitCommand(configDir: string, args: string[], startR
           // Nothing about a commit can have been delivered before it existed: its committer date (when git is read and knows it) bounds the read, else the --since window
           const committedMs = parsedArgs.noInfer ? Number.NaN : Date.parse(git.read(['show', '-s', '--format=%cI', sha]) ?? '');
           const sinceMs = Math.max(now() - options.lookbackMs, Number.isFinite(committedMs) ? committedMs : Number.NEGATIVE_INFINITY);
-          return (await readRelayHistoryEntries(createRelayApiClient({ relayUrl: config.relayUrl, token: config.token }), sinceMs, options.repo)).map((entry) => keepOfCommit(entry as unknown as Record<string, unknown>) as unknown as HistoryEntry);
+          return (await readRelayHistoryEntries(createRelayApiClient({ relayUrl: config.relayUrl, token: config.token }), sinceMs, options.repo)).map((entry) => keepOfCommit(entry));
         }),
         // One read of GitHub itself, once the relay client is connected: a run that existed before it connected is never delivered to it. Without a repository there is nothing to ask.
         ...(deps.fetchGithubEntries !== undefined || options.repo !== undefined

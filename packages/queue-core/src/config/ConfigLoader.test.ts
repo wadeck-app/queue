@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { ConfigLoader, type ProjectConfigSource } from './ConfigLoader.js';
 import { createActionRegistry } from '../actions/createActionRegistry.js';
 import type { ResolvedSubscriber } from '../types.js';
+import { asRecord } from '../util/isRecord.js';
 
 function makeTmpDir(): string {
   const dir = join(tmpdir(), `queue-test-${crypto.randomUUID()}`);
@@ -781,7 +782,7 @@ describe('ConfigLoader - type action', () => {
     const [sub] = loadGlobal(strict());
     expect(sub).toMatchObject({ subscriberId: 'wake', type: 'action', action: 'emit', timeoutMs: 5000, retries: 2, with: { event: 'agent.message', payload: { text: '{{ payload.title }}' } } });
     for (const key of ['method', 'cwd', 'command', 'url', 'headers', 'env', 'configProblem', 'cwdProblem']) {
-      expect((sub as unknown as Record<string, unknown>)[key]).toBeUndefined();
+      expect(asRecord(sub)[key]).toBeUndefined();
     }
   });
 

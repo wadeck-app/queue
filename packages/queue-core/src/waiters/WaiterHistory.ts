@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { appendLine } from '../storage-files/AppendLine.js';
 import { describeRetention, pruneLogDir, type PruneOptions, type PruneReport, type RetentionLine } from '../storage-logs/LogRetention.js';
 import type { WaiterRecord } from './WaiterRecord.js';
+import { getErrorMessage } from '../util/errors.js';
 
 /** `<configDir>/waiters`: the live waiter files, the registration lock and the waits history. */
 export function waitersDir(configDir: string): string {
@@ -136,7 +137,7 @@ export class WaiterHistoryLog {
         this.onRetention(lines);
       }
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
+      const message = getErrorMessage(error);
       try {
         this.onRetention([{ level: 'warn', message: `Waits history retention failed: ${message}. Check that ${this.historyDir} is readable; old waits are not pruned until the next new day.` }]);
       } catch {

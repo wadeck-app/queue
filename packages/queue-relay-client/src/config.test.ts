@@ -2,6 +2,7 @@ import { describe, it, expect, afterEach, beforeEach } from 'vitest';
 import { mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
+import { getErrorMessage } from '@wadeck-app/queue-core';
 import { loadRelayConfig, RelayConfigSchema } from './config.js';
 
 function makeTmpDir(): string {
@@ -290,7 +291,7 @@ ${extraTop}plugins:
     try {
       loadRelayConfig(configDir);
     } catch (err) {
-      return err instanceof Error ? err.message : String(err);
+      return getErrorMessage(err);
     }
     throw new Error('Expected loadRelayConfig to throw, it returned a config');
   }

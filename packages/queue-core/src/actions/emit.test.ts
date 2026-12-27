@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { emitAction } from './emit.js';
 import type { ActionContext, ActionPushResult } from './ActionPlugin.js';
 import type { EventEnvelope } from '../types.js';
+import { asRecord } from '../util/isRecord.js';
 
 const envelope: EventEnvelope = {
   id: 'wal-id',
@@ -78,12 +79,12 @@ describe('emit: run', () => {
 
   it('keeps a __proto__ key of the configuration as a plain own property', async () => {
     const ctx = context();
-    const config = JSON.parse('{"event":"x","payload":{"__proto__":{"polluted":"{{ event }}"}}}') as Record<string, unknown>;
+    const config = asRecord(JSON.parse('{"event":"x","payload":{"__proto__":{"polluted":"{{ event }}"}}}'));
     await emitAction.run(config, envelope, ctx);
     const pushed = (ctx.push.mock.calls[0]![0] as { payload: object }).payload;
     expect(Object.getPrototypeOf(pushed)).toBe(Object.prototype);
     expect(Object.hasOwn(pushed, '__proto__')).toBe(true);
-    expect(({} as Record<string, unknown>)['polluted']).toBeUndefined();
+    expect(asRecord({})['polluted']).toBeUndefined();
   });
 
   it('fails for good, naming the field and not the value, when a value cannot be rendered (NUL)', async () => {

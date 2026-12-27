@@ -34,7 +34,9 @@ describe.runIf(SUPPORTED.includes(platformKey))('bin shim: queue wait in the shi
 
   afterAll(() => {
     iso?.cleanup();
-    if (root) rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    if (root) {
+      rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    }
   });
 
   const run = (args: string[]) => spawnSync(process.execPath, [shim, ...args], { encoding: 'utf8', timeout: 60_000, env: iso.env });

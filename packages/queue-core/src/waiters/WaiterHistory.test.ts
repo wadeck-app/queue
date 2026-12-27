@@ -30,7 +30,7 @@ const record: WaiterRecord = {
 const end: WaiterEndRecord = { kind: 'end', id: 'id-1', name: 'a.b', endedAt: '2026-11-08T10:05:00.000Z', durationMs: 300_000, outcome: 'matched', eventId: 'e-1', event: 'onX' };
 
 function lines(file: string): unknown[] {
-  return readFileSync(file, 'utf8').split('\n').filter((line) => line !== '').map((line) => JSON.parse(line) as unknown);
+  return readFileSync(file, 'utf8').split('\n').filter((line) => line !== '').map((line) => JSON.parse(line));
 }
 
 describe('WaiterHistoryLog', () => {

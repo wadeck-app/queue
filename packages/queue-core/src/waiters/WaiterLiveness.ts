@@ -1,5 +1,6 @@
 import { readFileSync, readdirSync, statSync, utimesSync, type Stats } from 'node:fs';
 import { processIsAlive } from '../storage-files/FileLock.js';
+import { getErrorMessage } from '../util/errors.js';
 
 /** A waiter is live while its process exists AND its file was touched this recently. The wait touches it every {@link WAITER_HEARTBEAT_MS}. */
 export const WAITER_TTL_MS = 60_000;
@@ -33,7 +34,7 @@ export function errorCode(error: unknown): string | undefined {
 }
 
 export function errorText(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
+  return getErrorMessage(error);
 }
 
 /** A heartbeat older than this (two periods) is shown as stale by every list (`queue waiters`, the dashboard): the wait may be stalled. It is dropped after {@link WAITER_TTL_MS}. */

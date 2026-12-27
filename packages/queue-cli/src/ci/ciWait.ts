@@ -91,8 +91,11 @@ interface WorkflowJobPayload {
  * is 10 to 30 KB and a day holds thousands of them (every run and every job of every repository of the relay), which a wait polling for minutes would otherwise keep in
  * memory: the other commits keep the name of their repository alone, which is all the "who delivered" hint of exit 3 needs.
  */
-export function ciRecordReducer(sha: string): (record: Record<string, unknown>) => Record<string, unknown> {
-  return (record) => {
+export function ciRecordReducer(sha: string): <T extends object>(record: T) => T {
+  return <T extends object>(record: T): T => {
+    if (!isPlainRecord(record)) {
+      return record;
+    }
     const payload = record['payload'];
     if (!isPlainRecord(payload) || (record['event'] !== WORKFLOW_RUN_EVENT && record['event'] !== WORKFLOW_JOB_EVENT)) {
       return record;

@@ -3,6 +3,7 @@ import { existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { appendLine } from '../storage-files/AppendLine.js';
 import { pruneLogDir, describeRetention, type PruneOptions, type PruneReport, type RetentionLine } from './LogRetention.js';
+import { getErrorMessage } from '../util/errors.js';
 
 /** The project fields an outcome or a filtered record carries, from the meta of the envelope it was dispatched with. */
 export function projectRefsOf(meta: EventMeta): { projectId?: string; emitterProjectId?: string } {
@@ -121,9 +122,11 @@ export class HistoryLog implements HistoryWriter {
     try {
       const report = this.prune(this.historyDir, { kind: 'history', now: new Date(), keepDay: day });
       const lines = describeRetention('History', report);
-      if (lines.length > 0) this.onRetention(lines);
+      if (lines.length > 0) {
+        this.onRetention(lines);
+      }
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
+      const msg = getErrorMessage(err);
       try {
         this.onRetention([{ level: 'warn', message: `History retention failed: ${msg}. Check that ${this.historyDir} is readable; old history is not pruned until the next new day.` }]);
       } catch {
@@ -137,7 +140,9 @@ export class HistoryLog implements HistoryWriter {
     const day = this.currentDateStr();
     const file = join(this.historyDir, `${day}.ndjson`);
     // A new day's file is the one moment the retention runs (not on every write)
-    if (!existsSync(file)) this.runRetention(day);
+    if (!existsSync(file)) {
+      this.runRetention(day);
+    }
     appendLine(file, JSON.stringify({ ts: new Date().toISOString(), type, ...entry }) + '\n');
   }
 

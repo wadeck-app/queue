@@ -59,7 +59,7 @@ describe('buildDlqAddedEvent', () => {
     expect(buildDlqAddedEvent(entry({ lastError: exact }), { reason: 'retries-exhausted' }).payload['error']).toBe(exact);
     const capped = buildDlqAddedEvent(entry({ lastError: 'e'.repeat(5000) }), { reason: 'retries-exhausted' }).payload['error'] as string;
     expect(capped).toHaveLength(MAX_DLQ_EVENT_ERROR_CHARS);
-    expect(capped.endsWith('…')).toBe(true);
+    expect(capped.endsWith('\u2026')).toBe(true);
   });
 
   it('a legacy entry without meta.eventId has no eventId and a null reference (never a guessed id)', () => {

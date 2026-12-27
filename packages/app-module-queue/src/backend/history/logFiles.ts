@@ -145,7 +145,9 @@ export function clearLastPrune(): void {
 
 /** 1536 -> "1.5 KB". Binary units, the same as the 100 MB / 200 MB caps. */
 export function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024) {
+    return `${bytes} B`;
+  }
   const units = ['KB', 'MB', 'GB', 'TB'];
   let value = bytes / 1024;
   let unit = 0;
@@ -211,7 +213,9 @@ function rowOf(file: LogFileInfo): LogFileRow {
 function sectionOf(listing: LogFileListing): LogFilesSection {
   const percent = listing.maxTotalBytes > 0 ? Math.round((listing.totalBytes / listing.maxTotalBytes) * 100) : 0;
   const problems: string[] = [];
-  if (listing.warning) problems.push(listing.warning);
+  if (listing.warning) {
+    problems.push(listing.warning);
+  }
   for (const failure of listing.failures) {
     problems.push(`${failure.file} could not be read: ${failure.error}. ${failure.fix}`);
   }
@@ -290,7 +294,9 @@ export function pruneLogFiles(configDir: string, kindValue: unknown, now: Date =
   if (report.failures.length > 0) {
     message += ` ${plural(report.failures.length, 'file')} could not be deleted: ${report.failures.map(f => `${f.file}: ${f.error}. ${f.fix}`).join(' | ')}`;
   }
-  if (warning) message += ` ${warning}`;
+  if (warning) {
+    message += ` ${warning}`;
+  }
 
   const lines = describeRetention(kind === 'logs' ? 'Dashboard log' : 'Dashboard history', report);
   const auditMessage = lines.length > 0
@@ -326,7 +332,9 @@ export function deleteLogFileEntry(configDir: string, kindValue: unknown, day: u
   try {
     result = deleteLogFile(dir, { kind, day: String(day), variant: String(variant) }, { now });
   } catch (err) {
-    if (err instanceof InvalidLogFileError) throw new InvalidQueryError(err.message);
+    if (err instanceof InvalidLogFileError) {
+      throw new InvalidQueryError(getErrorMessage(err));
+    }
     throw err;
   }
   switch (result.status) {

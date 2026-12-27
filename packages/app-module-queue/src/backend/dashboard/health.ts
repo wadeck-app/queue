@@ -1,5 +1,6 @@
 import { closeSync, existsSync, openSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
+import type { ModuleContext } from '@wadeck-app/app-core-sdk';
 import { getErrorMessage } from '@wadeck-app/queue-core';
 import { getStatus } from './status.js';
 import { listSubscribers } from '../catalog/subscribers.js';
@@ -53,7 +54,11 @@ function historyFolder(configDir: string): string {
  * project registry. Read only, no side effect, no daemon needed (the pages read the files without it), so it takes milliseconds. The daemon is reported but never fails the
  * check: replay and retry need it, the dashboard does not, and a stopped daemon is a normal state of a machine.
  */
-export async function getHealth(configDir: string, registryDir: string): Promise<HealthAnswer> {
+export async function getHealth(configDir: string, registryDir: string, timers: Pick<ModuleContext, 'setTimeout' | 'clearTimeout'>): Promise<HealthAnswer> {
+  let probeTimeout: (value: null) => void = () => undefined;
+  const probeTimedOut = new Promise<null>((resolve) => {
+    probeTimeout = resolve;
+  });
   const checks: HealthCheck[] = [
     check('queue-files', () => {
       const status = getStatus(configDir);
@@ -67,7 +72,10 @@ export async function getHealth(configDir: string, registryDir: string): Promise
     check('waiters', () => `${getWaiters(configDir).count} waiting`),
     check('projects', () => `${listProjectOptions(registryDir).length} registered`),
   ];
-  const daemon = await Promise.race([getDaemonState(configDir), new Promise<null>((resolve) => setTimeout(() => resolve(null), DAEMON_PROBE_MS).unref())]).catch(() => null);
+  // The probe timer belongs to the module context (cleared on unload) and is cleared here as soon as the race is decided
+  const probeTimer = timers.setTimeout(() => probeTimeout(null), DAEMON_PROBE_MS);
+  const daemon = await Promise.race([getDaemonState(configDir), probeTimedOut]).catch(() => null);
+  timers.clearTimeout(probeTimer);
   checks.push({
     name: 'daemon',
     ok: true,

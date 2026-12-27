@@ -14,7 +14,7 @@ const envelope: EventEnvelope = {
   id: 'wal-id',
   timestamp: '2026-01-02T03:04:05.000Z',
   event: 'on.github.check_run',
-  payload: { branch: 'main', session: SESSION, folder: 'Mon projet (été)', empty: '', multi: 'a\nb', big: 'x'.repeat(MAX_TEXT_BYTES + 1) },
+  payload: { branch: 'main', session: SESSION, folder: 'Mon projet (\u00e9t\u00e9)', empty: '', multi: 'a\nb', big: 'x'.repeat(MAX_TEXT_BYTES + 1) },
   meta: { eventId: 'first-push' },
 };
 
@@ -29,7 +29,7 @@ describe('agent-wake: validate (when the configuration is loaded)', () => {
     [{ to: SESSION, text: 'hi' }],
     [{ to: SESSION.toUpperCase(), text: 'hi' }],
     [{ to: 'project:my-app', text: 'hi' }],
-    [{ to: 'project:Mon projet (été) v2', text: 'hi' }],
+    [{ to: 'project:Mon projet (\u00e9t\u00e9) v2', text: 'hi' }],
     [{ to: `project:${'p'.repeat(200)}`, text: 'hi' }],
     [{ to: '{{ payload.session }}', text: 'CI failed on {{ payload.branch }}' }],
     [{ to: 'project:{{ payload.folder }}', text: 'hi' }],
@@ -132,7 +132,7 @@ describe('agent-wake: run', () => {
 
       const byProject = context();
       expect((await agentWakeAction.run({ to: 'project:{{ payload.folder }}', text: 't' }, envelope, byProject)).success).toBe(true);
-      expect((byProject.push.mock.calls[0]![0] as { payload: { to: string } }).payload.to).toBe('project:Mon projet (été)');
+      expect((byProject.push.mock.calls[0]![0] as { payload: { to: string } }).payload.to).toBe('project:Mon projet (\u00e9t\u00e9)');
     });
 
     it.each([
