@@ -1,5 +1,5 @@
 import { getErrorMessage } from '../util/errors.js';
-import type { QueueLogWriter } from '../storage/EventLogger.js';
+import type { QueueLogWriter } from '../storage/logs/EventLogger.js';
 
 const MAX_SAID = 200;
 

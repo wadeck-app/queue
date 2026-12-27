@@ -5,11 +5,11 @@ import { join } from 'node:path';
 import { AsyncDispatcher, inFlightWalUpdater } from './AsyncDispatcher.js';
 import { CliTransport } from './CliTransport.js';
 import { RetryScheduler } from './RetryScheduler.js';
-import { Wal, type WalEntry } from '../storage/Wal.js';
-import { DlqStore } from '../storage/DlqStore.js';
+import { Wal, type WalEntry } from '../storage/queues/Wal.js';
+import { DlqStore } from '../storage/queues/DlqStore.js';
 import { abandonInFlightEntryDetailed } from '../operations/operations.js';
-import type { QueueLogWriter } from '../storage/EventLogger.js';
-import type { HistoryWriter } from '../storage/HistoryLog.js';
+import type { QueueLogWriter } from '../storage/logs/EventLogger.js';
+import type { HistoryWriter } from '../storage/logs/HistoryLog.js';
 import type { EventEnvelope, ResolvedSubscriber } from '../types.js';
 
 /**

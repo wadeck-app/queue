@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, writeFileSync, renameSync } from 'node:fs';
-import { getErrorMessage } from '../util/errors.js';
-import { appendLine } from './AppendLine.js';
+import { getErrorMessage } from '../../util/errors.js';
+import { appendLine } from '../files/AppendLine.js';
 
 /** How long an origin id is remembered: a late copy older than this is run again. */
 export const ORIGIN_SEEN_TTL_MS = 7 * 24 * 60 * 60 * 1000;

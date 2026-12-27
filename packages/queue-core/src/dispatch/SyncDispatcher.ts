@@ -6,8 +6,8 @@ import { runSubscriber, targetOf } from './runSubscriber.js';
 import { OutputCapture } from './OutputCapture.js';
 import { formatDuration } from './formatDuration.js';
 import { LogGuard } from './LogGuard.js';
-import type { QueueLogWriter } from '../storage/EventLogger.js';
-import { projectRefsOf, type HistoryWriter } from '../storage/HistoryLog.js';
+import type { QueueLogWriter } from '../storage/logs/EventLogger.js';
+import { projectRefsOf, type HistoryWriter } from '../storage/logs/HistoryLog.js';
 import type { EventEnvelope, ResolvedSubscriber } from '../types.js';
 
 export interface SyncResult {

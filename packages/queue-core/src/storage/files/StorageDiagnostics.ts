@@ -1,6 +1,6 @@
 import { appendFileSync, chmodSync, existsSync, readFileSync, readdirSync, statSync, unlinkSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
-import { getErrorMessage } from '../util/errors.js';
+import { getErrorMessage } from '../../util/errors.js';
 
 /**
  * What the WAL and the DLQ have to tell: the daemon passes EventLogger.logDiagnostic (its stdio is ignored, so a stderr line is lost); this shape is a subset of

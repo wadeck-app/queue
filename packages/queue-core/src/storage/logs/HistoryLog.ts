@@ -1,7 +1,7 @@
-import type { EventMeta } from '../types.js';
+import type { EventMeta } from '../../types.js';
 import { existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { appendLine } from './AppendLine.js';
+import { appendLine } from '../files/AppendLine.js';
 import { pruneLogDir, describeRetention, type PruneOptions, type PruneReport, type RetentionLine } from './LogRetention.js';
 
 /** The project fields an outcome or a filtered record carries, from the meta of the envelope it was dispatched with. */

@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { mkdtempSync, readFileSync, readdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import type { PruneOptions, PruneReport } from '../storage/LogRetention.js';
+import type { PruneOptions, PruneReport } from '../storage/logs/LogRetention.js';
 import { WaiterHistoryLog, type WaiterEndRecord } from './WaiterHistory.js';
 import { WAITER_RECORD_VERSION, type WaiterRecord } from './WaiterRecord.js';
 

@@ -6,7 +6,7 @@ import { createQueueService } from './QueueService.js';
 import { createActionRegistry } from '../actions/createActionRegistry.js';
 import type { ActionPlugin, ActionResult } from '../actions/ActionPlugin.js';
 import { RetryScheduler } from '../dispatch/RetryScheduler.js';
-import { Wal, type WalEntry } from '../storage/Wal.js';
+import { Wal, type WalEntry } from '../storage/queues/Wal.js';
 import { listDlqEntries } from '../operations/operations.js';
 import { ConfigLoader } from '../config/ConfigLoader.js';
 import { waitFor } from '../operations/waitFor.testUtil.js';

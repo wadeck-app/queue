@@ -1,5 +1,5 @@
 import type { EventEnvelope } from '../types.js';
-import { describeHistoryLimits } from '../storage/LogRetention.js';
+import { describeHistoryLimits } from '../storage/logs/LogRetention.js';
 import { KEEP_AS_DATA, type ResolveRef } from '../util/walkPayloadPath.js';
 
 /**

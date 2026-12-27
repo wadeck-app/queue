@@ -1,8 +1,8 @@
 import { mkdirSync, renameSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
-import { FileLock, processIsAlive } from '../storage/FileLock.js';
-import type { RetentionLine } from '../storage/LogRetention.js';
+import { FileLock, processIsAlive } from '../storage/files/FileLock.js';
+import type { RetentionLine } from '../storage/logs/LogRetention.js';
 import { WaiterHistoryLog, waiterHistoryDir, waitersDir, type WaiterOutcome } from './WaiterHistory.js';
 import { WAITER_TTL_MS, defaultWaiterFs, errorCode, errorText, isWaiterLive, type WaiterFs } from './WaiterLiveness.js';
 import { WAITER_RECORD_VERSION, WAITER_LIMITS, parseWaiterRecord, validateWaiterInput, type WaiterInput, type WaiterRecord } from './WaiterRecord.js';

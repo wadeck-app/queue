@@ -14,11 +14,11 @@ import { emitAction } from '../actions/emit.js';
 import { ActionTemplateError, renderActionTemplate } from '../actions/renderActionTemplate.js';
 import type { ActionContext, ActionPlugin } from '../actions/ActionPlugin.js';
 import type { DispatchResult } from './DispatchResult.js';
-import type { WalEntry } from '../storage/Wal.js';
-import type { QueueLogWriter } from '../storage/EventLogger.js';
-import type { HistoryWriter } from '../storage/HistoryLog.js';
+import type { WalEntry } from '../storage/queues/Wal.js';
+import type { QueueLogWriter } from '../storage/logs/EventLogger.js';
+import type { HistoryWriter } from '../storage/logs/HistoryLog.js';
 import type { EventEnvelope, EventMeta, ResolvedSubscriber } from '../types.js';
-import { HISTORY_MAX_AGE_DAYS, HISTORY_MAX_TOTAL_BYTES } from '../storage/LogRetention.js';
+import { HISTORY_MAX_AGE_DAYS, HISTORY_MAX_TOTAL_BYTES } from '../storage/logs/LogRetention.js';
 
 const IS_WINDOWS = process.platform === 'win32';
 const NODE = process.execPath;

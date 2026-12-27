@@ -1,6 +1,6 @@
 import { EventMatcher } from '../dispatch/EventMatcher.js';
 import { PayloadFilter } from '../dispatch/PayloadFilter.js';
-import type { HistoryEntry } from '../storage/HistoryReader.js';
+import type { HistoryEntry } from '../storage/logs/HistoryReader.js';
 import type { EventEnvelope } from '../types.js';
 
 /** What the envelope of a history record is made of: the daemon builds it from the trigger it just wrote, the wait from the entry it reads. */

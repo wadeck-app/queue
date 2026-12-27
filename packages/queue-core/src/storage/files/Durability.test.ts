@@ -2,11 +2,11 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { mkdtempSync, rmSync, renameSync, fsyncSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { Wal, type WalEntry } from './Wal.js';
-import { DlqStore, type DlqEntry } from './DlqStore.js';
+import { Wal, type WalEntry } from '../queues/Wal.js';
+import { DlqStore, type DlqEntry } from '../queues/DlqStore.js';
 import { writeFileDurably } from './AtomicRename.js';
-import { writeSourceDeclaration } from '../catalog/EventCatalog.js';
-import { dlqEntry, walEntry } from '../operations/queueEntries.testUtil.js';
+import { writeSourceDeclaration } from '../../catalog/EventCatalog.js';
+import { dlqEntry, walEntry } from '../../operations/queueEntries.testUtil.js';
 
 // A power loss between the rename and the disk flush can leave the renamed file empty or truncated: the temp file is flushed (fsync) BEFORE it replaces the data file
 const calls: string[] = [];

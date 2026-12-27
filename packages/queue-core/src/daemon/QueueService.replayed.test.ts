@@ -3,8 +3,8 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { createQueueService } from './QueueService.js';
-import { HistoryReader } from '../storage/HistoryReader.js';
-import { Wal } from '../storage/Wal.js';
+import { HistoryReader } from '../storage/logs/HistoryReader.js';
+import { Wal } from '../storage/queues/Wal.js';
 import { waitFor } from '../operations/waitFor.testUtil.js';
 
 // Push protocol 1.9.0: a REPLAYED push (an old event seen again, e.g. by a node that did not see it live) updates the state (history, dedupe) and runs no subscriber.

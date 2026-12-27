@@ -3,9 +3,9 @@ import type { DlqAddedInfo } from '../operations/dlqEvents.js';
 import { AsyncDispatcher, type WalUpdater } from './AsyncDispatcher.js';
 import { CliTransport } from './CliTransport.js';
 import { RetryScheduler } from './RetryScheduler.js';
-import type { WalEntry } from '../storage/Wal.js';
-import type { QueueLogWriter } from '../storage/EventLogger.js';
-import type { HistoryWriter } from '../storage/HistoryLog.js';
+import type { WalEntry } from '../storage/queues/Wal.js';
+import type { QueueLogWriter } from '../storage/logs/EventLogger.js';
+import type { HistoryWriter } from '../storage/logs/HistoryLog.js';
 import type { EventEnvelope, ResolvedSubscriber } from '../types.js';
 import { walEntry as baseWalEntry } from '../operations/queueEntries.testUtil.js';
 

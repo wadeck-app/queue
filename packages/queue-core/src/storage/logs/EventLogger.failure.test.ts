@@ -6,8 +6,8 @@ import { EventLogger } from './EventLogger.js';
 
 // The day file is locked for a moment (antivirus, indexer): the append throws
 const disk = { failure: undefined as Error | undefined };
-vi.mock('./AppendLine.js', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('./AppendLine.js')>();
+vi.mock('../files/AppendLine.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../files/AppendLine.js')>();
   return {
     ...actual,
     appendLine: vi.fn((file: string, line: string) => {

@@ -1,8 +1,8 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, unlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import { getErrorMessage } from '../util/errors.js';
-import { renameReplacing, writeFileDurably } from '../storage/AtomicRename.js';
-import { removeStaleTempFiles } from '../storage/StorageDiagnostics.js';
+import { renameReplacing, writeFileDurably } from '../storage/files/AtomicRename.js';
+import { removeStaleTempFiles } from '../storage/files/StorageDiagnostics.js';
 import { isRecord } from '../util/isRecord.js';
 
 // The event catalog: what each program that pushes events declares about them (name, description, JSON Schema of the payload...).

@@ -4,8 +4,8 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { MAX_PUSH_PAYLOAD_BYTES } from '@wadeck-app/queue-sdk/protocol';
 import { createQueueService } from './QueueService.js';
-import { Wal } from '../storage/Wal.js';
-import { HistoryReader } from '../storage/HistoryReader.js';
+import { Wal } from '../storage/queues/Wal.js';
+import { HistoryReader } from '../storage/logs/HistoryReader.js';
 
 // Push protocol 1.6.0: a push carries a payload (null is one) of at most 1 MiB. A refusal is a `rejected` answer that says why and records nothing.
 let configDir: string;

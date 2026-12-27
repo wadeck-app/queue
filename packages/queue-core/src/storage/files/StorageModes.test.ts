@@ -2,8 +2,8 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { mkdtempSync, rmSync, writeFileSync, appendFileSync, openSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { DlqStore, type DlqEntry } from './DlqStore.js';
-import { Wal } from './Wal.js';
+import { DlqStore, type DlqEntry } from '../queues/DlqStore.js';
+import { Wal } from '../queues/Wal.js';
 
 // File modes cannot be read back on Windows, so the request itself is checked: every temp file and every .corrupt file is created with mode 0600
 vi.mock('node:fs', async importOriginal => {

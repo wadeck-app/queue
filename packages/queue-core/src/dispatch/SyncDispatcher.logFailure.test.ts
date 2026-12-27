@@ -5,8 +5,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { SyncDispatcher } from './SyncDispatcher.js';
 import { CliTransport } from './CliTransport.js';
-import type { QueueLogWriter } from '../storage/EventLogger.js';
-import type { HistoryWriter } from '../storage/HistoryLog.js';
+import type { QueueLogWriter } from '../storage/logs/EventLogger.js';
+import type { HistoryWriter } from '../storage/logs/HistoryLog.js';
 import type { EventEnvelope, ResolvedSubscriber } from '../types.js';
 
 const envelope: EventEnvelope = { id: 'env', timestamp: '2026-01-01T00:00:00.000Z', event: 'beforeX', payload: { n: 1 }, meta: { cwd: '/tmp' } };

@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import { HistoryReader } from '../storage/HistoryReader.js';
+import { HistoryReader } from '../storage/logs/HistoryReader.js';
 import { EventMatcher } from '../dispatch/EventMatcher.js';
 import { isRecord } from '../util/isRecord.js';
 import { readCatalog, type Catalog, type EventDeclaration, type EventOutcome } from './EventCatalog.js';

@@ -1,9 +1,9 @@
 import { existsSync, mkdirSync, openSync, closeSync, chmodSync } from 'node:fs';
-import { renameReplacing, writeFileDurably } from './AtomicRename.js';
+import { renameReplacing, writeFileDurably } from '../files/AtomicRename.js';
 import { dirname } from 'node:path';
-import type { EventMeta } from '../types.js';
-import { FileLock } from './FileLock.js';
-import { isPlainObject, parseQueueFile, quarantineCorruptLines, removeStaleTempFiles, stderrDiagnosticSink, type StorageDiagnosticSink } from './StorageDiagnostics.js';
+import type { EventMeta } from '../../types.js';
+import { FileLock } from '../files/FileLock.js';
+import { isPlainObject, parseQueueFile, quarantineCorruptLines, removeStaleTempFiles, stderrDiagnosticSink, type StorageDiagnosticSink } from '../files/StorageDiagnostics.js';
 
 export interface WalEntry {
   id: string;

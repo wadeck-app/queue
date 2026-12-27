@@ -4,9 +4,9 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { Wal } from './Wal.js';
-import { DlqStore } from './DlqStore.js';
-import { dlqEntry, walEntry } from '../operations/queueEntries.testUtil.js';
+import { Wal } from '../queues/Wal.js';
+import { DlqStore } from '../queues/DlqStore.js';
+import { dlqEntry, walEntry } from '../../operations/queueEntries.testUtil.js';
 
 /**
  * Several PROCESSES write the WAL / DLQ at once, as the daemon and app-core's queue module can. Before the file lock,
@@ -16,7 +16,7 @@ import { dlqEntry, walEntry } from '../operations/queueEntries.testUtil.js';
 const WRITERS = 3;
 const PER_WRITER = 40;
 const srcDir = dirname(fileURLToPath(import.meta.url));
-const packageDir = join(srcDir, '../..');
+const packageDir = join(srcDir, '../../..');
 
 let dir: string;
 
@@ -35,8 +35,8 @@ async function runWriters(scriptBody: string): Promise<{ codes: number[]; stderr
   const script = join(dir, 'writer.mjs');
   writeFileSync(
     script,
-    `import { ${'Wal'}, } from ${JSON.stringify(pathToFileURL(join(srcDir, 'Wal.ts')).href)};\n` +
-      `import { DlqStore } from ${JSON.stringify(pathToFileURL(join(srcDir, 'DlqStore.ts')).href)};\n` +
+    `import { ${'Wal'}, } from ${JSON.stringify(pathToFileURL(join(srcDir, '../queues/Wal.ts')).href)};\n` +
+      `import { DlqStore } from ${JSON.stringify(pathToFileURL(join(srcDir, '../queues/DlqStore.ts')).href)};\n` +
       `const [, , tag, walFile, dlqFile, count] = process.argv;\n` +
       `const wal = new Wal(walFile); const dlq = new DlqStore(dlqFile);\n` +
       scriptBody,

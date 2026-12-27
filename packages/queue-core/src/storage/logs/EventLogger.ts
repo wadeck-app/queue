@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync } from 'node:fs';
-import { appendLine } from './AppendLine.js';
-import { getErrorMessage } from '../util/errors.js';
+import { appendLine } from '../files/AppendLine.js';
+import { getErrorMessage } from '../../util/errors.js';
 import { join } from 'node:path';
 import { pruneLogDir, describeRetention, type PruneOptions, type PruneReport } from './LogRetention.js';
 

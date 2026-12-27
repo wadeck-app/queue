@@ -1,4 +1,4 @@
-import type { DlqEntry } from '../storage/DlqStore.js';
+import type { DlqEntry } from '../storage/queues/DlqStore.js';
 import type { CatalogProblem } from '../catalog/EventCatalog.js';
 import type { ResolvedSubscriber } from '../types.js';
 

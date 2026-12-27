@@ -4,8 +4,8 @@ import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { DlqStore, type DlqEntry } from './DlqStore.js';
-import type { StorageDiagnostic } from './StorageDiagnostics.js';
-import { dlqEntry as baseDlqEntry } from '../operations/queueEntries.testUtil.js';
+import type { StorageDiagnostic } from '../files/StorageDiagnostics.js';
+import { dlqEntry as baseDlqEntry } from '../../operations/queueEntries.testUtil.js';
 
 const dlqEntry = (id: string): DlqEntry => baseDlqEntry(id, { event: 'test.event', attempts: 3, movedAt: '2026-10-19T10:00:00.000Z' });
 

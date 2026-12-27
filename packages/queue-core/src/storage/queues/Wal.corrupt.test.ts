@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, wri
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { Wal, type WalEntry } from './Wal.js';
-import type { StorageDiagnostic } from './StorageDiagnostics.js';
+import type { StorageDiagnostic } from '../files/StorageDiagnostics.js';
 
 function makeEntry(id: string, overrides: Partial<WalEntry> = {}): WalEntry {
   return { id, timestamp: new Date().toISOString(), event: 'test.event', payload: { x: 1 }, meta: { cwd: '/tmp' }, subscriberId: 'sub-1', status: 'pending', attempts: 0, ...overrides };

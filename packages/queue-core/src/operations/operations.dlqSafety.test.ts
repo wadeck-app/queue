@@ -2,10 +2,10 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { mkdtempSync, rmSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { Wal } from '../storage/Wal.js';
-import type { WalEntry } from '../storage/Wal.js';
-import { DlqStore } from '../storage/DlqStore.js';
-import type { DlqEntry } from '../storage/DlqStore.js';
+import { Wal } from '../storage/queues/Wal.js';
+import type { WalEntry } from '../storage/queues/Wal.js';
+import { DlqStore } from '../storage/queues/DlqStore.js';
+import type { DlqEntry } from '../storage/queues/DlqStore.js';
 import { abandonInFlightEntryDetailed, abandonStuckEntriesDetailed, clearDlqEntries, clearDlqEntriesReturning, listDlqEntries, pruneOrphanedDlqWalEntries, removeDlqEntries } from './operations.js';
 import { dlqEntry as baseDlqEntry, walEntry as baseWalEntry } from './queueEntries.testUtil.js';
 

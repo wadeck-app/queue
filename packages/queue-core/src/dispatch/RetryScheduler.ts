@@ -1,7 +1,7 @@
 import { execFileSync, execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import type { ExecFileException } from 'node:child_process';
-import type { WalEntry } from '../storage/Wal.js';
+import type { WalEntry } from '../storage/queues/Wal.js';
 import { extname } from 'node:path';
 import { getErrorMessage } from '../util/errors.js';
 import { resolveNpmShim } from './NpmShim.js';

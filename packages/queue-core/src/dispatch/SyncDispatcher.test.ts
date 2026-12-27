@@ -5,8 +5,8 @@ import { HttpTransport } from './HttpTransport.js';
 import { ActionTransport } from './ActionTransport.js';
 import { createActionRegistry } from '../actions/createActionRegistry.js';
 import type { ActionPlugin } from '../actions/ActionPlugin.js';
-import type { QueueLogWriter } from '../storage/EventLogger.js';
-import type { HistoryWriter } from '../storage/HistoryLog.js';
+import type { QueueLogWriter } from '../storage/logs/EventLogger.js';
+import type { HistoryWriter } from '../storage/logs/HistoryLog.js';
 import type { EventEnvelope, ResolvedSubscriber } from '../types.js';
 
 function makeLogger(): QueueLogWriter {

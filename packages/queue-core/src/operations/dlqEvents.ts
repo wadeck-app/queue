@@ -1,5 +1,5 @@
 import { isReservedEventName } from '@wadeck-app/queue-sdk/protocol';
-import type { DlqEntry } from '../storage/DlqStore.js';
+import type { DlqEntry } from '../storage/queues/DlqStore.js';
 import type { EventDeclaration } from '../catalog/EventCatalog.js';
 
 /**

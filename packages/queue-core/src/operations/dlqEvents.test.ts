@@ -4,7 +4,7 @@ import {
   type DlqAddedReason,
 } from './dlqEvents.js';
 import { validateSourceDeclaration } from '../catalog/EventCatalog.js';
-import type { DlqEntry } from '../storage/DlqStore.js';
+import type { DlqEntry } from '../storage/queues/DlqStore.js';
 
 function entry(overrides: Partial<DlqEntry> = {}, meta: Partial<DlqEntry['meta']> = {}): DlqEntry {
   return {

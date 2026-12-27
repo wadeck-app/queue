@@ -7,9 +7,9 @@ import { createActionRegistry } from '../actions/createActionRegistry.js';
 import type { ActionPlugin } from '../actions/ActionPlugin.js';
 import { RetryScheduler } from './RetryScheduler.js';
 import { LOG_TAIL_CHARS } from './OutputCapture.js';
-import type { WalEntry } from '../storage/Wal.js';
-import type { QueueLogWriter } from '../storage/EventLogger.js';
-import type { HistoryWriter } from '../storage/HistoryLog.js';
+import type { WalEntry } from '../storage/queues/Wal.js';
+import type { QueueLogWriter } from '../storage/logs/EventLogger.js';
+import type { HistoryWriter } from '../storage/logs/HistoryLog.js';
 import type { EventEnvelope, ResolvedSubscriber } from '../types.js';
 
 function makeLogger(): QueueLogWriter {

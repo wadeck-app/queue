@@ -1,11 +1,11 @@
 import { join } from 'node:path';
 import { LogGuard } from '../dispatch/LogGuard.js';
-import { Wal } from '../storage/Wal.js';
-import { OriginSeenStore, originIdProblem } from '../storage/OriginSeenStore.js';
-import { DlqStore, type DlqEntry } from '../storage/DlqStore.js';
-import { EventLogger } from '../storage/EventLogger.js';
-import { HistoryLog, projectRefsOf, type CausedBy } from '../storage/HistoryLog.js';
-import { HistoryReader } from '../storage/HistoryReader.js';
+import { Wal } from '../storage/queues/Wal.js';
+import { OriginSeenStore, originIdProblem } from '../storage/queues/OriginSeenStore.js';
+import { DlqStore, type DlqEntry } from '../storage/queues/DlqStore.js';
+import { EventLogger } from '../storage/logs/EventLogger.js';
+import { HistoryLog, projectRefsOf, type CausedBy } from '../storage/logs/HistoryLog.js';
+import { HistoryReader } from '../storage/logs/HistoryReader.js';
 import { ConfigLoader, resolveProjectName, type ProjectConfigSource } from '../config/ConfigLoader.js';
 import { ProjectResolver, type ProjectLookup } from '../project/ProjectResolver.js';
 import { AsyncDispatcher, inFlightWalUpdater } from '../dispatch/AsyncDispatcher.js';
@@ -22,7 +22,7 @@ import { MAX_ACTION_HOPS, MAX_ACTION_EMISSIONS_PER_ROOT } from '../actions/hopCa
 import { EmissionBudget } from '../actions/EmissionBudget.js';
 import type { ActionPushRequest, ActionPushResult } from '../actions/ActionPlugin.js';
 import { findActionCycles, type CycleSubscriber } from '../actions/findActionCycles.js';
-import type { WalEntry } from '../storage/Wal.js';
+import type { WalEntry } from '../storage/queues/Wal.js';
 import { getErrorMessage } from '../util/errors.js';
 import { checkClientProtocol, checkPushDirection, isReservedEventName, payloadSizeProblem, RESERVED_EVENT_PREFIX } from '@wadeck-app/queue-sdk/protocol';
 import type { PushDirection } from '@wadeck-app/queue-sdk/protocol';
