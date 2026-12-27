@@ -6,7 +6,7 @@ import { DlqStore, type DlqEntry } from '../storage/DlqStore.js';
 import { EventLogger } from '../storage/EventLogger.js';
 import { HistoryLog, projectRefsOf, type CausedBy } from '../storage/HistoryLog.js';
 import { HistoryReader } from '../storage/HistoryReader.js';
-import { ConfigLoader, resolveProjectName, type ProjectConfigSource } from '../ConfigLoader.js';
+import { ConfigLoader, resolveProjectName, type ProjectConfigSource } from '../config/ConfigLoader.js';
 import { ProjectResolver, type ProjectLookup } from '../project/ProjectResolver.js';
 import { AsyncDispatcher, inFlightWalUpdater } from '../dispatch/AsyncDispatcher.js';
 import { SyncDispatcher } from '../dispatch/SyncDispatcher.js';
@@ -14,7 +14,7 @@ import { PayloadFilter } from '../dispatch/PayloadFilter.js';
 import { RetryScheduler, backoffMinutes } from '../dispatch/RetryScheduler.js';
 import { ActionTransport } from '../dispatch/ActionTransport.js';
 import { RefResolver } from '../dispatch/refResolver.js';
-import { reservedEventProblem } from '../reservedEvents.js';
+import { reservedEventProblem } from '../config/reservedEvents.js';
 import { describeSearchPath } from '../dispatch/windowsProgram.js';
 import type { ActionRegistry } from '../actions/ActionRegistry.js';
 import { createActionRegistry } from '../actions/createActionRegistry.js';
@@ -23,15 +23,15 @@ import { EmissionBudget } from '../actions/EmissionBudget.js';
 import type { ActionPushRequest, ActionPushResult } from '../actions/ActionPlugin.js';
 import { findActionCycles, type CycleSubscriber } from '../actions/findActionCycles.js';
 import type { WalEntry } from '../storage/Wal.js';
-import { getErrorMessage } from '../errors.js';
+import { getErrorMessage } from '../util/errors.js';
 import { checkClientProtocol, checkPushDirection, isReservedEventName, payloadSizeProblem, RESERVED_EVENT_PREFIX } from '@wadeck-app/queue-sdk/protocol';
 import type { PushDirection } from '@wadeck-app/queue-sdk/protocol';
 import type { EventEnvelope, ResolvedSubscriber } from '../types.js';
-import { countQueue, subscribersFor, removeDlqEntries, purgeWalOfDlqRows, abandonInFlightEntryDetailed, abandonStuckEntriesDetailed, pruneOrphanedDlqWalEntries, type DlqChanges } from '../operations.js';
+import { countQueue, subscribersFor, removeDlqEntries, purgeWalOfDlqRows, abandonInFlightEntryDetailed, abandonStuckEntriesDetailed, pruneOrphanedDlqWalEntries, type DlqChanges } from '../operations/operations.js';
 import {
   buildDlqAddedEvent, buildDlqRemovedEvent, isDlqEventExcluded, runBounded, DLQ_EVENT_BATCH_SIZE, DLQ_EVENT_DECLARATIONS,
   type BuiltDlqEvent, type DlqAddedInfo, type DlqRemovedReason,
-} from '../dlqEvents.js';
+} from '../operations/dlqEvents.js';
 import { validateSourceDeclaration, writeSourceDeclaration } from '../catalog/EventCatalog.js';
 import { listLiveWaiters, WaiterScanCache, type WaiterScan, type WaiterScanOptions } from '../waiters/WaiterScan.js';
 import { WaiterRegistry } from '../waiters/WaiterRegistry.js';

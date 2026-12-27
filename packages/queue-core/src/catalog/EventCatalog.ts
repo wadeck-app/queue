@@ -1,9 +1,9 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, unlinkSync } from 'node:fs';
 import { join } from 'node:path';
-import { getErrorMessage } from '../errors.js';
+import { getErrorMessage } from '../util/errors.js';
 import { renameReplacing, writeFileDurably } from '../storage/AtomicRename.js';
 import { removeStaleTempFiles } from '../storage/StorageDiagnostics.js';
-import { isRecord } from '../isRecord.js';
+import { isRecord } from '../util/isRecord.js';
 
 // The event catalog: what each program that pushes events declares about them (name, description, JSON Schema of the payload...).
 // The daemon validates and stores a declaration (one file per source, <configDir>/events/<source>.json); the dashboard and the

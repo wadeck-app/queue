@@ -10,10 +10,10 @@ import { RetryScheduler } from '../dispatch/RetryScheduler.js';
 import { Wal, type WalEntry } from '../storage/Wal.js';
 import { DlqStore, type DlqEntry } from '../storage/DlqStore.js';
 import { HistoryReader, type HistoryEntry } from '../storage/HistoryReader.js';
-import { listDlqEntries } from '../operations.js';
-import { waitFor } from '../waitFor.testUtil.js';
+import { listDlqEntries } from '../operations/operations.js';
+import { waitFor } from '../operations/waitFor.testUtil.js';
 import type { EventEnvelope } from '../types.js';
-import { seededDlqEntry, seededWalEntry } from '../queueEntries.testUtil.js';
+import { seededDlqEntry, seededWalEntry } from '../operations/queueEntries.testUtil.js';
 
 // The loss window (emit BEFORE the DLQ row) and the daemon RPCs `give-up` / `give-up-stuck`, which run the operation themselves and emit the events from what they moved.
 // No client can supply the data an event is built from: the RPCs take an id (or nothing) and the daemon reads everything else from its own files.

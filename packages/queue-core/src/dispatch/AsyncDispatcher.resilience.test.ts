@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from 'vitest';
-import type { DlqAddedInfo } from '../dlqEvents.js';
+import type { DlqAddedInfo } from '../operations/dlqEvents.js';
 import { AsyncDispatcher, type WalUpdater } from './AsyncDispatcher.js';
 import { CliTransport } from './CliTransport.js';
 import { RetryScheduler } from './RetryScheduler.js';
@@ -7,7 +7,7 @@ import type { WalEntry } from '../storage/Wal.js';
 import type { QueueLogWriter } from '../storage/EventLogger.js';
 import type { HistoryWriter } from '../storage/HistoryLog.js';
 import type { EventEnvelope, ResolvedSubscriber } from '../types.js';
-import { walEntry as baseWalEntry } from '../queueEntries.testUtil.js';
+import { walEntry as baseWalEntry } from '../operations/queueEntries.testUtil.js';
 
 const envelope: EventEnvelope = { id: 'env', timestamp: '2026-01-01T00:00:00.000Z', event: 'onX', payload: {}, meta: { cwd: '/tmp' } };
 

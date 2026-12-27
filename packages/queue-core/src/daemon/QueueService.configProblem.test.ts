@@ -3,12 +3,12 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { createQueueService } from './QueueService.js';
-import { ConfigLoader } from '../ConfigLoader.js';
+import { ConfigLoader } from '../config/ConfigLoader.js';
 import { createActionRegistry } from '../actions/createActionRegistry.js';
 import type { ActionPlugin } from '../actions/ActionPlugin.js';
 import { RetryScheduler } from '../dispatch/RetryScheduler.js';
-import { waitFor } from '../waitFor.testUtil.js';
-import { listDlqEntries } from '../operations.js';
+import { waitFor } from '../operations/waitFor.testUtil.js';
+import { listDlqEntries } from '../operations/operations.js';
 
 // A subscriber that cannot run (unknown action, a plugin that refuses its `with`, a plugin whose validate throws) must not look healthy until an event fires:
 // it is said once per daemon run in the log, and listed with a `problem`.

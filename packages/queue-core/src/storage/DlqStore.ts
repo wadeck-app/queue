@@ -4,7 +4,7 @@ import { dirname } from 'node:path';
 import type { EventMeta } from '../types.js';
 import { FileLock } from './FileLock.js';
 import { isPlainObject, parseQueueFile, quarantineCorruptLines, removeStaleTempFiles, stderrDiagnosticSink, type StorageDiagnosticSink } from './StorageDiagnostics.js';
-import type { DlqAddedInfo } from '../dlqEvents.js';
+import type { DlqAddedInfo } from '../operations/dlqEvents.js';
 
 export interface DlqEntry {
   id: string;

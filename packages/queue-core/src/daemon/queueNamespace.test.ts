@@ -10,8 +10,8 @@ import { RetryScheduler } from '../dispatch/RetryScheduler.js';
 import { readCatalog } from '../catalog/EventCatalog.js';
 import { Wal, type WalEntry } from '../storage/Wal.js';
 import { HistoryReader } from '../storage/HistoryReader.js';
-import { listDlqEntries } from '../operations.js';
-import { waitFor } from '../waitFor.testUtil.js';
+import { listDlqEntries } from '../operations/operations.js';
+import { waitFor } from '../operations/waitFor.testUtil.js';
 import { HISTORY_MAX_AGE_DAYS } from '../storage/LogRetention.js';
 import type { EventEnvelope } from '../types.js';
 
@@ -169,7 +169,7 @@ describe('the queue. namespace is reserved on every external entry', () => {
 
   describe('replay of a queue.* trigger', () => {
     it('the helper behind `queue replay` and the dashboard names the event and says what to do instead', async () => {
-      const { replayReservedProblem } = await import('../reservedEvents.js');
+      const { replayReservedProblem } = await import('../config/reservedEvents.js');
       expect(replayReservedProblem('onTicket', 'ev-1')).toBeUndefined();
       const problem = replayReservedProblem('queue.dlq.added', 'ev-1');
       expect(problem).toContain('ev-1');

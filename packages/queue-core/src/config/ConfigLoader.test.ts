@@ -3,8 +3,8 @@ import { mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { join, resolve, normalize } from 'node:path';
 import { tmpdir } from 'node:os';
 import { ConfigLoader, type ProjectConfigSource } from './ConfigLoader.js';
-import { createActionRegistry } from './actions/createActionRegistry.js';
-import type { ResolvedSubscriber } from './types.js';
+import { createActionRegistry } from '../actions/createActionRegistry.js';
+import type { ResolvedSubscriber } from '../types.js';
 
 function makeTmpDir(): string {
   const dir = join(tmpdir(), `queue-test-${crypto.randomUUID()}`);

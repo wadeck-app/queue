@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { createQueueService, type QueueServiceOptions } from './QueueService.js';
 import { HistoryReader } from '../storage/HistoryReader.js';
 import { Wal } from '../storage/Wal.js';
-import { waitFor } from '../waitFor.testUtil.js';
+import { waitFor } from '../operations/waitFor.testUtil.js';
 import { MAX_WAITER_FILES, type WaiterScan } from '../waiters/WaiterScan.js';
 import { WAITER_RECORD_VERSION, type WaiterRecord } from '../waiters/WaiterRecord.js';
 import { waiterHistoryDir, waitersDir } from '../waiters/WaiterHistory.js';

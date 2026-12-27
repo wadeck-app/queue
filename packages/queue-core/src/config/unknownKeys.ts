@@ -1,6 +1,6 @@
 import { SUBSCRIBER_KEYS } from './ConfigLoader.js';
-import { nearestEventNames } from './catalog/EventListing.js';
-import { isRecord } from './isRecord.js';
+import { nearestEventNames } from '../catalog/EventListing.js';
+import { isRecord } from '../util/isRecord.js';
 
 const TOP_LEVEL_KEYS = ['subscribers', 'cwd', 'env'];
 const EVENT_OBJECT_KEYS = ['cwd', 'env', 'commands'];

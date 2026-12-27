@@ -1,10 +1,10 @@
 // violations-suppress: ts/no-barrel-index package entry point (package.json main/types): its exports are the package's public API, deleting it would expose dist internals to every consumer
 // Public barrel for @wadeck-app/queue-core.
 // Exposes the symbols consumed across the package boundary by queue-cli and app-module-queue.
-export { getErrorMessage } from './errors.js';
-export { isRecord } from './isRecord.js';
-export { getQueueConfigDir } from './configDir.js';
-export { getQueueProtocolInfo } from './protocolInfo.js';
+export { getErrorMessage } from './util/errors.js';
+export { isRecord } from './util/isRecord.js';
+export { getQueueConfigDir } from './config/configDir.js';
+export { getQueueProtocolInfo } from './operations/protocolInfo.js';
 export { PROTOCOL_VERSION } from '@wadeck-app/queue-sdk/protocol';
 export { EventMatcher, isEventPattern, eventPatternProblem, doubleStarProblem } from './dispatch/EventMatcher.js';
 export { validateSourceDeclaration, writeSourceDeclaration, readCatalog, MAX_EVENTS_PER_SOURCE, EVENT_OUTCOMES, MAX_NAME_LENGTH, NAME_PATTERN } from './catalog/EventCatalog.js';
@@ -16,12 +16,12 @@ export { DEFAULT_QUEUE_DAEMON_PORT, DEFAULT_RELAY_DAEMON_PORT, QUEUE_DAEMON_PORT
 export { createQueueService } from './daemon/QueueService.js';
 export type { QueueService, QueueServiceOptions } from './daemon/QueueService.js';
 export { spawnDetachedProcess } from './daemon/spawnDetachedProcess.js';
-export type { SubscriberConfig } from './ConfigLoader.js';
+export type { SubscriberConfig } from './config/ConfigLoader.js';
 export { ProjectResolver } from './project/ProjectResolver.js';
 export type { ProjectLookup, EventProject } from './project/ProjectResolver.js';
-export { findUnknownKeys } from './unknownKeys.js';
-export type { UnknownKeyFinding } from './unknownKeys.js';
-export { SubscribersYmlSchema, SUBSCRIBER_NAME_FORMAT, isValidSubscriberName } from './ConfigLoader.js';
+export { findUnknownKeys } from './config/unknownKeys.js';
+export type { UnknownKeyFinding } from './config/unknownKeys.js';
+export { SubscribersYmlSchema, SUBSCRIBER_NAME_FORMAT, isValidSubscriberName } from './config/ConfigLoader.js';
 export { findTemplateProblem, hasPlaceholders } from './dispatch/commandTemplate.js';
 export { PayloadFilter } from './dispatch/PayloadFilter.js';
 export type { FilterEvaluation } from './dispatch/PayloadFilter.js';
@@ -36,9 +36,9 @@ export type { HistoryEntry, HistoryFilter, HistorySubscriberOutcome, HistoryPage
 export { DEFAULT_HISTORY_LIMIT } from './storage/HistoryReader.js';
 export type { DlqEntry, DlqAppendResult } from './storage/DlqStore.js';
 export type { ResolvedSubscriber } from './types.js';
-export { listReplayedEntries, REPLAYED_LOOKBACK_MS, readQueueCounts, listInFlightEntries, listDlqEntries, clearDlqEntries, clearDlqEntriesReturning, listQueueSubscribers, abandonInFlightEntry, abandonInFlightEntryDetailed, abandonStuckEntries, abandonStuckEntriesDetailed, countStuckEntries, STUCK_AFTER_MS } from './operations.js';
-export type { AbandonResult, AbandonDetailed, DlqChanges } from './operations.js';
-export type { QueueCounts } from './operations.js';
+export { listReplayedEntries, REPLAYED_LOOKBACK_MS, readQueueCounts, listInFlightEntries, listDlqEntries, clearDlqEntries, clearDlqEntriesReturning, listQueueSubscribers, abandonInFlightEntry, abandonInFlightEntryDetailed, abandonStuckEntries, abandonStuckEntriesDetailed, countStuckEntries, STUCK_AFTER_MS } from './operations/operations.js';
+export type { AbandonResult, AbandonDetailed, DlqChanges } from './operations/operations.js';
+export type { QueueCounts } from './operations/operations.js';
 // Wal: the one way to write the WAL under its lock; a test that needs an in-flight entry must not append to wal.ndjson itself (the daemon rewrites the file whole)
 export { Wal } from './storage/Wal.js';
 export { OriginSeenStore, originIdProblem, ORIGIN_SEEN_TTL_MS, ORIGIN_ID_MAX_LENGTH } from './storage/OriginSeenStore.js';
@@ -56,19 +56,19 @@ export { renderActionTemplate, findActionTemplateProblem, ActionTemplateError, M
 export type { RenderOptions } from './actions/renderActionTemplate.js';
 export type { DispatchResult } from './dispatch/DispatchResult.js';
 export { targetOf } from './dispatch/runSubscriber.js';
-export { ConfigLoader } from './ConfigLoader.js';
+export { ConfigLoader } from './config/ConfigLoader.js';
 export { findActionCycles } from './actions/findActionCycles.js';
 export type { ActionCycleFinding, ActionCycleOptions, CycleSubscriber } from './actions/findActionCycles.js';
 export { MAX_ACTION_HOPS, MAX_ACTION_EMISSIONS_PER_ROOT } from './actions/hopCap.js';
 // For the vitest setup of every package that can start a daemon in the test process (a test must never reach the real orch)
 export { RetryScheduler } from './dispatch/RetryScheduler.js';
 export type { SchedulerDeps } from './dispatch/RetryScheduler.js';
-export { armOrchGuard, takeOrchGuardCalls, ORCH_GUARD_HINT } from './orchGuard.js';
-export { reservedEventProblem, replayReservedProblem } from './reservedEvents.js';
+export { armOrchGuard, takeOrchGuardCalls, ORCH_GUARD_HINT } from './operations/orchGuard.js';
+export { reservedEventProblem, replayReservedProblem } from './config/reservedEvents.js';
 export { canResolveRef, RefResolver, EventRefError } from './dispatch/refResolver.js';
 export type { RefLookup, ResolvedEvent } from './dispatch/refResolver.js';
-export { DLQ_ADDED_EVENT, DLQ_REMOVED_EVENT, MAX_DLQ_EVENT_ERROR_CHARS, DLQ_EVENT_DECLARATIONS, buildDlqAddedEvent, buildDlqRemovedEvent, isDlqEventExcluded } from './dlqEvents.js';
-export type { DlqAddedReason, DlqRemovedReason, DlqAddedInfo, BuiltDlqEvent } from './dlqEvents.js';
+export { DLQ_ADDED_EVENT, DLQ_REMOVED_EVENT, MAX_DLQ_EVENT_ERROR_CHARS, DLQ_EVENT_DECLARATIONS, buildDlqAddedEvent, buildDlqRemovedEvent, isDlqEventExcluded } from './operations/dlqEvents.js';
+export type { DlqAddedReason, DlqRemovedReason, DlqAddedInfo, BuiltDlqEvent } from './operations/dlqEvents.js';
 // Waiters: the `queue wait` processes that are waiting right now (files under waiters/), the waits history (waiters/history/) and the match rule they share with the daemon
 export { toEnvelope, findMatch, whensHold, waiterCountsFor } from './waiters/WaiterMatch.js';
 export type { EnvelopeSource } from './waiters/WaiterMatch.js';

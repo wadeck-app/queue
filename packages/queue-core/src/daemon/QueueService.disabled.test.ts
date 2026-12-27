@@ -7,9 +7,9 @@ import { createActionRegistry } from '../actions/createActionRegistry.js';
 import type { ActionPlugin } from '../actions/ActionPlugin.js';
 import { Wal } from '../storage/Wal.js';
 import { HistoryReader } from '../storage/HistoryReader.js';
-import { listDlqEntries } from '../operations.js';
-import { ConfigLoader } from '../ConfigLoader.js';
-import { waitFor } from '../waitFor.testUtil.js';
+import { listDlqEntries } from '../operations/operations.js';
+import { ConfigLoader } from '../config/ConfigLoader.js';
+import { waitFor } from '../operations/waitFor.testUtil.js';
 
 // `disabled: true` in subscribers.yml: the daemon dispatches nothing to that subscriber (no WAL entry, so no retry and no dead letter) and the history says why.
 let configDir: string;

@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Wal } from './Wal.js';
 import { DlqStore } from './DlqStore.js';
-import { dlqEntry, walEntry } from '../queueEntries.testUtil.js';
+import { dlqEntry, walEntry } from '../operations/queueEntries.testUtil.js';
 
 /**
  * Several PROCESSES write the WAL / DLQ at once, as the daemon and app-core's queue module can. Before the file lock,

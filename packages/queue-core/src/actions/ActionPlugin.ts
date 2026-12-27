@@ -1,6 +1,6 @@
 import type { EventDeclaration } from '../catalog/EventCatalog.js';
 import type { EventEnvelope } from '../types.js';
-import type { ResolveRef } from '../walkPayloadPath.js';
+import type { ResolveRef } from '../util/walkPayloadPath.js';
 
 /** The `with:` block of a `type: action` subscriber, as written in subscribers.yml (values are not rendered yet). */
 export type ActionConfig = Record<string, unknown>;

@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { Wal, type WalEntry } from './Wal.js';
 import { DlqStore, type DlqEntry } from './DlqStore.js';
 import type { StorageDiagnostic } from './StorageDiagnostics.js';
-import { dlqEntry, walEntry } from '../queueEntries.testUtil.js';
+import { dlqEntry, walEntry } from '../operations/queueEntries.testUtil.js';
 
 
 // Valid JSON that is not an entry: every read and append used to crash on it ("Cannot read properties of null")

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { createQueueService } from './daemon/QueueService.js';
+import { createQueueService } from '../daemon/QueueService.js';
 import { listReplayedEntries, REPLAYED_LOOKBACK_MS } from './operations.js';
 
 let configDir: string;

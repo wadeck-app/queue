@@ -1,7 +1,7 @@
 import { findProjectForPath, getConfigLayers, getDescendants, loadRegistry } from '@wadeck-app/project-sdk';
 import type { PushDirection } from '@wadeck-app/queue-sdk/protocol';
-import type { ProjectConfigLayer, ProjectConfigSource } from '../ConfigLoader.js';
-import { getErrorMessage } from '../errors.js';
+import type { ProjectConfigLayer, ProjectConfigSource } from '../config/ConfigLoader.js';
+import { getErrorMessage } from '../util/errors.js';
 
 export interface EventProject {
   /** 8 lowercase hex characters, immutable: the key records carry. */

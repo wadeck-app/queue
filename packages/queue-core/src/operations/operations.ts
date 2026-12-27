@@ -1,14 +1,14 @@
 import { join } from 'node:path';
-import { Wal } from './storage/Wal.js';
-import type { WalEntry } from './storage/Wal.js';
-import { DlqStore } from './storage/DlqStore.js';
-import type { DlqEntry, DlqAppendResult } from './storage/DlqStore.js';
-import { ConfigLoader, type ProjectConfigSource } from './ConfigLoader.js';
-import { ProjectResolver } from './project/ProjectResolver.js';
-import type { ResolvedSubscriber } from './types.js';
-import { HistoryReader } from './storage/HistoryReader.js';
-import type { HistoryEntry } from './storage/HistoryReader.js';
-import type { StorageDiagnosticSink } from './storage/StorageDiagnostics.js';
+import { Wal } from '../storage/Wal.js';
+import type { WalEntry } from '../storage/Wal.js';
+import { DlqStore } from '../storage/DlqStore.js';
+import type { DlqEntry, DlqAppendResult } from '../storage/DlqStore.js';
+import { ConfigLoader, type ProjectConfigSource } from '../config/ConfigLoader.js';
+import { ProjectResolver } from '../project/ProjectResolver.js';
+import type { ResolvedSubscriber } from '../types.js';
+import { HistoryReader } from '../storage/HistoryReader.js';
+import type { HistoryEntry } from '../storage/HistoryReader.js';
+import type { StorageDiagnosticSink } from '../storage/StorageDiagnostics.js';
 
 /**
  * The queue's reads and its DLQ clearing, written once for every process that works on the queue files:

@@ -1,5 +1,5 @@
 import type { EventEnvelope } from '../types.js';
-import { FORBIDDEN_PATH_SEGMENTS, walkPayloadPath, type WalkOptions } from '../walkPayloadPath.js';
+import { FORBIDDEN_PATH_SEGMENTS, walkPayloadPath, type WalkOptions } from '../util/walkPayloadPath.js';
 import { EventRefError } from '../dispatch/refResolver.js';
 
 /**

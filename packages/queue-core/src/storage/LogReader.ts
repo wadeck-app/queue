@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { LogFormatter } from './LogFormatter.js';
-import { isRecord } from '../isRecord.js';
+import { isRecord } from '../util/isRecord.js';
 
 export interface LogTail {
   /** Day of the log file (UTC, YYYY-MM-DD). */

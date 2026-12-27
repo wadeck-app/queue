@@ -6,7 +6,7 @@ import { Wal, type WalEntry } from './Wal.js';
 import { DlqStore, type DlqEntry } from './DlqStore.js';
 import { writeFileDurably } from './AtomicRename.js';
 import { writeSourceDeclaration } from '../catalog/EventCatalog.js';
-import { dlqEntry, walEntry } from '../queueEntries.testUtil.js';
+import { dlqEntry, walEntry } from '../operations/queueEntries.testUtil.js';
 
 // A power loss between the rename and the disk flush can leave the renamed file empty or truncated: the temp file is flushed (fsync) BEFORE it replaces the data file
 const calls: string[] = [];

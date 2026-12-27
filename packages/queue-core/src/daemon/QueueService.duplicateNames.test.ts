@@ -7,9 +7,9 @@ import { createActionRegistry } from '../actions/createActionRegistry.js';
 import type { ActionPlugin, ActionResult } from '../actions/ActionPlugin.js';
 import { RetryScheduler } from '../dispatch/RetryScheduler.js';
 import { Wal, type WalEntry } from '../storage/Wal.js';
-import { listDlqEntries } from '../operations.js';
-import { ConfigLoader } from '../ConfigLoader.js';
-import { waitFor } from '../waitFor.testUtil.js';
+import { listDlqEntries } from '../operations/operations.js';
+import { ConfigLoader } from '../config/ConfigLoader.js';
+import { waitFor } from '../operations/waitFor.testUtil.js';
 
 // A subscriber name is unique within one event key of a file, not across the keys: `onA` and `*` may both hold a subscriber called notify.
 // The id of such subscribers is qualified with the event key, so a WAL entry, a DLQ row and a retry each point at exactly one of them.

@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import type { ExecFileException } from 'node:child_process';
 import type { WalEntry } from '../storage/Wal.js';
 import { extname } from 'node:path';
-import { getErrorMessage } from '../errors.js';
+import { getErrorMessage } from '../util/errors.js';
 import { resolveNpmShim } from './NpmShim.js';
 import { findWindowsProgram } from './windowsProgram.js';
 

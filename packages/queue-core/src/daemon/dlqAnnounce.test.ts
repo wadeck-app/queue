@@ -10,9 +10,9 @@ import { RetryScheduler } from '../dispatch/RetryScheduler.js';
 import { Wal, type WalEntry } from '../storage/Wal.js';
 import { DlqStore, type DlqEntry } from '../storage/DlqStore.js';
 import { HistoryReader, type HistoryEntry } from '../storage/HistoryReader.js';
-import { listDlqEntries } from '../operations.js';
-import { waitFor } from '../waitFor.testUtil.js';
-import { seededDlqEntry } from '../queueEntries.testUtil.js';
+import { listDlqEntries } from '../operations/operations.js';
+import { waitFor } from '../operations/waitFor.testUtil.js';
+import { seededDlqEntry } from '../operations/queueEntries.testUtil.js';
 
 // queue.dlq.added is never lost: when the emit does not succeed the row is still written, marked announce 'pending', and the daemon emits it later.
 

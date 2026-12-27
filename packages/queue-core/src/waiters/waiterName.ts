@@ -1,4 +1,4 @@
-import { SUBSCRIBER_NAME_FORMAT, isValidSubscriberName } from '../ConfigLoader.js';
+import { SUBSCRIBER_NAME_FORMAT, isValidSubscriberName } from '../config/ConfigLoader.js';
 
 /** The shape of a waiter name: a subscriber name that has at least one dot between non-empty parts, `<who>.<what>`. */
 export const WAITER_NAME_FORMAT = SUBSCRIBER_NAME_FORMAT;

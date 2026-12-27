@@ -1,6 +1,6 @@
 import type { ActionContext, ActionResult } from '../actions/ActionPlugin.js';
 import type { ActionRegistry } from '../actions/ActionRegistry.js';
-import { getErrorMessage } from '../errors.js';
+import { getErrorMessage } from '../util/errors.js';
 import type { EventEnvelope } from '../types.js';
 import type { DispatchResult } from './DispatchResult.js';
 import { EventRefError, type RefResolver } from './refResolver.js';

@@ -8,8 +8,8 @@ import type { ActionPlugin, ActionResult } from '../actions/ActionPlugin.js';
 import { RetryScheduler } from '../dispatch/RetryScheduler.js';
 import { Wal, type WalEntry } from '../storage/Wal.js';
 import { DlqStore, type DlqEntry } from '../storage/DlqStore.js';
-import { listDlqEntries } from '../operations.js';
-import { waitFor } from '../waitFor.testUtil.js';
+import { listDlqEntries } from '../operations/operations.js';
+import { waitFor } from '../operations/waitFor.testUtil.js';
 import { HistoryReader } from '../storage/HistoryReader.js';
 
 // Reliability of the daemon around the WAL: one delivery at a time per entry, a replay that cannot leave a delivered entry replayable, a retry that cannot be

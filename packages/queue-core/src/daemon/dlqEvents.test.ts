@@ -11,10 +11,10 @@ import { readCatalog } from '../catalog/EventCatalog.js';
 import { Wal, type WalEntry } from '../storage/Wal.js';
 import { DlqStore, type DlqEntry } from '../storage/DlqStore.js';
 import { HistoryReader, type HistoryEntry } from '../storage/HistoryReader.js';
-import { listDlqEntries } from '../operations.js';
-import { waitFor } from '../waitFor.testUtil.js';
+import { listDlqEntries } from '../operations/operations.js';
+import { waitFor } from '../operations/waitFor.testUtil.js';
 import type { EventEnvelope } from '../types.js';
-import { seededDlqEntry } from '../queueEntries.testUtil.js';
+import { seededDlqEntry } from '../operations/queueEntries.testUtil.js';
 
 // The queue.dlq.added / queue.dlq.removed events, emitted by the daemon, against a real QueueService on temp dirs (real WAL, DLQ, history, child processes).
 

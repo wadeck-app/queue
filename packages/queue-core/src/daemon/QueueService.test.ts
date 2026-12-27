@@ -11,10 +11,10 @@ import type { EventEnvelope } from '../types.js';
 import { readCatalog } from '../catalog/EventCatalog.js';
 import { Wal, type WalEntry } from '../storage/Wal.js';
 import { HistoryReader } from '../storage/HistoryReader.js';
-import { waitFor } from '../waitFor.testUtil.js';
+import { waitFor } from '../operations/waitFor.testUtil.js';
 import { addProject, projectToolDir } from '@wadeck-app/project-sdk';
-import { isRecord } from '../isRecord.js';
-import { listDlqEntries } from '../operations.js';
+import { isRecord } from '../util/isRecord.js';
+import { listDlqEntries } from '../operations/operations.js';
 
 let configDir: string;
 let projectDir: string;

@@ -1,5 +1,5 @@
 import { existsSync, readFileSync, writeFileSync, renameSync } from 'node:fs';
-import { getErrorMessage } from '../errors.js';
+import { getErrorMessage } from '../util/errors.js';
 import { appendLine } from './AppendLine.js';
 
 /** How long an origin id is remembered: a late copy older than this is run again. */

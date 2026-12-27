@@ -9,9 +9,9 @@ import { RetryScheduler } from '../dispatch/RetryScheduler.js';
 import { Wal, type WalEntry } from '../storage/Wal.js';
 import { DlqStore, type DlqEntry } from '../storage/DlqStore.js';
 import { HistoryReader, type HistoryEntry } from '../storage/HistoryReader.js';
-import { clearDlqEntriesReturning, listDlqEntries } from '../operations.js';
-import { waitFor } from '../waitFor.testUtil.js';
-import { seededDlqEntry } from '../queueEntries.testUtil.js';
+import { clearDlqEntriesReturning, listDlqEntries } from '../operations/operations.js';
+import { waitFor } from '../operations/waitFor.testUtil.js';
+import { seededDlqEntry } from '../operations/queueEntries.testUtil.js';
 
 // dlq-replay: the subscriber is resolved BEFORE the row is touched. A replay that cannot run answers an error that says what to fix and leaves the DLQ as it was.
 

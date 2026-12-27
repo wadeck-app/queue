@@ -3,8 +3,8 @@ import {
   buildDlqAddedEvent, buildDlqRemovedEvent, isDlqEventExcluded, runBounded, DLQ_EVENT_DECLARATIONS, DLQ_ADDED_EVENT, DLQ_REMOVED_EVENT, MAX_DLQ_EVENT_ERROR_CHARS,
   type DlqAddedReason,
 } from './dlqEvents.js';
-import { validateSourceDeclaration } from './catalog/EventCatalog.js';
-import type { DlqEntry } from './storage/DlqStore.js';
+import { validateSourceDeclaration } from '../catalog/EventCatalog.js';
+import type { DlqEntry } from '../storage/DlqStore.js';
 
 function entry(overrides: Partial<DlqEntry> = {}, meta: Partial<DlqEntry['meta']> = {}): DlqEntry {
   return {

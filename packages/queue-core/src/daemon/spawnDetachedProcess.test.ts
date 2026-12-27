@@ -4,7 +4,7 @@ import { existsSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { tmpdir } from 'node:os';
 import { buildLaunchScript, spawnDetachedProcess } from './spawnDetachedProcess';
-import { waitFor } from '../waitFor.testUtil.js';
+import { waitFor } from '../operations/waitFor.testUtil.js';
 
 // violations-suppress: shared/no-out-of-repo-path fixture string for the VBScript builder, never touched on disk
 const NODE_PATH = 'C:\\Node\\node.exe';

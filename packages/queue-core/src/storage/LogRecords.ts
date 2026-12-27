@@ -1,5 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs';
-import { isRecord } from '../isRecord.js';
+import { isRecord } from '../util/isRecord.js';
 import { isLogDate, logFilePath } from './LogReader.js';
 
 // The dispatch log as structured records, for a dashboard that shows one short row per record and the whole record on demand.

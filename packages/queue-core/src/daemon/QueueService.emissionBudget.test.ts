@@ -6,8 +6,8 @@ import { createQueueService } from './QueueService.js';
 import { MAX_ACTION_EMISSIONS_PER_ROOT } from '../actions/EmissionBudget.js';
 import { RetryScheduler } from '../dispatch/RetryScheduler.js';
 import { HistoryReader } from '../storage/HistoryReader.js';
-import { listDlqEntries } from '../operations.js';
-import { waitFor } from '../waitFor.testUtil.js';
+import { listDlqEntries } from '../operations/operations.js';
+import { waitFor } from '../operations/waitFor.testUtil.js';
 
 // The hop cap bounds the depth of a chain, not its width: three emitters of the event they listen to made 364 events for one push.
 // A budget per root event (the first push of the chain) bounds the total.

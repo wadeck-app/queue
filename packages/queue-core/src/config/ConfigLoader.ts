@@ -3,12 +3,12 @@ import { join, basename, dirname, resolve, isAbsolute } from 'node:path';
 import { load as yamlLoad } from 'js-yaml';
 import { validateLayer, type ConfigSchema } from '@wadeck-app/project-sdk';
 import { z } from 'zod';
-import { EventMatcher, eventPatternProblem } from './dispatch/EventMatcher.js';
-import type { ResolvedSubscriber } from './types.js';
-import { getErrorMessage } from './errors.js';
-import { isRecord } from './isRecord.js';
-import { findTemplateProblem } from './dispatch/commandTemplate.js';
-import type { ActionRegistry } from './actions/ActionRegistry.js';
+import { EventMatcher, eventPatternProblem } from '../dispatch/EventMatcher.js';
+import type { ResolvedSubscriber } from '../types.js';
+import { getErrorMessage } from '../util/errors.js';
+import { isRecord } from '../util/isRecord.js';
+import { findTemplateProblem } from '../dispatch/commandTemplate.js';
+import type { ActionRegistry } from '../actions/ActionRegistry.js';
 
 const SubscriberConfigSchema = z.object({
   type: z.enum(['cli', 'http', 'action']),

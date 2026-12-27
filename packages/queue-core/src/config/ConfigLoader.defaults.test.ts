@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { ConfigLoader } from './ConfigLoader.js';
-import type { ResolvedSubscriber } from './types.js';
+import type { ResolvedSubscriber } from '../types.js';
 
 // The retry defaults are a contract (guiding-principles.md): 5 tries, 30 s timeout, exponential backoff. A change breaks every subscriber that does not say otherwise.
 describe('ConfigLoader resolves retries, timeout and backoff', () => {

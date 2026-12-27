@@ -1,5 +1,5 @@
 import { EventMatcher } from '../dispatch/EventMatcher.js';
-import { getErrorMessage } from '../errors.js';
+import { getErrorMessage } from '../util/errors.js';
 import type { ResolvedSubscriber } from '../types.js';
 import type { ActionRegistry } from './ActionRegistry.js';
 import { MAX_ACTION_HOPS } from './hopCap.js';

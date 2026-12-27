@@ -1,6 +1,6 @@
 import type { EventEnvelope } from '../types.js';
 import type { DispatchResult } from './DispatchResult.js';
-import { getErrorMessage } from '../errors.js';
+import { getErrorMessage } from '../util/errors.js';
 import { formatDuration } from './formatDuration.js';
 
 /** Most bytes read from the body of a response (1 MiB). A larger body fails the dispatch instead of filling the daemon's memory. */

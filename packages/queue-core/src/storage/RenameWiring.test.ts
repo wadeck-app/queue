@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { Wal, type WalEntry } from './Wal.js';
 import { DlqStore, type DlqEntry } from './DlqStore.js';
 import { readCatalog, writeSourceDeclaration } from '../catalog/EventCatalog.js';
-import { dlqEntry, walEntry } from '../queueEntries.testUtil.js';
+import { dlqEntry, walEntry } from '../operations/queueEntries.testUtil.js';
 
 // The wiring of the transient-EPERM retry: Wal and DlqStore must replace their file through renameReplacing. A direct renameSync in either would
 // fail the whole operation on the first EPERM a scanner causes (the intermittent failure the retry was added for), and nothing else proved it.

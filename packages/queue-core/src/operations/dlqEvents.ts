@@ -1,6 +1,6 @@
 import { isReservedEventName } from '@wadeck-app/queue-sdk/protocol';
-import type { DlqEntry } from './storage/DlqStore.js';
-import type { EventDeclaration } from './catalog/EventCatalog.js';
+import type { DlqEntry } from '../storage/DlqStore.js';
+import type { EventDeclaration } from '../catalog/EventCatalog.js';
 
 /**
  * The events the daemon emits about its dead-letter queue: `queue.dlq.added` when an entry enters it, `queue.dlq.removed` when it leaves it.
