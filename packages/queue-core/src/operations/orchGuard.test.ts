@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { RetryScheduler } from '../dispatch/dispatchers/RetryScheduler.js';
+import { RetryScheduler } from '../dispatch-dispatchers/RetryScheduler.js';
 import { takeOrchGuardCalls } from './orchGuard.js';
 import { walEntry } from './queueEntries.testUtil.js';
 

@@ -1,6 +1,6 @@
 import type { EventEnvelope } from '../types.js';
 import { FORBIDDEN_PATH_SEGMENTS, walkPayloadPath, type WalkOptions } from '../util/walkPayloadPath.js';
-import { EventRefError } from '../dispatch/templating/refResolver.js';
+import { EventRefError } from '../dispatch-templating/refResolver.js';
 
 /**
  * Templates of the `with:` values of a `type: action` subscriber. Rendered in Node, never in a shell, in one pass (a value

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { RetryScheduler, type SchedulerDeps } from '../dispatch/dispatchers/RetryScheduler.js';
+import { RetryScheduler, type SchedulerDeps } from '../dispatch-dispatchers/RetryScheduler.js';
 
 /**
  * Test guard against the real orchestrator. `RetryScheduler.deps` normally finds and runs the real `orch`, which would schedule a REAL job in the orchestrator of

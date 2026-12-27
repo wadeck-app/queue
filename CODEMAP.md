@@ -8,19 +8,19 @@ Where things are. Every folder under `packages/*/src` has a README with one line
 |---|---|
 | Push protocol constants, SDK for other programs | `packages/queue-sdk/src` (`protocol.ts`, `publish/`, `daemon/`); rules in `docs/push-protocol.md` |
 | `subscribers.yml` loading, config dir | `packages/queue-core/src/config` |
-| WAL, DLQ, history, logs | `packages/queue-core/src/storage/{queues,logs,files}` |
-| Delivery to subscribers (cli, http), retry | `packages/queue-core/src/dispatch` |
+| WAL, DLQ, history, logs | `packages/queue-core/src/storage-{queues,logs,files}` |
+| Delivery to subscribers (cli, http), retry | `packages/queue-core/src/dispatch-*` |
 | Action plugins, `emit`, hop cap | `packages/queue-core/src/actions` |
 | Daemon service, RPC contract | `packages/queue-core/src/daemon` |
 | Event catalog | `packages/queue-core/src/catalog` |
-| `queue wait` records and wake | `packages/queue-core/src/waiters`, `packages/queue-cli/src/cli/wait` |
+| `queue wait` records and wake | `packages/queue-core/src/waiters`, `packages/queue-cli/src/wait` |
 | Queue reads and DLQ edits shared by processes | `packages/queue-core/src/operations` |
 | `queue` command dispatch, flags, exit codes | `packages/queue-cli/src/cli` (`QueueIndex.ts`, `commandFlags.ts`, `exitCodes.ts`) |
-| `queue wait ci` | `packages/queue-cli/src/cli/ci` |
-| `queue sub`, `list-subscribers` | `packages/queue-cli/src/cli/subscribers` |
-| `queue push`, `queue replay` | `packages/queue-cli/src/cli/push` |
-| Self-update, `cli self-check` | `packages/queue-cli/src/cli/update` |
-| `queue plugin <name>` | `packages/queue-cli/src/cli/plugins` |
+| `queue wait ci` | `packages/queue-cli/src/ci` |
+| `queue sub`, `list-subscribers` | `packages/queue-cli/src/subscribers` |
+| `queue push`, `queue replay` | `packages/queue-cli/src/push` |
+| Self-update, `cli self-check` | `packages/queue-cli/src/update` |
+| `queue plugin <name>` | `packages/queue-cli/src/plugins` |
 | Built-in action registration | `packages/queue-cli/src/actions/builtinActions.ts` |
 | Daemon and relay daemon processes | `packages/queue-cli/src/daemon`, `packages/queue-cli/src/relay` |
 | Bundling (`queue.cjs`, daemons, plugins) | `packages/queue-cli/ci/scripts/bundle.ts` |
@@ -37,7 +37,7 @@ Where things are. Every folder under `packages/*/src` has a README with one line
 | Program | Source |
 |---|---|
 | `queue` | `packages/queue-cli/src/cli/QueueIndex.ts` |
-| Updater | `packages/queue-cli/src/cli/update/queue-updater-entry.ts` |
+| Updater | `packages/queue-cli/src/update/queue-updater-entry.ts` |
 | Queue daemon | `packages/queue-cli/src/daemon/daemon-entry.ts` |
 | Relay daemon | `packages/queue-cli/src/relay/relay-daemon-entry.ts` |
 | `plugins/distribute.cjs`, `plugins/remote.cjs` | `packages/plugin-*/src/entry.ts` |

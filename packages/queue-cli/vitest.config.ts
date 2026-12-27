@@ -7,7 +7,7 @@ export default defineConfig({
     restoreMocks: true,
     include: ['src/**/*.test.ts'],
     // Refuses a test that reaches the real orch (see vitest.setup.ts)
-    setupFiles: ['./vitest.setup.ts'],
+    setupFiles: ['../../test-support/noRealWscript.setup.ts', './vitest.setup.ts'],
     // Builds the bundled CLI once per run into a directory of its own (the integration tests used to rebuild the shared dist-bundle/ each,
     // which cannot run in parallel) and gives the run its own app-core pickup directory.
     // The leak guard must stay LAST: the build above uses the real temp dir (shared build lock), the guard then redirects it for the tests (test-support/tempLeakGuard.ts)

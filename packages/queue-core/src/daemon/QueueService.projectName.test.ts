@@ -6,7 +6,7 @@ import { addProject, projectToolDir } from '@wadeck-app/project-sdk';
 import { createQueueService } from './QueueService.js';
 import { createActionRegistry } from '../actions/createActionRegistry.js';
 import type { ActionPlugin } from '../actions/ActionPlugin.js';
-import { RetryScheduler } from '../dispatch/dispatchers/RetryScheduler.js';
+import { RetryScheduler } from '../dispatch-dispatchers/RetryScheduler.js';
 import type { EventEnvelope } from '../types.js';
 import { waitFor } from '../operations/waitFor.testUtil.js';
 

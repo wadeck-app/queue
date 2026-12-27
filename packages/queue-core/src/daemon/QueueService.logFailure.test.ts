@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { createQueueService, type QueueService } from './QueueService.js';
 import { createActionRegistry } from '../actions/createActionRegistry.js';
 import type { ActionPlugin } from '../actions/ActionPlugin.js';
-import { Wal } from '../storage/queues/Wal.js';
+import { Wal } from '../storage-queues/Wal.js';
 import { waitFor } from '../operations/waitFor.testUtil.js';
 
 let configDir: string;

@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 import type { EventEnvelope } from '../types.js';
-import { processIsAlive } from '../storage/files/FileLock.js';
+import { processIsAlive } from '../storage-files/FileLock.js';
 import { waitersDir } from './WaiterHistory.js';
 import { WAITER_LIMITS, parseWaiterRecord, type ParsedWaiterRecord, type WaiterRecord } from './WaiterRecord.js';
 import { WAITER_TTL_MS, defaultWaiterFs, errorCode, errorText, isWaiterLive, type WaiterFs } from './WaiterLiveness.js';

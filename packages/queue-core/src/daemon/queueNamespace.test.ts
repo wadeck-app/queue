@@ -6,13 +6,13 @@ import { addProject, projectToolDir } from '@wadeck-app/project-sdk';
 import { createQueueService, type QueueService } from './QueueService.js';
 import { createActionRegistry } from '../actions/createActionRegistry.js';
 import type { ActionContext, ActionPlugin, ActionResult } from '../actions/ActionPlugin.js';
-import { RetryScheduler } from '../dispatch/dispatchers/RetryScheduler.js';
+import { RetryScheduler } from '../dispatch-dispatchers/RetryScheduler.js';
 import { readCatalog } from '../catalog/EventCatalog.js';
-import { Wal, type WalEntry } from '../storage/queues/Wal.js';
-import { HistoryReader } from '../storage/logs/HistoryReader.js';
+import { Wal, type WalEntry } from '../storage-queues/Wal.js';
+import { HistoryReader } from '../storage-logs/HistoryReader.js';
 import { listDlqEntries } from '../operations/operations.js';
 import { waitFor } from '../operations/waitFor.testUtil.js';
-import { HISTORY_MAX_AGE_DAYS } from '../storage/logs/LogRetention.js';
+import { HISTORY_MAX_AGE_DAYS } from '../storage-logs/LogRetention.js';
 import type { EventEnvelope } from '../types.js';
 
 // The reserved `queue.` namespace (push protocol 1.5.0), `meta.origin` and the lazy `$eventRef` of the events the daemon builds, against the real service.

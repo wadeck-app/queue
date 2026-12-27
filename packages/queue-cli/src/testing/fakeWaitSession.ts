@@ -1,7 +1,7 @@
 // Test helper: the outside of a registered wait (heartbeat timer, signals, exit event, process exit, stderr, the wake pipe) as recorders, so a test drives each by hand and nothing
 // sleeps or sends a real signal.
 import type { WakeHint, WakeListener, WaiterContact } from '@wadeck-app/queue-core';
-import type { WaitSessionDeps } from '../cli/wait/waitSession.js';
+import type { WaitSessionDeps } from '../wait/waitSession.js';
 
 export interface FakeWakeOptions {
   /** What the pipe says it listens on. Default: a pipe called after the name. */

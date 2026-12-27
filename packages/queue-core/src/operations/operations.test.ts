@@ -3,8 +3,8 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { addProject, projectToolDir } from '@wadeck-app/project-sdk';
-import { Wal, type WalEntry } from '../storage/queues/Wal.js';
-import { DlqStore, type DlqEntry } from '../storage/queues/DlqStore.js';
+import { Wal, type WalEntry } from '../storage-queues/Wal.js';
+import { DlqStore, type DlqEntry } from '../storage-queues/DlqStore.js';
 import { readQueueCounts, listInFlightEntries, listDlqEntries, clearDlqEntries, clearDlqEntriesReturning, listQueueSubscribers, abandonInFlightEntry, abandonStuckEntries, countStuckEntries } from './operations.js';
 import { dlqEntry as baseDlqEntry, walEntry as baseWalEntry } from './queueEntries.testUtil.js';
 

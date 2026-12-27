@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { Wal, type WalEntry } from '../storage/queues/Wal.js';
+import { Wal, type WalEntry } from '../storage-queues/Wal.js';
 import { abandonStuckEntries, countStuckEntries, STUCK_AFTER_MS } from './operations.js';
 
 // An entry is stuck when nobody is going to retry it any more. How long that takes depends on its own retry plan: a subscriber with retries: 20 is legitimately

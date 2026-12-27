@@ -1,4 +1,4 @@
-import { eventPatternProblem } from '../dispatch/templating/EventMatcher.js';
+import { eventPatternProblem } from '../dispatch-templating/EventMatcher.js';
 import { waiterFileName, waiterNameProblem } from './waiterName.js';
 
 /** The version of the waiter file format (a local file contract, not a wire one). A reader ignores a record of another version and says so. */
