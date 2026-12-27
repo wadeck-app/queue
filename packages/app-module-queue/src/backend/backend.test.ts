@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { getErrorMessage } from '@wadeck-app/queue-core';
-import { DaemonUnreachableError, ReplayNotFoundError, ReplayError, InvalidQueryError, RelayNotConfiguredError, TestPayloadNotFoundError, SchemaUnusableError, InvalidPayloadError, ReservedEventError, PendingNotFoundError, NotInFlightError, UnknownProjectError, LogFileNotFoundError, LogFileInUseError } from './errors.js';
+import { DaemonUnreachableError, ReplayNotFoundError, ReplayError, InvalidQueryError, RelayNotConfiguredError, TestPayloadNotFoundError, SchemaUnusableError, InvalidPayloadError, ReservedEventError, PendingNotFoundError, NotInFlightError, UnknownProjectError, LogFileNotFoundError, LogFileInUseError } from './shared/errors.js';
 import { RelayApiError } from '@wadeck-app/queue-relay-client/dist/relayApi.js';
 
 const {
@@ -75,32 +75,32 @@ const {
   mockResolveProjectCwd: vi.fn(),
 }));
 
-vi.mock('./status.js', () => ({ getStatus: mockGetStatus }));
-vi.mock('./activity.js', () => ({ getActivity: mockGetActivity, getActivitySeries: mockGetActivitySeries }));
-vi.mock('./outcomes.js', () => ({ getOutcomes: mockGetOutcomes }));
-vi.mock('./breakdown.js', () => ({ getBreakdown: mockGetBreakdown }));
-vi.mock('./overviewRange.js', () => ({ getOverviewRange: mockGetOverviewRange }));
-vi.mock('./pending.js', () => ({ listPending: mockListPending, giveUpPending: mockGiveUpPending, giveUpStuck: mockGiveUpStuck }));
-vi.mock('./history.js', () => ({ listHistory: mockListHistory, getHistoryEntry: mockGetHistoryEntry }));
-vi.mock('./replay.js', () => ({ replayEvent: mockReplayEvent }));
-vi.mock('./dlq.js', () => ({ listDlq: mockListDlq, replayDlqEntry: mockReplayDlqEntry, clearDlqEntry: mockClearDlqEntry }));
-vi.mock('./subscribers.js', () => ({ listSubscribers: mockListSubscribers }));
+vi.mock('./dashboard/status.js', () => ({ getStatus: mockGetStatus }));
+vi.mock('./dashboard/activity.js', () => ({ getActivity: mockGetActivity, getActivitySeries: mockGetActivitySeries }));
+vi.mock('./dashboard/outcomes.js', () => ({ getOutcomes: mockGetOutcomes }));
+vi.mock('./dashboard/breakdown.js', () => ({ getBreakdown: mockGetBreakdown }));
+vi.mock('./dashboard/overviewRange.js', () => ({ getOverviewRange: mockGetOverviewRange }));
+vi.mock('./pending/pending.js', () => ({ listPending: mockListPending, giveUpPending: mockGiveUpPending, giveUpStuck: mockGiveUpStuck }));
+vi.mock('./history/history.js', () => ({ listHistory: mockListHistory, getHistoryEntry: mockGetHistoryEntry }));
+vi.mock('./pending/replay.js', () => ({ replayEvent: mockReplayEvent }));
+vi.mock('./pending/dlq.js', () => ({ listDlq: mockListDlq, replayDlqEntry: mockReplayDlqEntry, clearDlqEntry: mockClearDlqEntry }));
+vi.mock('./catalog/subscribers.js', () => ({ listSubscribers: mockListSubscribers }));
 // assertProjectId stays the real one: it is the shared 400 wording of /dlq and /related/project/:projectId
-vi.mock('./projects.js', async (importOriginal) => ({ ...(await importOriginal<typeof import('./projects.js')>()), listProjectOptions: mockListProjectOptions }));
-vi.mock('./related.js', () => ({ getRelatedForProject: mockGetRelatedForProject }));
-vi.mock('./projectScope.js', () => ({ getProjectScope: mockGetProjectScope }));
-vi.mock('./push.js', () => ({ pushEvent: mockPushEvent }));
-vi.mock('./projectCwd.js', () => ({ resolveProjectCwd: mockResolveProjectCwd }));
-vi.mock('./logs.js', () => ({ getLogs: mockGetLogs }));
-vi.mock('./logFiles.js', () => ({ getLogFiles: mockGetLogFiles, pruneLogFiles: mockPruneLogFiles, deleteLogFileEntry: mockDeleteLogFileEntry }));
-vi.mock('./events.js', () => ({ getEvents: mockGetEvents, getEventPage: mockGetEventPage, pushTestEvent: mockPushTestEvent, validateEventPayload: mockValidateEventPayload }));
-vi.mock('./retry.js', () => ({ retryEvent: mockRetryEvent }));
-vi.mock('./daemon.js', () => ({ getDaemonState: mockGetDaemonState }));
-vi.mock('./relay.js', () => ({ getRelayInfo: mockGetRelayInfo }));
-vi.mock('./relayWebhooks.js', () => ({ listWebhooks: mockListWebhooks, listDeliveries: mockListDeliveries }));
+vi.mock('./projects/projects.js', async (importOriginal) => ({ ...(await importOriginal<typeof import('./projects/projects.js')>()), listProjectOptions: mockListProjectOptions }));
+vi.mock('./projects/related.js', () => ({ getRelatedForProject: mockGetRelatedForProject }));
+vi.mock('./projects/projectScope.js', () => ({ getProjectScope: mockGetProjectScope }));
+vi.mock('./pending/push.js', () => ({ pushEvent: mockPushEvent }));
+vi.mock('./projects/projectCwd.js', () => ({ resolveProjectCwd: mockResolveProjectCwd }));
+vi.mock('./history/logs.js', () => ({ getLogs: mockGetLogs }));
+vi.mock('./history/logFiles.js', () => ({ getLogFiles: mockGetLogFiles, pruneLogFiles: mockPruneLogFiles, deleteLogFileEntry: mockDeleteLogFileEntry }));
+vi.mock('./catalog/events.js', () => ({ getEvents: mockGetEvents, getEventPage: mockGetEventPage, pushTestEvent: mockPushTestEvent, validateEventPayload: mockValidateEventPayload }));
+vi.mock('./pending/retry.js', () => ({ retryEvent: mockRetryEvent }));
+vi.mock('./daemon/daemon.js', () => ({ getDaemonState: mockGetDaemonState }));
+vi.mock('./relay/relay.js', () => ({ getRelayInfo: mockGetRelayInfo }));
+vi.mock('./relay/relayWebhooks.js', () => ({ listWebhooks: mockListWebhooks, listDeliveries: mockListDeliveries }));
 
 import backend from './index.js';
-import { asReply, collectRoutes, fakeReply, fakeReq } from './moduleContext.testUtil.js';
+import { asReply, collectRoutes, fakeReply, fakeReq } from './shared/moduleContext.testUtil.js';
 
 beforeEach(() => {
   vi.clearAllMocks();

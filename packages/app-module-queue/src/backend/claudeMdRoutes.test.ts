@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { registeredRoutes } from './registeredRoutes.testUtil.js';
+import { registeredRoutes } from './shared/registeredRoutes.testUtil.js';
 
 // Docs parity: the module paragraph of the root CLAUDE.md is what an agent reads to know what the dashboard serves, so it must list exactly the routes the
 // backend registers (by method) and the number of pages the manifest declares.

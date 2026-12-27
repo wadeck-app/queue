@@ -22,19 +22,19 @@ const m = vi.hoisted(() => ({
   listWaiterHistory: vi.fn(),
 }));
 
-vi.mock('./push.js', () => ({ pushEvent: m.pushEvent }));
-vi.mock('./events.js', async (importOriginal) => ({ ...(await importOriginal<typeof import('./events.js')>()), pushTestEvent: m.pushTestEvent }));
-vi.mock('./replay.js', () => ({ replayEvent: m.replayEvent }));
-vi.mock('./dlq.js', async (importOriginal) => ({ ...(await importOriginal<typeof import('./dlq.js')>()), replayDlqEntry: m.replayDlqEntry, clearDlqEntry: m.clearDlqEntry }));
-vi.mock('./retry.js', () => ({ retryEvent: m.retryEvent }));
-vi.mock('./pending.js', async (importOriginal) => ({ ...(await importOriginal<typeof import('./pending.js')>()), giveUpPending: m.giveUpPending, giveUpStuck: m.giveUpStuck }));
-vi.mock('./logFiles.js', async (importOriginal) => ({ ...(await importOriginal<typeof import('./logFiles.js')>()), pruneLogFiles: m.pruneLogFiles, deleteLogFileEntry: m.deleteLogFileEntry }));
-vi.mock('./waiters.js', async (importOriginal) => ({ ...(await importOriginal<typeof import('./waiters.js')>()), getWaiters: m.getWaiters }));
-vi.mock('./waiterHistory.js', () => ({ listWaiterHistory: m.listWaiterHistory }));
+vi.mock('./pending/push.js', () => ({ pushEvent: m.pushEvent }));
+vi.mock('./catalog/events.js', async (importOriginal) => ({ ...(await importOriginal<typeof import('./catalog/events.js')>()), pushTestEvent: m.pushTestEvent }));
+vi.mock('./pending/replay.js', () => ({ replayEvent: m.replayEvent }));
+vi.mock('./pending/dlq.js', async (importOriginal) => ({ ...(await importOriginal<typeof import('./pending/dlq.js')>()), replayDlqEntry: m.replayDlqEntry, clearDlqEntry: m.clearDlqEntry }));
+vi.mock('./pending/retry.js', () => ({ retryEvent: m.retryEvent }));
+vi.mock('./pending/pending.js', async (importOriginal) => ({ ...(await importOriginal<typeof import('./pending/pending.js')>()), giveUpPending: m.giveUpPending, giveUpStuck: m.giveUpStuck }));
+vi.mock('./history/logFiles.js', async (importOriginal) => ({ ...(await importOriginal<typeof import('./history/logFiles.js')>()), pruneLogFiles: m.pruneLogFiles, deleteLogFileEntry: m.deleteLogFileEntry }));
+vi.mock('./waiters/waiters.js', async (importOriginal) => ({ ...(await importOriginal<typeof import('./waiters/waiters.js')>()), getWaiters: m.getWaiters }));
+vi.mock('./waiters/waiterHistory.js', () => ({ listWaiterHistory: m.listWaiterHistory }));
 
 import backend from './index.js';
-import { UnexpectedDaemonAnswerError } from './errors.js';
-import { collectRoutes, fakeReply, fakeReq } from './moduleContext.testUtil.js';
+import { UnexpectedDaemonAnswerError } from './shared/errors.js';
+import { collectRoutes, fakeReply, fakeReq } from './shared/moduleContext.testUtil.js';
 
 async function call(route: string, req: Record<string, unknown>): Promise<{ status: number; body: Record<string, unknown> }> {
   const reply = fakeReply();

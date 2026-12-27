@@ -17,11 +17,11 @@ const { mockPushEvent, mockPushTestEvent, mockReplayEvent, mockReplayDlqEntry, m
   mockRelaySend: vi.fn(),
 }));
 
-vi.mock('./push.js', () => ({ pushEvent: mockPushEvent }));
-vi.mock('./events.js', async (importOriginal) => ({ ...(await importOriginal<typeof import('./events.js')>()), pushTestEvent: mockPushTestEvent }));
-vi.mock('./replay.js', () => ({ replayEvent: mockReplayEvent }));
-vi.mock('./dlq.js', async (importOriginal) => ({ ...(await importOriginal<typeof import('./dlq.js')>()), replayDlqEntry: mockReplayDlqEntry, clearDlqEntry: mockClearDlqEntry }));
-vi.mock('./retry.js', () => ({ retryEvent: mockRetryEvent }));
+vi.mock('./pending/push.js', () => ({ pushEvent: mockPushEvent }));
+vi.mock('./catalog/events.js', async (importOriginal) => ({ ...(await importOriginal<typeof import('./catalog/events.js')>()), pushTestEvent: mockPushTestEvent }));
+vi.mock('./pending/replay.js', () => ({ replayEvent: mockReplayEvent }));
+vi.mock('./pending/dlq.js', async (importOriginal) => ({ ...(await importOriginal<typeof import('./pending/dlq.js')>()), replayDlqEntry: mockReplayDlqEntry, clearDlqEntry: mockClearDlqEntry }));
+vi.mock('./pending/retry.js', () => ({ retryEvent: mockRetryEvent }));
 // The real getRelayInfo runs against a fake relay client
 vi.mock('@wadeck-app/queue-relay-client/dist/relayClient.js', () => ({
   createRelayClient: vi.fn(() => ({ isRunning: mockRelayIsRunning, send: mockRelaySend })),
@@ -29,7 +29,7 @@ vi.mock('@wadeck-app/queue-relay-client/dist/relayClient.js', () => ({
 }));
 
 import backend from './index.js';
-import { collectRoutes, fakeReply, fakeReq } from './moduleContext.testUtil.js';
+import { collectRoutes, fakeReply, fakeReq } from './shared/moduleContext.testUtil.js';
 
 async function call(route: string, req: Record<string, unknown>): Promise<{ status: number; body: Record<string, unknown> }> {
   const reply = fakeReply();

@@ -9,8 +9,8 @@ import { createServer } from 'node:net';
 import { addProject, removeProject } from '@wadeck-app/project-sdk';
 import { createDaemon } from '@wadeck-app/singleton-daemon-kit';
 import { createQueueService } from '@wadeck-app/queue-core';
-import { makeTempDir, removeTempDir } from './tempDir.testUtil.js';
-import { registerFixtureWait, registryAt, snapshotTree } from './waitersFixture.testUtil.js';
+import { makeTempDir, removeTempDir } from './shared/tempDir.testUtil.js';
+import { registerFixtureWait, registryAt, snapshotTree } from './waiters/waitersFixture.testUtil.js';
 
 /**
  * Builds the module with `app-core-cli package` and serves the result through a REAL app-core server
