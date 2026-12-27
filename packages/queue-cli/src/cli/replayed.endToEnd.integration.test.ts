@@ -115,6 +115,24 @@ describe('queue plugin distribute apply push (the plugin that reads MACHINE_LOG_
     expect(apply(2, 7 * DAY_S, 'prop-2').stdout).toContain('duplicate');
   });
 
+  // NET-6: what machine runs is short and quiet: no update notice (it would be the first stderr line machine keeps), no updater, a bounded time
+  it('a replicated apply does not print or consume the update notice, and a warm call is bounded', () => {
+    iso ??= createIsolatedCliEnv();
+    const stateFile = join(iso.configDir, 'update-state.json');
+    writeFileSync(stateFile, JSON.stringify({ status: 'success', targetVersion: '9.9.9', previousVersion: '9.9.8' }));
+    // The first call may start the daemon of this isolated environment: the bound is for the next one
+    expect(apply(6, 30, 'prop-quiet-1').exitCode).toBe(0);
+    const startedAt = Date.now();
+    const warm = apply(7, 30, 'prop-quiet-2');
+    const tookMs = Date.now() - startedAt;
+    expect(warm.exitCode, warm.stderr).toBe(0);
+    expect(warm.stderr).not.toContain('Updated to');
+    expect(JSON.parse(readFileSync(stateFile, 'utf8')).noticeShown).toBeUndefined();
+    expect(tookMs).toBeLessThan(5000);
+    // An ordinary command still shows it, once
+    expect(runCli(['status', '--json']).stderr).toContain('Updated to v9.9.9');
+  });
+
   it('an empty or non-JSON body is refused with 10, the same verdict on every node, and nothing is recorded', () => {
     const run = (body: string): ReturnType<typeof runCli> => runCli(['plugin', 'distribute', 'apply', 'push', 'on.thing.happened', '--stdin', '--apply-schema', '1'], { MACHINE_LOG_PROPOSAL_ID: 'p-empty', MACHINE_LOG_AT: String(nowSeconds()) }, body);
     const empty = run('');

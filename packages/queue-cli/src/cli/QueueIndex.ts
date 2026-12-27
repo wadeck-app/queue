@@ -20,6 +20,7 @@ import { exitCodesHelp } from './exitCodes.js';
 import { pinRelay } from '@wadeck-app/queue-relay-client/dist/onDemand.js';
 import { queueWaitCommand, WAIT_HELP } from './waitCli.js';
 import { waitersCommand, waitingNowSection, WAITERS_HELP } from './waitersCli.js';
+import { isQuietRun } from './pluginRegistry.js';
 import { pluginCommand, PLUGIN_HELP } from './pluginCli.js';
 import { eventsCommand, EVENTS_HELP } from './eventsCli.js';
 import { DaemonCommandNotFoundError } from '@wadeck-app/singleton-daemon-kit';
@@ -938,8 +939,9 @@ async function main(): Promise<void> {
   // Read and display any pending update notification before command output.
   // The config dir is passed explicitly: UpdateManager would otherwise resolve ~/.config/queue and ignore QUEUE_CONFIG_DIR,
   // so a test (or a relocated config) would read and clear the REAL update-state.json.
+  const quiet = isQuietRun(args, process.env);
   const updateManager = new UpdateManager('@wadeck-app/queue-cli', getConfigDir());
-  const updateState = updateManager.readAndClearState();
+  const updateState = quiet ? undefined : updateManager.readAndClearState();
   if (updateState) {
     if (updateState.status === 'success') {
       process.stderr.write(`[queue] Updated to v${updateState.targetVersion ?? '?'}\n`);
@@ -1605,7 +1607,9 @@ async function main(): Promise<void> {
 
   } finally {
     // The version is passed so that a dev build (not a release) spawns nothing: it would run `npm install -g` from a repo build
-    updateManager.scheduleBackgroundUpdate(bundlePath, 'queue-updater.cjs', getVersion());
+    if (!quiet) {
+      updateManager.scheduleBackgroundUpdate(bundlePath, 'queue-updater.cjs', getVersion());
+    }
   }
 }
 
