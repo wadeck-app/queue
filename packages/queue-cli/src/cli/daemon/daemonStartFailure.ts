@@ -22,8 +22,8 @@ export function readDaemonLogTail(configDir: string): DaemonLogTail | Error {
  * What `queue start` (and every command that starts the daemon on demand) says when the daemon is not up after the wait. The daemon is spawned with
  * no output, so its own log (startup failures included) is the only place the cause is written.
  */
-export function daemonStartFailureMessage(input: { configDir: string; daemonScript: string; tail: DaemonLogTail | Error }): string {
-  const lines = ['[fail] daemon failed to start within 5s.'];
+export function daemonStartFailureMessage(input: { configDir: string; daemonScript: string; tail: DaemonLogTail | Error; timeoutMs?: number }): string {
+  const lines = [`[fail] daemon failed to start within ${(input.timeoutMs ?? 5000) / 1000}s.`];
   if (input.tail instanceof Error) {
     lines.push(`The daemon log could not be read: ${getErrorMessage(input.tail)}`);
   } else if (input.tail.present) {

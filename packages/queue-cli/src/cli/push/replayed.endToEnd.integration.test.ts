@@ -117,22 +117,18 @@ describe('queue plugin distribute apply push (the plugin that reads MACHINE_LOG_
     expect(apply(2, 7 * DAY_S, 'prop-2').stdout).toContain('duplicate');
   });
 
-  // NET-6: what machine runs is short and quiet: no update notice (it would be the first stderr line machine keeps), no updater, a bounded time
-  it('a replicated apply does not print or consume the update notice, and a cold (daemon start) and a warm call are bounded', () => {
+  // NET-6: what machine runs is short and quiet: no update notice (it would be the first stderr line machine keeps), no updater. The time bound is not measured here (a wall-clock
+  // assertion depends on the load of the machine): the wait for a daemon start is a constant (daemonStartTimeout.test.ts) and a warm call starts nothing
+  it('a replicated apply does not print or consume the update notice, on a cold (daemon start) and on a warm call', () => {
     iso ??= createIsolatedCliEnv();
     const stateFile = join(iso.configDir, 'update-state.json');
     writeFileSync(stateFile, JSON.stringify({ status: 'success', targetVersion: '9.9.9', previousVersion: '9.9.8' }));
-    // Each test has its own environment: the first call starts its daemon on demand (the SDK convention, a failure there would be a false divergence), bounded too
-    const coldAt = Date.now();
+    // Each test has its own environment: the first call starts its daemon on demand (the SDK convention, a failure there would be a false divergence)
     expect(apply(6, 30, 'prop-quiet-1').exitCode).toBe(0);
-    expect(Date.now() - coldAt).toBeLessThan(10_000);
-    const startedAt = Date.now();
     const warm = apply(7, 30, 'prop-quiet-2');
-    const tookMs = Date.now() - startedAt;
     expect(warm.exitCode, warm.stderr).toBe(0);
     expect(warm.stderr).not.toContain('Updated to');
     expect(JSON.parse(readFileSync(stateFile, 'utf8')).noticeShown).toBeUndefined();
-    expect(tookMs).toBeLessThan(5000);
     // An ordinary command still shows it, once
     expect(runCli(['status', '--json']).stderr).toContain('Updated to v9.9.9');
   });

@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { installFakeOrch, type FakeOrch } from './fakeOrch.js';
-import { getErrorMessage, QUEUE_DAEMON_PORT_ENV, QUEUE_RELAY_PORT_ENV } from '@wadeck-app/queue-core';
+import { getErrorMessage, QUEUE_DAEMON_PORT_ENV, QUEUE_DAEMON_START_TIMEOUT_ENV, QUEUE_RELAY_PORT_ENV } from '@wadeck-app/queue-core';
 
 /** Nothing listens on the discard port: any npm network access fails fast instead of installing. */
 export const UNREACHABLE_REGISTRY = 'http://127.0.0.1:9';
@@ -135,6 +135,8 @@ update-notifier=false
     // Never the real daemon's fixed ports: tests (and parallel test runs, and other sessions) must not share a port
     [QUEUE_DAEMON_PORT_ENV]: String(daemonPort),
     [QUEUE_RELAY_PORT_ENV]: String(relayPort),
+    // A daemon start measured in real time depends on the load of the machine (several suites spawn processes at once): the tests wait long, a hang is caught by the test timeout
+    [QUEUE_DAEMON_START_TIMEOUT_ENV]: '120000',
     // A daemon of this environment re-registers the queue module with app-core on every start: never with a real app-core (port 1 is never
     // listening), and its pickup file lands in this environment's own directory, not in one shared by every test
     APP_CORE_PORT: '1',

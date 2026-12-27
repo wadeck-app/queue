@@ -31,7 +31,7 @@ import { relayYmlTemplate, missingRelayYmlMessage } from './relay/relayYmlTempla
 import { diffNewEntries } from './history/HistoryFollower.js';
 import { FOLLOW_POLL_INTERVAL_MS } from '@wadeck-app/shared-cli/FollowSnapshot';
 import { HistoryFormatter } from './history/HistoryFormatter.js';
-import { getErrorMessage, getQueueConfigDir, PROTOCOL_VERSION, HistoryReader, readQueueCounts, listReplayedEntries, REPLAYED_LOOKBACK_MS, DEFAULT_HISTORY_LIMIT, spawnDetachedProcess, LogFormatter, readLogTail, describeHistoryLimits, replayReservedProblem, InvalidPortEnvError, QUEUE_DAEMON_PORT_ENV, QUEUE_RELAY_PORT_ENV, assertPortEnvValid, readPortEnv } from '@wadeck-app/queue-core';
+import { getErrorMessage, getQueueConfigDir, PROTOCOL_VERSION, HistoryReader, readQueueCounts, listReplayedEntries, REPLAYED_LOOKBACK_MS, DEFAULT_HISTORY_LIMIT, spawnDetachedProcess, LogFormatter, readLogTail, describeHistoryLimits, replayReservedProblem, InvalidPortEnvError, QUEUE_DAEMON_PORT_ENV, QUEUE_RELAY_PORT_ENV, assertPortEnvValid, readPortEnv, resolveDaemonStartTimeoutMs } from '@wadeck-app/queue-core';
 import { spawnDaemon, getDaemonScriptPath } from './daemon/spawnDaemon.js';
 import { pushFailure, pushMessage } from './push/pushOutcome.js';
 import { isReleaseVersion, devBuildRefusalMessage } from '@wadeck-app/shared-cli/ReleaseVersion';
@@ -687,7 +687,17 @@ function spawnQueueDaemon(configDir: string): void {
   spawnDaemon(configDir, { existsSync, bundlePath: bundleDaemon, tscPath: tscDaemon });
 }
 
-async function waitForDaemon(configDir: string, timeoutMs = 5000): Promise<boolean> {
+/** The wait for a freshly spawned daemon (QUEUE_DAEMON_START_TIMEOUT_MS, default 5 s); an unusable value stops the command with the fix. */
+function daemonStartTimeoutMs(): number {
+  try {
+    return resolveDaemonStartTimeoutMs();
+  } catch (err) {
+    process.stderr.write(`[fail] ${getErrorMessage(err)}\n`);
+    return process.exit(1);
+  }
+}
+
+async function waitForDaemon(configDir: string, timeoutMs: number): Promise<boolean> {
   const client = createQueueClient(configDir);
   const start = Date.now();
   while (Date.now() - start < timeoutMs) {
@@ -705,7 +715,7 @@ async function waitForDaemon(configDir: string, timeoutMs = 5000): Promise<boole
 
 /** The message of a daemon that did not come up: its log tail, the log path and how to see the error. */
 function daemonStartFailure(configDir: string): string {
-  return daemonStartFailureMessage({ configDir, daemonScript: getQueueDaemonScriptPath(), tail: readDaemonLogTail(configDir) });
+  return daemonStartFailureMessage({ configDir, daemonScript: getQueueDaemonScriptPath(), tail: readDaemonLogTail(configDir), timeoutMs: daemonStartTimeoutMs() });
 }
 
 async function ensureDaemon(configDir: string): Promise<void> {
@@ -720,7 +730,7 @@ async function ensureDaemon(configDir: string): Promise<void> {
   }
   if (!running) {
     spawnQueueDaemon(configDir);
-    const started = await waitForDaemon(configDir, 5000);
+    const started = await waitForDaemon(configDir, daemonStartTimeoutMs());
     if (!started) {
       process.stderr.write(daemonStartFailure(configDir));
       process.exit(1);
@@ -1395,7 +1405,7 @@ async function main(): Promise<void> {
       return;
     }
     spawnQueueDaemon(configDir);
-    const started = await waitForDaemon(configDir, 5000);
+    const started = await waitForDaemon(configDir, daemonStartTimeoutMs());
     if (started) {
       process.stderr.write('[ok] daemon started\n');
     } else {

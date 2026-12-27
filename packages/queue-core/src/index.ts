@@ -13,6 +13,7 @@ export { listEvents, listEventDetails, getEventDetail, nearestEventNames, OBSERV
 export type { CatalogEntry, SourceSummary, EventListing, ListEventsOptions, FilterableField, EventDetail } from './catalog/EventListing.js';
 export type { QueueCommands, RegisterEventsRequest, RegisterEventsResponse, PushRequest, PushResponse, RetryRequest, RetryResponse, StatusResponse, ListSubscribersRequest, SubscriberListResponse, DlqListResponse, DlqReplayRequest, DlqReplayResponse, DlqClearRequest, DlqClearResponse, GiveUpRequest, GiveUpResponse, GiveUpStuckResponse } from './daemon/QueueCommands.js';
 export { DEFAULT_QUEUE_DAEMON_PORT, DEFAULT_RELAY_DAEMON_PORT, QUEUE_DAEMON_PORT_ENV, QUEUE_RELAY_PORT_ENV, InvalidPortEnvError, readPortEnv, resolveQueueDaemonPort, resolveRelayDaemonPort, assertPortEnvValid } from './daemon/daemonPorts.js';
+export { DEFAULT_DAEMON_START_TIMEOUT_MS, QUEUE_DAEMON_START_TIMEOUT_ENV, InvalidStartTimeoutEnvError, resolveDaemonStartTimeoutMs } from './daemon/daemonStartTimeout.js';
 export { createQueueService } from './daemon/QueueService.js';
 export type { QueueService, QueueServiceOptions } from './daemon/QueueService.js';
 export { spawnDetachedProcess } from './daemon/spawnDetachedProcess.js';

@@ -13,10 +13,10 @@ export function makeTempDir(prefix: string, subFolders: readonly string[] = []):
   return dir;
 }
 
-/** Windows keeps files open for a moment after a test: retry before failing. */
+/** Windows keeps files open for a moment after a test (a server process that was just killed, measured as EPERM under a loaded machine): retry up to 6 s before failing. */
 export function removeTempDir(...dirs: string[]): void {
   for (const dir of dirs) {
-    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    rmSync(dir, { recursive: true, force: true, maxRetries: 30, retryDelay: 200 });
   }
 }
 
