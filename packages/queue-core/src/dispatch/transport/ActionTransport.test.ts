@@ -1,8 +1,8 @@
 import { describe, it, expect, vi } from 'vitest';
 import { ActionTransport } from './ActionTransport.js';
-import { createActionRegistry } from '../actions/createActionRegistry.js';
-import type { ActionPlugin, ActionResult } from '../actions/ActionPlugin.js';
-import type { EventEnvelope } from '../types.js';
+import { createActionRegistry } from '../../actions/createActionRegistry.js';
+import type { ActionPlugin, ActionResult } from '../../actions/ActionPlugin.js';
+import type { EventEnvelope } from '../../types.js';
 
 const envelope: EventEnvelope = { id: 'e', timestamp: '2026-01-01T00:00:00.000Z', event: 'onX', payload: {}, meta: {} };
 

@@ -4,9 +4,9 @@ import { resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { CliTransport } from './CliTransport.js';
-import { CommandTemplateError } from './commandTemplate.js';
+import { CommandTemplateError } from '../templating/commandTemplate.js';
 import { parseNpmShim, resolveNpmShim, scriptInside } from './NpmShim.js';
-import type { EventEnvelope } from '../types.js';
+import type { EventEnvelope } from '../../types.js';
 
 const IS_WINDOWS = process.platform === 'win32';
 

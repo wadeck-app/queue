@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { createQueueService } from './QueueService.js';
 import { MAX_ACTION_EMISSIONS_PER_ROOT } from '../actions/EmissionBudget.js';
-import { RetryScheduler } from '../dispatch/RetryScheduler.js';
+import { RetryScheduler } from '../dispatch/dispatchers/RetryScheduler.js';
 import { HistoryReader } from '../storage/logs/HistoryReader.js';
 import { listDlqEntries } from '../operations/operations.js';
 import { waitFor } from '../operations/waitFor.testUtil.js';

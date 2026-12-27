@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { PayloadFilter } from './PayloadFilter.js';
-import type { EventEnvelope } from '../types.js';
+import type { EventEnvelope } from '../../types.js';
 
 function makeEnvelope(overrides: Partial<EventEnvelope> = {}): EventEnvelope {
   return {

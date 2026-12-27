@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { RetryScheduler, computeBackoff, type SchedulerDeps } from './RetryScheduler.js';
-import type { WalEntry } from '../storage/queues/Wal.js';
+import type { WalEntry } from '../../storage/queues/Wal.js';
 
 function entry(overrides: Partial<WalEntry> = {}): WalEntry {
   return { id: 'wal-1', timestamp: '2026-01-01T00:00:00.000Z', event: 'onX', payload: {}, meta: {}, subscriberId: 's', status: 'failed', attempts: 0, ...overrides };

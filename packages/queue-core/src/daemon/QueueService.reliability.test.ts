@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { createQueueService, type QueueService } from './QueueService.js';
 import { createActionRegistry } from '../actions/createActionRegistry.js';
 import type { ActionPlugin, ActionResult } from '../actions/ActionPlugin.js';
-import { RetryScheduler } from '../dispatch/RetryScheduler.js';
+import { RetryScheduler } from '../dispatch/dispatchers/RetryScheduler.js';
 import { Wal, type WalEntry } from '../storage/queues/Wal.js';
 import { DlqStore, type DlqEntry } from '../storage/queues/DlqStore.js';
 import { listDlqEntries } from '../operations/operations.js';

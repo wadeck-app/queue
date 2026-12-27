@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { CliTransport, MAX_CLI_OUTPUT_HEAD_BYTES, MAX_CLI_OUTPUT_TAIL_BYTES } from './CliTransport.js';
-import type { EventEnvelope } from '../types.js';
+import type { EventEnvelope } from '../../types.js';
 
 const NODE = process.execPath;
 

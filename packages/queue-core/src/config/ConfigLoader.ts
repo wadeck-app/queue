@@ -3,11 +3,11 @@ import { join, basename, dirname, resolve, isAbsolute } from 'node:path';
 import { load as yamlLoad } from 'js-yaml';
 import { validateLayer, type ConfigSchema } from '@wadeck-app/project-sdk';
 import { z } from 'zod';
-import { EventMatcher, eventPatternProblem } from '../dispatch/EventMatcher.js';
+import { EventMatcher, eventPatternProblem } from '../dispatch/templating/EventMatcher.js';
 import type { ResolvedSubscriber } from '../types.js';
 import { getErrorMessage } from '../util/errors.js';
 import { isRecord } from '../util/isRecord.js';
-import { findTemplateProblem } from '../dispatch/commandTemplate.js';
+import { findTemplateProblem } from '../dispatch/templating/commandTemplate.js';
 import type { ActionRegistry } from '../actions/ActionRegistry.js';
 
 const SubscriberConfigSchema = z.object({

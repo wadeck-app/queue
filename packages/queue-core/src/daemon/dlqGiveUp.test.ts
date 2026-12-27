@@ -6,7 +6,7 @@ import { addProject, projectToolDir } from '@wadeck-app/project-sdk';
 import { createQueueService, type QueueService } from './QueueService.js';
 import { createActionRegistry } from '../actions/createActionRegistry.js';
 import type { ActionPlugin } from '../actions/ActionPlugin.js';
-import { RetryScheduler } from '../dispatch/RetryScheduler.js';
+import { RetryScheduler } from '../dispatch/dispatchers/RetryScheduler.js';
 import { Wal, type WalEntry } from '../storage/queues/Wal.js';
 import { DlqStore, type DlqEntry } from '../storage/queues/DlqStore.js';
 import { HistoryReader, type HistoryEntry } from '../storage/logs/HistoryReader.js';

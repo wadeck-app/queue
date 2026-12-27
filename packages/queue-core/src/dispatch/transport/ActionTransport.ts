@@ -1,10 +1,10 @@
-import type { ActionContext, ActionResult } from '../actions/ActionPlugin.js';
-import type { ActionRegistry } from '../actions/ActionRegistry.js';
-import { getErrorMessage } from '../util/errors.js';
-import type { EventEnvelope } from '../types.js';
-import type { DispatchResult } from './DispatchResult.js';
-import { EventRefError, type RefResolver } from './refResolver.js';
-import { formatDuration } from './formatDuration.js';
+import type { ActionContext, ActionResult } from '../../actions/ActionPlugin.js';
+import type { ActionRegistry } from '../../actions/ActionRegistry.js';
+import { getErrorMessage } from '../../util/errors.js';
+import type { EventEnvelope } from '../../types.js';
+import type { DispatchResult } from '../dispatchers/DispatchResult.js';
+import { EventRefError, type RefResolver } from '../templating/refResolver.js';
+import { formatDuration } from '../dispatchers/formatDuration.js';
 
 /**
  * Builds what a plugin may do for one run: bound to the envelope the subscriber received and to the id of that subscriber

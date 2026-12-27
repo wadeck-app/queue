@@ -5,7 +5,7 @@ import type { ActionConfig, ActionPlugin, ActionResult } from './ActionPlugin.js
 import { ActionTemplateError, findActionTemplateProblem, renderActionTemplate, type RenderOptions } from './renderActionTemplate.js';
 import type { EventEnvelope } from '../types.js';
 import { reservedEventProblem } from '../config/reservedEvents.js';
-import { EventRefError } from '../dispatch/refResolver.js';
+import { EventRefError } from '../dispatch/templating/refResolver.js';
 
 const ALLOWED_KEYS = ['event', 'payload'];
 // Guards a cyclic structure (a YAML alias can build one) and an absurdly nested `with.payload`

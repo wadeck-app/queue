@@ -3,9 +3,9 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, wr
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { CliTransport, type TransportTimers } from './CliTransport.js';
-import { waitFor } from '../operations/waitFor.testUtil.js';
-import type { DispatchResult } from './DispatchResult.js';
-import type { EventEnvelope } from '../types.js';
+import { waitFor } from '../../operations/waitFor.testUtil.js';
+import type { DispatchResult } from '../dispatchers/DispatchResult.js';
+import type { EventEnvelope } from '../../types.js';
 
 const IS_WINDOWS = process.platform === 'win32';
 const NODE = process.execPath;

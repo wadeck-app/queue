@@ -4,7 +4,7 @@
  * so a payload value can neither split into several arguments nor become shell code. Rules: docs/subscribers.md.
  */
 
-import { findForbiddenSegment, walkPayloadPath, type WalkOptions } from '../util/walkPayloadPath.js';
+import { findForbiddenSegment, walkPayloadPath, type WalkOptions } from '../../util/walkPayloadPath.js';
 import { EventRefError } from './refResolver.js';
 
 /** One placeholder: `{{ field }}` or `{{ payload.field }}`. Sticky copies are used to match at a given position. */

@@ -1,14 +1,14 @@
-import { CliTransport } from './CliTransport.js';
-import { HttpTransport } from './HttpTransport.js';
-import type { ActionTransport } from './ActionTransport.js';
-import type { RefResolver } from './refResolver.js';
+import { CliTransport } from '../transport/CliTransport.js';
+import { HttpTransport } from '../transport/HttpTransport.js';
+import type { ActionTransport } from '../transport/ActionTransport.js';
+import type { RefResolver } from '../templating/refResolver.js';
 import { runSubscriber, targetOf } from './runSubscriber.js';
-import { OutputCapture } from './OutputCapture.js';
+import { OutputCapture } from '../transport/OutputCapture.js';
 import { formatDuration } from './formatDuration.js';
 import { LogGuard } from './LogGuard.js';
-import type { QueueLogWriter } from '../storage/logs/EventLogger.js';
-import { projectRefsOf, type HistoryWriter } from '../storage/logs/HistoryLog.js';
-import type { EventEnvelope, ResolvedSubscriber } from '../types.js';
+import type { QueueLogWriter } from '../../storage/logs/EventLogger.js';
+import { projectRefsOf, type HistoryWriter } from '../../storage/logs/HistoryLog.js';
+import type { EventEnvelope, ResolvedSubscriber } from '../../types.js';
 
 export interface SyncResult {
   action: 'continue' | 'aborted';

@@ -1,13 +1,13 @@
 import { execFile, spawn, type ChildProcess } from 'node:child_process';
 import { extname, join } from 'node:path';
-import type { EventEnvelope } from '../types.js';
-import type { ResolveRef } from '../util/walkPayloadPath.js';
-import { EventRefError } from './refResolver.js';
-import { getErrorMessage } from '../util/errors.js';
-import { CommandTemplateError, findCmdMetacharacter, hasPlaceholders, substituteToken, tokenizeTemplate } from './commandTemplate.js';
-import type { DispatchResult } from './DispatchResult.js';
+import type { EventEnvelope } from '../../types.js';
+import type { ResolveRef } from '../../util/walkPayloadPath.js';
+import { EventRefError } from '../templating/refResolver.js';
+import { getErrorMessage } from '../../util/errors.js';
+import { CommandTemplateError, findCmdMetacharacter, hasPlaceholders, substituteToken, tokenizeTemplate } from '../templating/commandTemplate.js';
+import type { DispatchResult } from '../dispatchers/DispatchResult.js';
 import { resolveNpmShim } from './NpmShim.js';
-import { formatDuration } from './formatDuration.js';
+import { formatDuration } from '../dispatchers/formatDuration.js';
 import { describePathEntryCount, envValue, findWindowsProgram } from './windowsProgram.js';
 import { BoundedOutput } from './BoundedOutput.js';
 

@@ -1,9 +1,9 @@
-import type { EventEnvelope, ResolvedSubscriber } from '../types.js';
-import type { ActionTransport } from './ActionTransport.js';
-import type { CliTransport } from './CliTransport.js';
+import type { EventEnvelope, ResolvedSubscriber } from '../../types.js';
+import type { ActionTransport } from '../transport/ActionTransport.js';
+import type { CliTransport } from '../transport/CliTransport.js';
 import type { DispatchResult } from './DispatchResult.js';
-import type { HttpTransport } from './HttpTransport.js';
-import type { RefResolver } from './refResolver.js';
+import type { HttpTransport } from '../transport/HttpTransport.js';
+import type { RefResolver } from '../templating/refResolver.js';
 
 export interface Transports {
   cli: CliTransport;

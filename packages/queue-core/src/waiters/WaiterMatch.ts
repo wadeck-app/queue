@@ -1,5 +1,5 @@
-import { EventMatcher } from '../dispatch/EventMatcher.js';
-import { PayloadFilter } from '../dispatch/PayloadFilter.js';
+import { EventMatcher } from '../dispatch/templating/EventMatcher.js';
+import { PayloadFilter } from '../dispatch/templating/PayloadFilter.js';
 import type { HistoryEntry } from '../storage/logs/HistoryReader.js';
 import type { EventEnvelope } from '../types.js';
 

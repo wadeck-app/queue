@@ -2,7 +2,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { HttpTransport, MAX_HTTP_RESPONSE_BYTES } from './HttpTransport.js';
-import type { EventEnvelope } from '../types.js';
+import type { EventEnvelope } from '../../types.js';
 
 interface Seen {
   method: string | undefined;

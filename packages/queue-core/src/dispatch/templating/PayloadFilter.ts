@@ -1,6 +1,6 @@
 import { JSONPath } from 'jsonpath-plus';
-import type { EventEnvelope } from '../types.js';
-import { getErrorMessage } from '../util/errors.js';
+import type { EventEnvelope } from '../../types.js';
+import { getErrorMessage } from '../../util/errors.js';
 
 export interface FilterEvaluation {
   matched: boolean;

@@ -1,6 +1,6 @@
-import type { EventEnvelope } from '../types.js';
-import { describeHistoryLimits } from '../storage/logs/LogRetention.js';
-import { KEEP_AS_DATA, type ResolveRef } from '../util/walkPayloadPath.js';
+import type { EventEnvelope } from '../../types.js';
+import { describeHistoryLimits } from '../../storage/logs/LogRetention.js';
+import { KEEP_AS_DATA, type ResolveRef } from '../../util/walkPayloadPath.js';
 
 /**
  * Lazy `{ "$eventRef": "<eventId>" }` references in the payload of the events the daemon builds about itself (`queue.dlq.added`,

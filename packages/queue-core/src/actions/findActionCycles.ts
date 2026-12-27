@@ -1,4 +1,4 @@
-import { EventMatcher } from '../dispatch/EventMatcher.js';
+import { EventMatcher } from '../dispatch/templating/EventMatcher.js';
 import { getErrorMessage } from '../util/errors.js';
 import type { ResolvedSubscriber } from '../types.js';
 import type { ActionRegistry } from './ActionRegistry.js';

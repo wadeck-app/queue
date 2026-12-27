@@ -1,13 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { SyncDispatcher } from './SyncDispatcher.js';
-import { CliTransport } from './CliTransport.js';
-import { HttpTransport } from './HttpTransport.js';
-import { ActionTransport } from './ActionTransport.js';
-import { createActionRegistry } from '../actions/createActionRegistry.js';
-import type { ActionPlugin } from '../actions/ActionPlugin.js';
-import type { QueueLogWriter } from '../storage/logs/EventLogger.js';
-import type { HistoryWriter } from '../storage/logs/HistoryLog.js';
-import type { EventEnvelope, ResolvedSubscriber } from '../types.js';
+import { CliTransport } from '../transport/CliTransport.js';
+import { HttpTransport } from '../transport/HttpTransport.js';
+import { ActionTransport } from '../transport/ActionTransport.js';
+import { createActionRegistry } from '../../actions/createActionRegistry.js';
+import type { ActionPlugin } from '../../actions/ActionPlugin.js';
+import type { QueueLogWriter } from '../../storage/logs/EventLogger.js';
+import type { HistoryWriter } from '../../storage/logs/HistoryLog.js';
+import type { EventEnvelope, ResolvedSubscriber } from '../../types.js';
 
 function makeLogger(): QueueLogWriter {
   return { logDispatch: vi.fn(), logFilterMiss: vi.fn(), logDiagnostic: vi.fn() };

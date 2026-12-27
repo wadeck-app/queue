@@ -1,16 +1,16 @@
-import { CliTransport } from './CliTransport.js';
-import { HttpTransport } from './HttpTransport.js';
-import type { ActionTransport } from './ActionTransport.js';
-import type { RefResolver } from './refResolver.js';
-import type { DlqAddedInfo } from '../operations/dlqEvents.js';
+import { CliTransport } from '../transport/CliTransport.js';
+import { HttpTransport } from '../transport/HttpTransport.js';
+import type { ActionTransport } from '../transport/ActionTransport.js';
+import type { RefResolver } from '../templating/refResolver.js';
+import type { DlqAddedInfo } from '../../operations/dlqEvents.js';
 import { runSubscriber, targetOf } from './runSubscriber.js';
 import { RetryScheduler, backoffMinutes } from './RetryScheduler.js';
-import { OutputCapture } from './OutputCapture.js';
-import type { Wal, WalEntry } from '../storage/queues/Wal.js';
-import type { QueueLogWriter } from '../storage/logs/EventLogger.js';
-import { projectRefsOf, type HistoryWriter } from '../storage/logs/HistoryLog.js';
-import type { EventEnvelope, ResolvedSubscriber } from '../types.js';
-import { getErrorMessage } from '../util/errors.js';
+import { OutputCapture } from '../transport/OutputCapture.js';
+import type { Wal, WalEntry } from '../../storage/queues/Wal.js';
+import type { QueueLogWriter } from '../../storage/logs/EventLogger.js';
+import { projectRefsOf, type HistoryWriter } from '../../storage/logs/HistoryLog.js';
+import type { EventEnvelope, ResolvedSubscriber } from '../../types.js';
+import { getErrorMessage } from '../../util/errors.js';
 import { LogGuard } from './LogGuard.js';
 
 /**

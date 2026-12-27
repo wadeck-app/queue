@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { createQueueService, type QueueService } from './QueueService.js';
 import { createActionRegistry } from '../actions/createActionRegistry.js';
 import type { ActionPlugin, ActionResult } from '../actions/ActionPlugin.js';
-import { RetryScheduler } from '../dispatch/RetryScheduler.js';
+import { RetryScheduler } from '../dispatch/dispatchers/RetryScheduler.js';
 import type { DlqEntry } from '../storage/queues/DlqStore.js';
 import type { EventEnvelope } from '../types.js';
 import { readCatalog } from '../catalog/EventCatalog.js';

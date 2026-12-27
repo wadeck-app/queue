@@ -1,6 +1,6 @@
 import { readFileSync, statSync } from 'node:fs';
 import { dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
-import { CommandTemplateError } from './commandTemplate.js';
+import { CommandTemplateError } from '../templating/commandTemplate.js';
 import { findWindowsProgram, isFile } from './windowsProgram.js';
 
 /** What an npm-generated .cmd shim starts: `nodeExe script ...args`, which needs no cmd.exe. */

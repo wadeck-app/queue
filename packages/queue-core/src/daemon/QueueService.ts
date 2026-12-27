@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import { LogGuard } from '../dispatch/LogGuard.js';
+import { LogGuard } from '../dispatch/dispatchers/LogGuard.js';
 import { Wal } from '../storage/queues/Wal.js';
 import { OriginSeenStore, originIdProblem } from '../storage/queues/OriginSeenStore.js';
 import { DlqStore, type DlqEntry } from '../storage/queues/DlqStore.js';
@@ -8,14 +8,14 @@ import { HistoryLog, projectRefsOf, type CausedBy } from '../storage/logs/Histor
 import { HistoryReader } from '../storage/logs/HistoryReader.js';
 import { ConfigLoader, resolveProjectName, type ProjectConfigSource } from '../config/ConfigLoader.js';
 import { ProjectResolver, type ProjectLookup } from '../project/ProjectResolver.js';
-import { AsyncDispatcher, inFlightWalUpdater } from '../dispatch/AsyncDispatcher.js';
-import { SyncDispatcher } from '../dispatch/SyncDispatcher.js';
-import { PayloadFilter } from '../dispatch/PayloadFilter.js';
-import { RetryScheduler, backoffMinutes } from '../dispatch/RetryScheduler.js';
-import { ActionTransport } from '../dispatch/ActionTransport.js';
-import { RefResolver } from '../dispatch/refResolver.js';
+import { AsyncDispatcher, inFlightWalUpdater } from '../dispatch/dispatchers/AsyncDispatcher.js';
+import { SyncDispatcher } from '../dispatch/dispatchers/SyncDispatcher.js';
+import { PayloadFilter } from '../dispatch/templating/PayloadFilter.js';
+import { RetryScheduler, backoffMinutes } from '../dispatch/dispatchers/RetryScheduler.js';
+import { ActionTransport } from '../dispatch/transport/ActionTransport.js';
+import { RefResolver } from '../dispatch/templating/refResolver.js';
 import { reservedEventProblem } from '../config/reservedEvents.js';
-import { describeSearchPath } from '../dispatch/windowsProgram.js';
+import { describeSearchPath } from '../dispatch/transport/windowsProgram.js';
 import type { ActionRegistry } from '../actions/ActionRegistry.js';
 import { createActionRegistry } from '../actions/createActionRegistry.js';
 import { MAX_ACTION_HOPS, MAX_ACTION_EMISSIONS_PER_ROOT } from '../actions/hopCap.js';
