@@ -32,7 +32,7 @@ describe('retryEvent', () => {
   it('throws DaemonUnreachableError, naming the fix, when the daemon is down', async () => {
     mockIsRunning.mockResolvedValue(false);
     await expect(retryEvent('/cfg', 'wal-1')).rejects.toThrowError(DaemonUnreachableError);
-    await expect(retryEvent('/cfg', 'wal-1')).rejects.toThrowError(/queue start/);
+    await expect(retryEvent('/cfg', 'wal-1')).rejects.toThrowError(/was stopped and could not be started/);
     expect(mockSend).not.toHaveBeenCalled();
   });
 

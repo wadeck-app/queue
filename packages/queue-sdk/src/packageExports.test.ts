@@ -15,6 +15,7 @@ interface Seen {
   index: string[];
   protocol: string[];
   testing: string[];
+  start: string[];
   protocolVersion: string;
   statusOfOffPublisher: { available: boolean };
   droppedWhenOff: { status: string };
@@ -26,6 +27,7 @@ const CHECK_BODY = `
   const index = load('@wadeck-app/queue-sdk');
   const protocol = load('@wadeck-app/queue-sdk/protocol');
   const testing = load('@wadeck-app/queue-sdk/testing');
+  const start = load('@wadeck-app/queue-sdk/start');
   const publisher = index.createQueuePublisher({ silent: true, off: true });
   const statusOfOffPublisher = await publisher.status();
   const droppedWhenOff = await publisher.publishAndWait('app.thing', {});
@@ -42,6 +44,7 @@ const CHECK_BODY = `
     index: Object.keys(index).sort(),
     protocol: Object.keys(protocol).sort(),
     testing: Object.keys(testing).sort(),
+    start: Object.keys(start).sort(),
     protocolVersion: index.PROTOCOL_VERSION,
     statusOfOffPublisher,
     droppedWhenOff,
@@ -53,6 +56,7 @@ const CJS_SCRIPT = `(async () => { const load = require; ${CHECK_BODY} })().catc
 const ESM_SCRIPT = `const index = await import('@wadeck-app/queue-sdk');
   const protocol = await import('@wadeck-app/queue-sdk/protocol');
   const testing = await import('@wadeck-app/queue-sdk/testing');
+  const start = await import('@wadeck-app/queue-sdk/start');
   const publisher = index.createQueuePublisher({ silent: true, off: true });
   const statusOfOffPublisher = await publisher.status();
   const droppedWhenOff = await publisher.publishAndWait('app.thing', {});
@@ -69,6 +73,7 @@ const ESM_SCRIPT = `const index = await import('@wadeck-app/queue-sdk');
     index: Object.keys(index).sort(),
     protocol: Object.keys(protocol).sort(),
     testing: Object.keys(testing).sort(),
+    start: Object.keys(start).sort(),
     protocolVersion: index.PROTOCOL_VERSION,
     statusOfOffPublisher,
     droppedWhenOff,
@@ -111,11 +116,12 @@ const PROTOCOL_NAMES = [
   'payloadSizeProblem',
 ];
 const TESTING_NAMES = ['startFakeQueueDaemon'];
+const START_NAMES = ['defaultStartDeps', 'startDaemon'];
 
 let consumerDir: string;
 
 beforeAll(() => {
-  for (const built of ['dist/esm/index.js', 'dist/cjs/index.cjs', 'dist/cjs/protocol.cjs', 'dist/cjs/testing.cjs']) {
+  for (const built of ['dist/esm/index.js', 'dist/cjs/index.cjs', 'dist/cjs/protocol.cjs', 'dist/cjs/testing.cjs', 'dist/cjs/start.cjs']) {
     if (!existsSync(join(packageDir, built))) {
       throw new Error(`${join(packageDir, built)} does not exist: build the package first (\`npm run build --workspace=packages/queue-sdk\`, which runs tsc and ci/build-cjs.mjs). This test loads the built output through the exports map and must not be skipped.`);
     }
@@ -145,11 +151,12 @@ describe.each([
   ['require (dist/cjs)', 'consumer.cjs'],
   ['import (dist/esm)', 'consumer.mjs'],
 ])('@wadeck-app/queue-sdk loaded through its exports map with %s', (_name, file) => {
-  it('exposes the documented public API on the root, ./protocol and ./testing entries', () => {
+  it('exposes the documented public API on the root, ./protocol, ./testing and ./start entries', () => {
     const seen = runConsumer(file);
     expect(seen.index).toEqual(INDEX_NAMES);
     expect(seen.protocol).toEqual(PROTOCOL_NAMES);
     expect(seen.testing).toEqual(TESTING_NAMES);
+    expect(seen.start).toEqual(START_NAMES);
   });
 
   it('runs: an off publisher answers dropped, and a publisher pushes to the fake daemon of ./testing', () => {

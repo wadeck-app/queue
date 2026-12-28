@@ -38,7 +38,7 @@ describe('dlq reads work on the queue files directly', () => {
 });
 
 // R2a item 1: with the daemon up the module does NOT touch the files, it asks the daemon (which clears AND emits queue.dlq.removed from the rows it removed).
-// Without a daemon it clears the files itself and says, loudly, that the event could not be sent. It never starts the daemon.
+// Without a daemon it clears the files itself and says, loudly, that the event could not be sent. A stopped daemon is started first; these tests cannot start one.
 describe('clearDlqEntry, daemon reachable: the daemon does the work', () => {
   beforeEach(() => {
     mockIsRunning.mockResolvedValue(true);
@@ -91,12 +91,12 @@ describe('clearDlqEntry, daemon not running: the files are cleared and the messa
     const one = await clearDlqEntry(configDir, 'd1');
     expect(one.cleared).toBe(1);
     expect(one.message).toContain('Entry removed.');
-    expect(one.message).toContain('queue.dlq.removed (1 entry) event could not be sent because the daemon is not running');
+    expect(one.message).toContain('queue.dlq.removed (1 entry) event could not be sent, so no subscriber was told');
     const rest = await clearDlqEntry(configDir);
     expect(rest.cleared).toBe(2);
     expect(rest.message).toContain('2 entries removed.');
-    expect(rest.message).toContain('queue.dlq.removed (2 entries) event could not be sent because the daemon is not running');
-    expect(rest.message).toContain('queue start');
+    expect(rest.message).toContain('queue.dlq.removed (2 entries) event could not be sent, so no subscriber was told');
+    expect(rest.message).toContain('could not be started');
     expect(mockSend).not.toHaveBeenCalled();
     expect(listDlq(configDir)).toEqual([]);
   });

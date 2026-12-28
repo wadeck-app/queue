@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { spawn, execFileSync, type ChildProcess } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { mkdirSync, writeFileSync, rmSync, readdirSync, readFileSync, existsSync, utimesSync } from 'node:fs';
-import { join, dirname } from 'node:path';
+import { delimiter, join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { request as httpRequest } from 'node:http';
 import { createServer } from 'node:net';
@@ -154,6 +154,19 @@ async function startServer(builtModule: string): Promise<string> {
   return startServerOn(builtModule, await freePort());
 }
 
+/**
+ * A `queue` that fails, first on the PATH of the server: the module starts a stopped daemon with `queue start`, and this server must never start the real one.
+ */
+function failingQueueOnPath(): NodeJS.ProcessEnv {
+  const bin = join(workDir, 'failing-queue');
+  mkdirSync(bin, { recursive: true });
+  writeFileSync(join(bin, 'queue.cmd'), '@exit /b 1\r\n');
+  writeFileSync(join(bin, 'queue'), '#!/bin/sh\nexit 1\n', { mode: 0o755 });
+  // Windows spells the variable `Path`: replace whatever spelling the parent has
+  const key = Object.keys(process.env).find((name) => name.toLowerCase() === 'path') ?? 'PATH';
+  return { [key]: `${bin}${delimiter}${process.env[key] ?? ''}` };
+}
+
 function startServerOn(builtModule: string, port: number): Promise<string> {
   return new Promise((resolve, reject) => {
     let output = '';
@@ -165,7 +178,7 @@ function startServerOn(builtModule: string, port: number): Promise<string> {
     child = spawn(process.execPath, [cliEntry, 'dev', builtModule], {
       windowsHide: true,
       // A free port (freePort), never the developer's real app-core on 4850. QUEUE_CONFIG_DIR: the fixture history.
-      env: { ...process.env, APP_CORE_PORT: String(port), QUEUE_CONFIG_DIR: configDir, XDG_CONFIG_HOME: join(workDir, 'xdg'), ...noUpdaterEnv() },
+      env: { ...process.env, APP_CORE_PORT: String(port), QUEUE_CONFIG_DIR: configDir, XDG_CONFIG_HOME: join(workDir, 'xdg'), ...noUpdaterEnv(), ...failingQueueOnPath() },
     });
     const onData = (chunk: Buffer): void => {
       output += chunk.toString();
@@ -293,17 +306,17 @@ describe('the packaged module through a real app-core server', () => {
     expect(String(body['error'])).toContain('evt-no-payload');
   });
 
-  it('POST /history/:eventId/replay reaches the daemon check for a replayable entry (503, no daemon in this test)', async () => {
+  it('POST /history/:eventId/replay reaches the daemon check for a replayable entry (503: the daemon is stopped and the failing queue of this test cannot start it)', async () => {
     const { status, body } = await call('POST', '/history/evt-with-payload/replay');
     expect(status).toBe(503);
-    expect(String(body['error'])).toContain('Daemon is not running');
+    expect(String(body['error'])).toContain('failed (exit code 1)');
   });
 
   it('POST /dlq/:id/replay is routed to the handler (503 from the missing daemon: it runs the subscriber), not rejected as not-found by the router', async () => {
     const { status, body } = await call('POST', '/dlq/some-id/replay');
     expect(status).toBe(503);
     expect(body['error']).not.toBe('not-found');
-    expect(String(body['error'])).toContain('Daemon is not running');
+    expect(String(body['error'])).toContain('failed (exit code 1)');
   });
 
   // Replaces a test that pinned "an unknown id answers 200 with cleared: 0", which made the dashboard toast "Entry removed" for an entry that did not exist
@@ -335,14 +348,14 @@ describe('the packaged module through a real app-core server', () => {
     }
   });
 
-  it('POST /dlq/:id/clear removes the row and says in its message that queue.dlq.removed could not be sent because the daemon is not running (the clear stands)', async () => {
+  it('POST /dlq/:id/clear removes the row and says in its message that queue.dlq.removed could not be sent, so no subscriber was told (the clear stands)', async () => {
     const row = { id: 'row-to-clear', event: 'onFoo', payload: {}, meta: { cwd: packageDir, eventId: 'evt-row' }, subscriberId: 's', attempts: 1, lastError: 'x', movedAt: '2026-01-01T00:00:00.000Z' };
     writeFileSync(join(configDir, 'dlq.ndjson'), JSON.stringify(row) + '\n');
     const { status, body } = await call('POST', '/dlq/row-to-clear/clear');
     expect(status).toBe(200);
     expect(body['cleared']).toBe(1);
     expect(String(body['message'])).toContain('Entry removed.');
-    expect(String(body['message'])).toContain('queue.dlq.removed (1 entry) event could not be sent because the daemon is not running');
+    expect(String(body['message'])).toContain('queue.dlq.removed (1 entry) event could not be sent, so no subscriber was told');
     expect(readFileSync(join(configDir, 'dlq.ndjson'), 'utf8')).toBe('');
   });
 

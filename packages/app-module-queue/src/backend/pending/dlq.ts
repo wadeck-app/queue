@@ -1,7 +1,7 @@
 import { listDlqEntries, clearDlqEntriesReturning } from '@wadeck-app/queue-core';
 import type { DlqEntry, DlqReplayResponse, DlqClearResponse } from '@wadeck-app/queue-core';
-import { createQueueAppClient } from '../daemon/client.js';
-import { DaemonUnreachableError, UnexpectedDaemonAnswerError } from '../shared/errors.js';
+import { ensureDaemonClient } from '../daemon/ensure.js';
+import { UnexpectedDaemonAnswerError } from '../shared/errors.js';
 import { shortId } from '../shared/ids.js';
 import { describeCount, eventNotSent, tryDaemon } from './dlqAnnounce.js';
 
@@ -35,10 +35,6 @@ export async function clearDlqEntry(configDir: string, id?: string): Promise<Dlq
 
 /** Re-queues a single DLQ entry for dispatch. This runs the subscriber again, so it goes through the daemon. */
 export async function replayDlqEntry(configDir: string, id: string): Promise<DlqReplayResponse> {
-  const client = createQueueAppClient(configDir);
-  const running = await client.isRunning().catch(() => false);
-  if (!running) {
-    throw new DaemonUnreachableError('Daemon is not running -- start it with `queue start`');
-  }
+  const client = await ensureDaemonClient(configDir);
   return client.send('dlq-replay', { id });
 }

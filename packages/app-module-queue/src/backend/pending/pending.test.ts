@@ -96,13 +96,13 @@ describe('giveUpPending, daemon not running: the move is done on the files and t
     expect(readFileSync(join(configDir, 'dlq.ndjson'), 'utf8')).toContain('exit code 1 (given up by hand)');
   });
 
-  it('says in the message that the event could not be sent because the daemon is not running (never started for this)', async () => {
+  it('says in the message that the event could not be sent, so no subscriber was told (it could not be started)', async () => {
     writeFileSync(join(configDir, 'wal.ndjson'), walLine('f1', 'failed') + '\n');
     const result = await giveUpPending(configDir, 'f1');
     expect(result.message).toContain('Moved to the dead-letter queue.');
     expect(result.message).toContain('queue.dlq.added (1 entry)');
-    expect(result.message).toContain('could not be sent because the daemon is not running');
-    expect(result.message).toContain('queue start');
+    expect(result.message).toContain('could not be sent, so no subscriber was told');
+    expect(result.message).toContain('could not be started');
     expect(mockSend).not.toHaveBeenCalled();
     expect(readFileSync(join(configDir, 'dlq.ndjson'), 'utf8')).toContain('f1');
   });
@@ -159,7 +159,7 @@ describe('stuck events (in flight for so long that nobody retries them any more)
     expect(result.moved).toBe(2);
     expect(result.message).toContain('2 stuck events moved to the dead-letter queue.');
     expect(result.message).toContain('queue.dlq.added (2 entries)');
-    expect(result.message).toContain('daemon is not running');
+    expect(result.message).toContain('could not be started');
     expect(listPending(configDir).entries.map((entry) => entry.id)).toEqual(['c']);
     expect(mockSend).not.toHaveBeenCalled();
     expect(await giveUpStuck(configDir)).toEqual({ moved: 0 });

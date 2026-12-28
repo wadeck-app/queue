@@ -17,6 +17,11 @@
       "import": "./dist/esm/protocol.js",
       "require": "./dist/cjs/protocol.cjs"
     },
+    "./start": {
+      "types": "./dist/esm/start.d.ts",
+      "import": "./dist/esm/start.js",
+      "require": "./dist/cjs/start.cjs"
+    },
     "./testing": {
       "types": "./dist/esm/testing.d.ts",
       "import": "./dist/esm/testing.js",

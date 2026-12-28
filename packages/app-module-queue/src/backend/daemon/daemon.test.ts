@@ -22,7 +22,7 @@ describe('getDaemonState', () => {
     mockIsRunning.mockResolvedValue(false);
     const state = await getDaemonState('/cfg');
     expect(state).toEqual({ running: false, hint: DAEMON_DOWN_HINT });
-    expect(state.hint).toContain('queue start');
+    expect(state.hint).toContain('starts by itself');
   });
 
   it('treats a daemon that cannot be asked as down, not as an error', async () => {
