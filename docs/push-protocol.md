@@ -90,7 +90,7 @@ A client must treat an unknown `status` as a failure and ignore unknown fields.
 | 400 / 404 | Malformed request / unknown command |
 | 500 | Daemon error, `{ "error": "..." }`. For an `on*` event the WAL is written for all the subscribers in one step, so a 500 means nothing was recorded (the SDK reports `dropped`) and pushing again duplicates nothing |
 
-A connection reset or a timeout after the request was sent leaves the outcome unknown: the event may be recorded. There is no idempotency key, so do not retry blindly. An answer over 1 MiB (a `before*` event whose subscribers returned a huge payload) is not read by the SDK and is reported as `unknown` too: the request was handled, only its answer is lost.
+A connection reset or a timeout after the request was sent leaves the outcome unknown: the event may be recorded. Retry safely only with an `originId` (since 1.8.0, see "Exactly-once for a relayed event"); without one, do not retry blindly. An answer over 1 MiB (a `before*` event whose subscribers returned a huge payload) is not read by the SDK and is reported as `unknown` too: the request was handled, only its answer is lost.
 
 ## POST /register-events
 

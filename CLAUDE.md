@@ -14,7 +14,7 @@ This is an npm workspace (`packages/queue-sdk`, `packages/queue-core`, `packages
 
 ## Code layout
 
-`CODEMAP.md` (project root) says where each concept lives. A package `src` is a hierarchy of category folders (no folder over about 12 code files, tests next to their code), every folder has a `README.md` (one paragraph, one line per file or sub-folder), and a move or an addition updates the README and `CODEMAP.md` in the same commit. Files other packages import by path (`@wadeck-app/queue-relay-client/dist/<file>.js`, the `exports` of `queue-sdk`) and the bundle entry points stay where they are or the importers change in the same commit. `app-module-queue` allows no README directly under `src/` nor in `src/dsl-views/` (app-core's check): its package README covers them.
+`CODEMAP.md` (project root) says where each concept lives. A package `src` is a hierarchy of category folders (no folder over about 12 code files, tests next to their code), every folder has a `README.md` (one paragraph, one line per file or sub-folder), and a move or an addition updates the README and `CODEMAP.md` in the same commit. Files other packages import by path (`@wadeck-app/queue-relay-client/dist/<file>.js`, the `exports` of `queue-sdk`) and the bundle entry points stay where they are or the importers change in the same commit.
 
 ## Knowledge base
 
