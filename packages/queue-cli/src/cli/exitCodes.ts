@@ -13,7 +13,7 @@ export interface CommandExitCodes {
 
 export const COMMAND_EXIT_CODES: readonly CommandExitCodes[] = [
   { command: 'push', codes: { 0: 'queued (a warning says when nobody listens), or the result of a before* event', 1: 'invalid arguments or project, daemon did not start, push rejected or aborted' } },
-  { command: 'retry', codes: { 0: 'retry enqueued', 1: 'usage, unknown WAL id, or refused (already delivered, in the DLQ, subscriber gone)' } },
+  { command: 'retry', codes: { 0: 'retry enqueued', 1: 'usage, or refused and something must be done (subscriber gone, configuration does not load)', 3: 'nothing to retry: unknown WAL id, already delivered, in the DLQ, or being delivered' } },
   { command: 'replay', codes: { 0: 'replayed', 1: 'usage, unknown eventId, no payload recorded, push refused' } },
   { command: 'status', codes: { 0: 'reported, also when the daemon is not running (read daemonRunning)', 1: 'unknown --project, or the queue files cannot be read' } },
   { command: 'list-subscribers', codes: { 0: 'listed', 1: 'daemon did not start' } },

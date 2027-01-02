@@ -189,7 +189,9 @@ A filter such as `$.payload[?(@.projectId=='x')]` filters the children of `paylo
 | `backoff` | `exponential` | Wait before the next try, from the number of failed tries `n`: `exponential` 1, 2, 4, 8 then 16 minutes; `linear` `n + 1` minutes, at most 16 |
 
 - The retry is an `orch` job (`orch add --once`) that runs `queue retry --event <walId>`. When `orch` is missing or refuses, the entry becomes `failed` and its `lastError` says why and how to run it by hand; the daemon log says it once per cause.
+- The job is labelled `Queue retry: <subscriber> on <event> (<folder>)` (the title of orch's failure notification), and its log holds the reason and the fix when it fails.
 - `queue retry` of an entry whose delivery is running is refused: one delivery at a time per entry.
+- `queue retry` exits 3 when there is nothing to retry (unknown WAL id, already delivered, in the DLQ, running): orch records the job as skipped. It exits 1 when something must be done (subscriber gone, configuration does not load).
 - An in-flight entry is "stuck" (`give-up-stuck`, the dashboard) 2 hours after the later of its creation and the time its next retry was due, so a long retry plan is not given up early.
 
 ## Caveats

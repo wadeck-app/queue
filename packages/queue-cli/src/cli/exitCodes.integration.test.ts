@@ -84,7 +84,7 @@ const ROWS: Row[] = [
   { command: 'dlq', args: ['dlq', 'clear'], expected: 0, says: 'the DLQ was already empty' },
   { command: 'dlq', args: ['dlq', 'clear', '--id', 'no-such-entry'], expected: 1, says: 'no DLQ entry with id no-such-entry' },
   { command: 'dlq', args: ['dlq', 'replay', '--id', 'no-such-entry'], expected: 1, says: 'no DLQ entry with id no-such-entry' },
-  { command: 'retry', args: ['retry', '--event', 'no-such-wal-id'], expected: 1, says: 'no WAL entry with id no-such-wal-id' },
+  { command: 'retry', args: ['retry', '--event', 'no-such-wal-id'], expected: 3, says: 'no WAL entry with id no-such-wal-id' },
   { command: 'push', args: ['push', 'onExitCodes.test', '{"a":1}'], expected: 0 },
   { command: 'push', args: ['push', 'queue.dlq.added', '{}'], expected: 1, says: 'queue.' },
   { command: 'wait', args: ['wait', 'onExitCodes.test', '--since', '10m', '--timeout', '30s'], expected: 0 },

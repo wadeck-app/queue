@@ -964,19 +964,19 @@ export function createQueueService(configDir: string, options: QueueServiceOptio
       const entries = wal.readAll();
       const entry = entries.find(e => e.id === req.eventId);
       if (!entry) {
-        return { status: 'not-found' };
+        return { status: 'not-found', nothingToDo: true };
       }
       // A delivered entry would run its subscriber a second time; a DLQ entry has its own row there and a retry would run it behind its back
       if (entry.status === 'acked') {
-        return { status: 'error', message: `WAL entry ${entry.id} was already delivered (status acked): retrying it would run ${entry.subscriberId} a second time. To run the event again, use 'queue replay <eventId>' with the eventId of the original push (see 'queue history').` };
+        return { status: 'error', nothingToDo: true, message: `WAL entry ${entry.id} was already delivered (status acked): retrying it would run ${entry.subscriberId} a second time. To run the event again, use 'queue replay <eventId>' with the eventId of the original push (see 'queue history').` };
       }
       if (entry.status === 'dlq') {
-        return { status: 'error', message: `WAL entry ${entry.id} was given up and sits in the dead-letter queue: retrying it from the WAL would duplicate it. Use 'queue dlq replay --id ${entry.id}' to run it again, or 'queue dlq clear --id ${entry.id}' to drop it.` };
+        return { status: 'error', nothingToDo: true, message: `WAL entry ${entry.id} was given up and sits in the dead-letter queue: retrying it from the WAL would duplicate it. Use 'queue dlq replay --id ${entry.id}' to run it again, or 'queue dlq clear --id ${entry.id}' to drop it.` };
       }
 
       // A delivery of this entry is running: a second one would run the subscriber twice at the same time (a retry job scheduled twice, a retry while the first run is slow)
       if (inFlight.has(entry.id)) {
-        return { status: 'error', message: `WAL entry ${entry.id} is being delivered right now: running it again at the same time would run ${entry.subscriberId} twice. Wait for that delivery to end; if it fails it is retried on its own, or run 'queue retry --event ${entry.id}' again afterwards.` };
+        return { status: 'error', nothingToDo: true, message: `WAL entry ${entry.id} is being delivered right now: running it again at the same time would run ${entry.subscriberId} twice. Wait for that delivery to end; if it fails it is retried on its own, or run 'queue retry --event ${entry.id}' again afterwards.` };
       }
 
       const cwd = entry.meta.cwd;

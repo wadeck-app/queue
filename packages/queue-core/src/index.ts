@@ -63,7 +63,7 @@ export { findActionCycles } from './actions/findActionCycles.js';
 export type { ActionCycleFinding, ActionCycleOptions, CycleSubscriber } from './actions/findActionCycles.js';
 export { MAX_ACTION_HOPS, MAX_ACTION_EMISSIONS_PER_ROOT } from './actions/hopCap.js';
 // For the vitest setup of every package that can start a daemon in the test process (a test must never reach the real orch)
-export { RetryScheduler } from './dispatch/dispatchers/RetryScheduler.js';
+export { RetryScheduler, RETRY_NOTHING_TO_DO_EXIT_CODE } from './dispatch/dispatchers/RetryScheduler.js';
 export type { SchedulerDeps } from './dispatch/dispatchers/RetryScheduler.js';
 export { armOrchGuard, takeOrchGuardCalls, ORCH_GUARD_HINT } from './operations/orchGuard.js';
 export { reservedEventProblem, replayReservedProblem } from './config/reservedEvents.js';

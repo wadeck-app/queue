@@ -15,7 +15,8 @@ export interface RegisterEventsRequest { protocol?: string; source: string; even
 export interface RegisterEventsResponse { status: 'registered' | 'rejected'; source?: string; count?: number; reason?: string; problems?: CatalogProblem[]; supported?: string; }
 export interface RetryRequest { eventId: string; }
 // `message`: why a retry was refused (the entry is already delivered or sits in the DLQ), with what to do instead
-export interface RetryResponse { status: 'ok' | 'not-found' | 'error'; message?: string; }
+/** `nothingToDo`: refused, and nothing is wrong (gone, delivered, given up, running): the scheduled job is skipped, not failed. */
+export interface RetryResponse { status: 'ok' | 'not-found' | 'error'; message?: string; nothingToDo?: true; }
 export interface StatusResponse { pendingCount: number; dlqCount: number; daemonRunning: true; uptimeSec: number; pid: number; }
 export interface ListSubscribersRequest { event?: string; cwd: string; }
 /** `problem`: why the subscriber cannot run (an unknown action, a `with` block the plugin refuses, a missing folder); absent on a healthy one. */

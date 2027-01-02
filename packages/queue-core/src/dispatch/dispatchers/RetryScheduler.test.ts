@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { RetryScheduler, computeBackoff, type SchedulerDeps } from './RetryScheduler.js';
+import { RetryScheduler, computeBackoff, describeRetryJob, type SchedulerDeps } from './RetryScheduler.js';
 import type { WalEntry } from '#storage/queues/Wal.js';
 
 function entry(overrides: Partial<WalEntry> = {}): WalEntry {
@@ -18,6 +18,14 @@ function fakeDeps(overrides: Partial<SchedulerDeps> = {}): { deps: SchedulerDeps
   RetryScheduler.deps = deps;
   return { deps, sync, async };
 }
+
+describe('describeRetryJob', () => {
+  it('names the subscriber, the event and the project folder, and keeps the last failure', () => {
+    const job = describeRetryJob(entry({ subscriberId: 'a1b2/notify', meta: { cwd: 'C:\\work\\demo' }, lastError: 'exited with code 1' }));
+    expect(job.label).toBe('Queue retry: notify on onX (demo)');
+    expect(job.description).toContain('Last failure: exited with code 1.');
+  });
+});
 
 describe('computeBackoff', () => {
   it.each([
@@ -46,7 +54,7 @@ describe('RetryScheduler.scheduleRetry', () => {
     RetryScheduler.scheduleRetry(entry({ id: 'abc', attempts: 3 }));
     expect(async).toHaveBeenCalledTimes(1);
     expect(async.mock.calls[0]![0]).toBe('/bin/orch');
-    expect(async.mock.calls[0]![1]).toEqual(['add', '--once', 'queue-retry-abc-3-r4nd', '--delay', '8m', '--command', 'queue retry --event abc']);
+    expect(async.mock.calls[0]![1]).toEqual(['add', '--once', 'queue-retry-abc-3-r4nd', '--delay', '8m', '--command', 'queue retry --event abc --cli-foreground', '--label', 'Queue retry: s on onX', '--description', expect.stringContaining('WAL entry: abc.'), '--skip-exit-codes', '3']);
   });
 
   // Checked against the installed orch: "orch add --once --delay 2m 'queue retry --event x'" (no id, no --command) exits 4 and creates nothing, so no retry was ever scheduled
@@ -57,7 +65,7 @@ describe('RetryScheduler.scheduleRetry', () => {
     expect(args.slice(0, 2)).toEqual(['add', '--once']);
     expect(args[2]).toMatch(/^[a-z0-9-]+$/i);
     expect(args.indexOf('--command')).toBeGreaterThan(2);
-    expect(args[args.indexOf('--command') + 1]).toBe('queue retry --event we/ird id.7');
+    expect(args[args.indexOf('--command') + 1]).toBe('queue retry --event we/ird id.7 --cli-foreground');
   });
 
   it('the job id differs per call, so a one-shot job that already fired never makes the next schedule a duplicate', () => {
@@ -90,7 +98,7 @@ describe('RetryScheduler.scheduleRetry', () => {
     RetryScheduler.scheduleRetry(entry({ attempts: 1 }), true);
     expect(async).not.toHaveBeenCalled();
     expect(sync).toHaveBeenCalledTimes(1);
-    expect(sync.mock.calls[0]![1]).toEqual(['add', '--once', 'queue-retry-wal-1-1-r4nd', '--delay', '2m', '--command', 'queue retry --event wal-1']);
+    expect(sync.mock.calls[0]![1]).toEqual(['add', '--once', 'queue-retry-wal-1-1-r4nd', '--delay', '2m', '--command', 'queue retry --event wal-1 --cli-foreground', '--label', 'Queue retry: s on onX', '--description', expect.stringContaining('WAL entry: wal-1.'), '--skip-exit-codes', '3']);
   });
 
   it('a missing orch throws a message that says how to fix it, and nothing is spawned', () => {

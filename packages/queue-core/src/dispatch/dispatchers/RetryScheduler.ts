@@ -2,10 +2,13 @@ import { execFileSync, execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import type { ExecFileException } from 'node:child_process';
 import type { WalEntry } from '#storage/queues/Wal.js';
-import { extname } from 'node:path';
+import { extname, win32 } from 'node:path';
 import { getErrorMessage } from '#util/errors.js';
 import { resolveNpmShim } from '../transport/NpmShim.js';
 import { findWindowsProgram } from '../transport/windowsProgram.js';
+
+/** Exit code of `queue retry` when there is nothing to retry (gone, delivered, given up, running): the orch job is then skipped, not failed. */
+export const RETRY_NOTHING_TO_DO_EXIT_CODE = 3;
 
 export type BackoffStrategy = 'exponential' | 'linear';
 
@@ -110,6 +113,24 @@ export interface ScheduleOptions {
   onError?: (error: Error) => void;
 }
 
+/**
+ * What a person reads about the job: orch shows the label as the title of its failure notification (the id alone says nothing),
+ * the description in the job page.
+ */
+export function describeRetryJob(entry: WalEntry): { label: string; description: string } {
+  const subscriber = entry.subscriberId.slice(entry.subscriberId.indexOf('/') + 1);
+  // win32.basename splits on both separators: a WAL written on Windows can be read anywhere
+  const folder = entry.meta.cwd ? win32.basename(entry.meta.cwd) : '';
+  const where = folder !== '' ? ` (${folder})` : '';
+  const failed = entry.lastError !== undefined ? ` Last failure: ${entry.lastError.slice(0, 500)}.` : '';
+  return {
+    label: `Queue retry: ${subscriber} on ${entry.event}${where}`.slice(0, 120),
+    description:
+      `Queue delivers the event ${entry.event} again to the subscriber ${entry.subscriberId}.${failed} ` +
+      `If this job fails, its log says why and what to do. WAL entry: ${entry.id}.`,
+  };
+}
+
 function failure(entry: WalEntry, cause: unknown, stderr: string): Error {
   const orchSays = stderr.trim() !== '' ? ` orch said: ${stderr.trim().slice(0, 500)}.` : '';
   const stderrOfCause = (cause as { stderr?: unknown } | undefined)?.stderr;
@@ -142,7 +163,14 @@ export class RetryScheduler {
     const backoffStr = computeBackoff(entry.attempts, options.backoff);
     // orch add --once <id> --delay <duration> --command <cmd>: the id and --command are required (the call without them exits 4: "--command is required"). An orch id has only letters, digits and "-"; it is unique per call so a job that already fired never makes the next one a duplicate
     const jobId = `queue-retry-${entry.id.replace(/[^a-z0-9-]/gi, '-')}-${Math.max(0, Math.floor(entry.attempts) || 0)}-${deps.randomSuffix()}`;
-    const args = ['add', '--once', jobId, '--delay', backoffStr, '--command', `queue retry --event ${entry.id}`];
+    const { label, description } = describeRetryJob(entry);
+    // --cli-foreground: a job has no terminal, queue would discard the output and the job log would not say why it failed
+    const command = `queue retry --event ${entry.id} --cli-foreground`;
+    const args = [
+      'add', '--once', jobId, '--delay', backoffStr, '--command', command,
+      '--label', label, '--description', description,
+      '--skip-exit-codes', String(RETRY_NOTHING_TO_DO_EXIT_CODE),
+    ];
 
     if (useSync) {
       try {

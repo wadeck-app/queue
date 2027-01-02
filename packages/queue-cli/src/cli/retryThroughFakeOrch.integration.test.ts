@@ -23,7 +23,7 @@ afterEach(async () => {
 });
 
 describe('the retry of a failed delivery goes through the orch of the environment', () => {
-  it('schedules one job: add --once queue-retry-<walId>-<attempts>-<suffix> --delay <minutes>m --command "queue retry --event <walId>"', async () => {
+  it('schedules one job: add --once queue-retry-<walId>-<attempts>-<suffix> --delay <minutes>m --command "queue retry --event <walId> --cli-foreground", a readable label and exit 3 skipped', async () => {
     iso = createIsolatedCliEnv();
     const work = join(iso.root, 'work');
     mkdirSync(work, { recursive: true });
@@ -44,6 +44,11 @@ describe('the retry of a failed delivery goes through the orch of the environmen
     expect(argv[2]).toMatch(new RegExp(`^queue-retry-${walId}-1-[0-9a-f]{8}$`));
     expect(argv[3]).toBe('--delay');
     expect(argv[4]).toMatch(/^\d+m$/);
-    expect(argv.slice(5)).toEqual(['--command', `queue retry --event ${walId}`]);
+    expect(argv.slice(5)).toEqual([
+      '--command', `queue retry --event ${walId} --cli-foreground`,
+      '--label', 'Queue retry: failing on demo.retry (work)',
+      '--description', expect.stringContaining(`WAL entry: ${walId}.`),
+      '--skip-exit-codes', '3',
+    ]);
   });
 });
