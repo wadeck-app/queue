@@ -71,6 +71,18 @@ sections:
         $if: $sources.event.correlationBadge
         label: $sources.event.correlationBadge
         variant: default
+  # The payloads really sent (bounded by the backend), before what was declared.
+  - $type: PageHeader
+    $if: $sources.event.found
+    title: Latest pushes
+  - $type: Markdown
+    $if: $sources.event.found
+    text: $sources.event.recentSummary
+  - $type: JsonViewer
+    $if: $sources.event.recentText
+    row: $sources.event
+    field: recentText
+    maxHeight: 32rem
   - $type: PageHeader
     $if: $sources.event.description
     title: Description

@@ -37,8 +37,9 @@ describe('events-page.yaml: what the table shows and what the expanded row shows
     expect(keys).not.toContain('lastSeenAt');
   });
 
-  it('expands to the description rendered as Markdown, nothing else: the rest is on the page of the event', () => {
-    expect(table['expansion']).toEqual({ $type: 'Markdown', text: '$ctx.row.description' });
+  it('expands to the payloads really sent first, then the declared description', () => {
+    const items = (table['expansion'] as { items: Node[] }).items;
+    expect(items.map((item) => item['text'] ?? item['field'])).toEqual(['$ctx.row.recentSummary', 'recentText', '$ctx.row.declaredText']);
   });
 
   it('has no test push in the list: it sits next to the example on the page of the event', () => {
@@ -117,7 +118,7 @@ describe('events-page.yaml', () => {
   });
 
   it('is made of DSL nodes only: no raw HTML', () => {
-    expect(new Set(allTypes(doc))).toEqual(new Set(['PageContent', 'PageHeader', 'HorizontalStack', 'SearchBar', 'CompactSelect', 'Badge', 'DataTable', 'Markdown']));
+    expect(new Set(allTypes(doc))).toEqual(new Set(['PageContent', 'PageHeader', 'HorizontalStack', 'SearchBar', 'CompactSelect', 'Badge', 'DataTable', 'VerticalStack', 'Markdown', 'JsonViewer']));
     // comments may mention a tag, the nodes may not carry one
     const withoutComments = text.split('\n').filter((line) => !line.trim().startsWith('#')).join('\n');
     expect(withoutComments).not.toMatch(/<\/?[a-z][a-z0-9]*[ >/]/i);

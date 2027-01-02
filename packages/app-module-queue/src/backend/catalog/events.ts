@@ -2,11 +2,12 @@ import { Ajv } from 'ajv';
 import { getErrorMessage, getEventDetail, reservedEventProblem, listEvents, listEventDetails, nearestEventNames, type CatalogEntry, type EventDetail, type EventListing, type PushResponse } from '@wadeck-app/queue-core';
 import { InvalidPayloadError, InvalidQueryError, ReservedEventError, SchemaUnusableError, TestPayloadNotFoundError } from '../shared/errors.js';
 import { pushEvent } from '../pending/push.js';
+import { readRecentPushes, recentPushesOf, type RecentPushes } from './recentPushes.js';
 import { validateSingleString, type QueryParams } from '../history/historyQuery.js';
 
 export type EventStatus = 'declared' | 'undeclared';
 
-export interface EventRow extends CatalogEntry {
+export interface EventRow extends CatalogEntry, RecentPushes {
   status: EventStatus;
   /** True when the row can be pushed as a test: declared, with an example payload. */
   canPushTest: boolean;
@@ -16,6 +17,8 @@ export interface EventRow extends CatalogEntry {
   lastSeenText: string;
   /** Source, last seen, flags, schema, example, filterable paths and a wait command, pretty-printed: what the expanded row shows under the description. */
   detailsText: string;
+  /** Markdown: the declared description under its own title, empty when nothing is declared. */
+  declaredText: string;
 }
 
 export interface EventsResponse extends Omit<EventListing, 'events'> {
@@ -127,6 +130,8 @@ export function getEvents(configDir: string, query: QueryParams, nowMs: number =
     ...(terminal !== undefined && { terminal }),
   });
 
+  const recent = readRecentPushes(configDir, nowMs);
+
   const rows: EventRow[] = [];
   for (const [index, entry] of listing.events.entries()) {
     const rowStatus: EventStatus = entry.declared ? 'declared' : 'undeclared';
@@ -144,6 +149,8 @@ export function getEvents(configDir: string, query: QueryParams, nowMs: number =
       lastSeenText: lastSeenTextOf(entry.lastSeenAt),
       canPushTest: entry.declared && detail?.example !== undefined && reservedPushProblem(entry.name) === undefined,
       detailsText: detailsTextOf(entry, detail),
+      ...recentPushesOf(recent.byEvent.get(entry.name) ?? [], entry.lastSeenAt),
+      declaredText: entry.description ? `**Declared format**\n\n${entry.description}` : '',
     });
   }
 
@@ -153,7 +160,7 @@ export function getEvents(configDir: string, query: QueryParams, nowMs: number =
     sources: listing.sources,
     sourceOptions: listing.sources.map((summary) => ({ value: summary.source, label: summary.source })),
     problems: listing.problems,
-    problemsText: listing.problems.map((problem) => `${problem.file}: ${problem.message}`).join(' | '),
+    problemsText: [...listing.problems.map((problem) => `${problem.file}: ${problem.message}`), ...recent.warnings].join(' | '),
   };
 }
 
@@ -265,7 +272,7 @@ export async function pushTestEvent(configDir: string, name: string, payloadText
   return pushEvent(configDir, name, detail.example, ...pushOptions(opts));
 }
 
-export interface EventPageResponse {
+export interface EventPageResponse extends RecentPushes {
   found: boolean;
   /** Why nothing is shown (unknown name, no name), with the closest declared names; empty when found. */
   message: string;
@@ -329,6 +336,8 @@ const NOT_FOUND: Omit<EventPageResponse, 'message' | 'name'> = {
   waitCommand: '',
   waitHint: '',
   historyHref: '',
+  recentSummary: '',
+  recentText: '',
 };
 
 function terminalTextOf(entry: CatalogEntry): string {
@@ -368,9 +377,11 @@ export function getEventPage(configDir: string, name: string, nowMs: number = Da
   const { entry } = detail;
   const hasExample = detail.example !== undefined;
   const reservedHint = reservedPushProblem(entry.name);
+  const recent = readRecentPushes(configDir, nowMs, entry.name);
   return {
     found: true,
-    message: '',
+    // A history line that could not be read may be a missing push: say so where the other problems of the page are said
+    message: recent.warnings.join(' '),
     name: entry.name,
     source: entry.source ?? '',
     status: entry.declared ? 'declared' : 'undeclared',
@@ -395,5 +406,6 @@ export function getEventPage(configDir: string, name: string, nowMs: number = Da
     waitExample: detail.waitExample,
     ...waitPartsOf(detail.waitExample),
     historyHref: `/modules/queue/history?event=${encodeURIComponent(entry.name)}`,
+    ...recentPushesOf(recent.byEvent.get(entry.name) ?? [], entry.lastSeenAt),
   };
 }
