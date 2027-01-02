@@ -2,6 +2,8 @@ import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
   test: {
+    // A local run must not take every core of the desktop; CI keeps the default
+    maxWorkers: process.env.CI ? undefined : 2,
     globals: true,
     environment: 'node',
     restoreMocks: true,
