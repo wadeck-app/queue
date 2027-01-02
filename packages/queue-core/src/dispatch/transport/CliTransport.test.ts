@@ -402,7 +402,8 @@ describe('CliTransport - exit code and output reach the result', () => {
 describe('CliTransport - command without {{ }}: unchanged, run by the shell', () => {
   it('runs shell syntax as written (trusted subscribers.yml)', async () => {
     const result = await run('echo one && echo two', {});
-    expect(result.success).toBe(true);
+    // The whole result, so that a failure says why (error, exit code, stderr, duration)
+    expect(result).toMatchObject({ success: true });
     expect(result.stdout).toMatch(/one/);
     expect(result.stdout).toMatch(/two/);
   });
