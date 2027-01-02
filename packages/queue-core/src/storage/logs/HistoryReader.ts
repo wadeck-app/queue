@@ -1,3 +1,4 @@
+import { isProjectIdIn } from '#project/projectIds.js';
 import { closeSync, existsSync, openSync, readdirSync, readFileSync, readSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import type { CausedBy } from './HistoryLog.js';
@@ -67,7 +68,7 @@ export interface TriggerRecord {
 export interface HistoryFilter {
   event?: string;
   /** Only the pushes of this registered project (its id). */
-  projectId?: string;
+  projectId?: string | readonly string[];
   subscriberId?: string;
   status?: 'success' | 'failed' | 'dlq' | 'filtered';
   sinceMs?: number;
@@ -463,16 +464,16 @@ export class HistoryReader {
    * `matches` then rejects); pass 2 parses only the lines of those events, so the entry is complete wherever its records are.
    * Does not use the file cache: it is meant for one-shot reads.
    */
-  readProject(projectId: string): HistoryEntry[] {
+  readProject(projectId: string | readonly string[]): HistoryEntry[] {
     // Bytes, not text: a search for an ASCII id needs no decoding, and a project with nothing in the history never decodes a file
     const files = this.listFiles().flatMap((file) => {
       const bytes = this.readDayFile(file);
       return bytes === undefined ? [] : [{ file, bytes }];
     });
-    const needle = Buffer.from(projectId, 'utf-8');
+    const needles = (typeof projectId === 'string' ? [projectId] : projectId).map((id) => Buffer.from(id, 'utf-8'));
     const tally = newTally(true);
     const candidates = new Set<string>();
-    for (const { file, bytes } of files) {
+    for (const { file, bytes, needle } of files.flatMap((day) => needles.map((needle) => ({ ...day, needle })))) {
       let from = 0;
       for (let hit = bytes.indexOf(needle, from); hit !== -1; hit = bytes.indexOf(needle, from)) {
         const lineStart = bytes.lastIndexOf(10, hit) + 1;
@@ -929,7 +930,8 @@ export class HistoryReader {
       return false;
     }
     // The project of the push, or of any subscriber the event was dispatched to (a descendant reached with to-children, a retry with no trigger)
-    if (filter.projectId && entry.projectId !== filter.projectId && !entry.subscribers.some((s) => s.projectId === filter.projectId)) {
+    const project = filter.projectId;
+    if (project && !isProjectIdIn(entry.projectId, project) && !entry.subscribers.some((s) => isProjectIdIn(s.projectId, project))) {
       return false;
     }
     if (filter.sinceMs !== undefined && Date.parse(entry.ts) < filter.sinceMs) {

@@ -86,7 +86,7 @@ vi.mock('./pending/replay.js', () => ({ replayEvent: mockReplayEvent }));
 vi.mock('./pending/dlq.js', () => ({ listDlq: mockListDlq, replayDlqEntry: mockReplayDlqEntry, clearDlqEntry: mockClearDlqEntry }));
 vi.mock('./catalog/subscribers.js', () => ({ listSubscribers: mockListSubscribers }));
 // assertProjectId stays the real one: it is the shared 400 wording of /dlq and /related/project/:projectId
-vi.mock('./projects/projects.js', async (importOriginal) => ({ ...(await importOriginal<typeof import('./projects/projects.js')>()), listProjectOptions: mockListProjectOptions }));
+vi.mock('./projects/projects.js', async (importOriginal) => ({ ...(await importOriginal<typeof import('./projects/projects.js')>()), listProjectOptions: mockListProjectOptions, projectFilterIds: (_registryDir: string, id: string) => [id] }));
 vi.mock('./projects/related.js', () => ({ getRelatedForProject: mockGetRelatedForProject }));
 vi.mock('./projects/projectScope.js', () => ({ getProjectScope: mockGetProjectScope }));
 vi.mock('./pending/push.js', () => ({ pushEvent: mockPushEvent }));
@@ -516,7 +516,7 @@ describe('backend', () => {
     mockListDlq.mockReturnValue([]);
     const ok = fakeReply();
     await routes.get('GET /dlq')!(fakeReq({ query: { project: '64f4ae91' } }), asReply(ok));
-    expect(mockListDlq).toHaveBeenCalledWith(expect.any(String), '64f4ae91');
+    expect(mockListDlq).toHaveBeenCalledWith(expect.any(String), ['64f4ae91']);
     expect(ok.code).toHaveBeenCalledWith(200);
     for (const bad of ['nope', ['64f4ae91', '64f4ae91']]) {
       const reply = fakeReply();

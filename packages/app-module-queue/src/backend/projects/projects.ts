@@ -1,4 +1,5 @@
-import { loadRegistry } from '@wadeck-app/project-sdk';
+import { findProjectById, findProjectIncludingDeleted, loadRegistry } from '@wadeck-app/project-sdk';
+import { projectIdsOf } from '@wadeck-app/queue-core';
 import { InvalidQueryError } from '../shared/errors.js';
 
 /**
@@ -20,4 +21,15 @@ export function assertProjectId(value: unknown): string {
     throw new InvalidQueryError(`project must be the id of a registered project (8 hexadecimal characters, project list shows them), got: ${JSON.stringify(value)}`);
   }
   return value;
+}
+
+/** The live project of a current or former id, else the removed project of that id. */
+export function findProject(registryDir: string, id: string): ReturnType<typeof findProjectIncludingDeleted> {
+  const live = findProjectById(loadRegistry(registryDir), id);
+  return live === undefined ? findProjectIncludingDeleted(registryDir, id) : { project: live, deleted: false };
+}
+
+/** The ids a `project` filter covers: the current id of the project and its former ones. */
+export function projectFilterIds(registryDir: string, id: string): string[] {
+  return projectIdsOf(loadRegistry(registryDir), id);
 }

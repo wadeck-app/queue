@@ -1,5 +1,6 @@
 import { extractProjectOption, loadRegistry, NoProjectInScopeError, ProjectOptionError, requirePath, resolveProjectFromArgs, resolveReference } from '@wadeck-app/project-sdk';
 import { getErrorMessage } from '@wadeck-app/queue-core';
+import { isProjectIdIn, projectIdsOf } from '@wadeck-app/queue-core';
 import { checkPushDirection, PUSH_DIRECTIONS } from '@wadeck-app/queue-sdk/protocol';
 import type { PushDirection } from '@wadeck-app/queue-sdk/protocol';
 
@@ -70,15 +71,17 @@ export function resolvePushProject(input: { argv: string[]; cwd: string; registr
 }
 
 /** The id of the project a read command (--project of history, dlq, status) filters on: a name, an alias or an id, resolved with the project-sdk. */
-export function resolveProjectId(ref: string, registryDir: string): { ok: true; id: string } | { ok: false; message: string } {
+export function resolveProjectId(ref: string, registryDir: string): { ok: true; id: string; ids: string[] } | { ok: false; message: string } {
   try {
-    return { ok: true, id: resolveReference(loadRegistry(registryDir), ref).id };
+    const registry = loadRegistry(registryDir);
+    const { id } = resolveReference(registry, ref);
+    return { ok: true, id, ids: projectIdsOf(registry, id) };
   } catch (err) {
     return { ok: false, message: `--project "${ref}": ${getErrorMessage(err)}` };
   }
 }
 
 /** The entries (WAL, DLQ) of one project, by the id their meta carries; all of them without a project. */
-export function onlyProject<T extends { meta: { projectId?: string } }>(entries: T[], projectId: string | undefined): T[] {
-  return projectId === undefined ? entries : entries.filter((entry) => entry.meta.projectId === projectId);
+export function onlyProject<T extends { meta: { projectId?: string } }>(entries: T[], projectId: string | readonly string[] | undefined): T[] {
+  return projectId === undefined ? entries : entries.filter((entry) => isProjectIdIn(entry.meta.projectId, projectId));
 }

@@ -137,8 +137,8 @@ describe('resolvePushProject', () => {
 describe('resolveProjectId (the --project filter of a read command)', () => {
   it('turns a name, an alias or an id into the id', async () => {
     const project = await addProject(registryDir, { name: 'app', path: folder('app') });
-    expect(resolveProjectId('app', registryDir)).toEqual({ ok: true, id: project.id });
-    expect(resolveProjectId(project.id, registryDir)).toEqual({ ok: true, id: project.id });
+    expect(resolveProjectId('app', registryDir)).toEqual({ ok: true, id: project.id, ids: [project.id] });
+    expect(resolveProjectId(project.id, registryDir)).toEqual({ ok: true, id: project.id, ids: [project.id] });
   });
 
   it('refuses a reference that matches nothing, with the closest names: a filter on nothing would list nothing and look like an empty history', async () => {
@@ -150,7 +150,7 @@ describe('resolveProjectId (the --project filter of a read command)', () => {
 
   it('needs no path: a project without any (virtual) is a valid filter', async () => {
     const project = await addProject(registryDir, { name: 'virtual' });
-    expect(resolveProjectId('virtual', registryDir)).toEqual({ ok: true, id: project.id });
+    expect(resolveProjectId('virtual', registryDir)).toEqual({ ok: true, id: project.id, ids: [project.id] });
   });
 });
 

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { addProject, projectToolDir } from '@wadeck-app/project-sdk';
@@ -167,5 +167,22 @@ describe('a replay that can run', () => {
     await svc.commands['dlq-replay']({ id: 'r6' });
     await waitFor('the event', () => removed().length === 1 && svc.isIdle());
     expect(asRecord(removed()[0]!.payload)).toMatchObject({ entryId: 'r6', reason: 'replayed' });
+  });
+});
+
+describe('dlq-replay of a row stored under a former project id', () => {
+  it('finds the subscriber of the project under its current id and runs it', async () => {
+    const marker = join(projectDir, 'ran.txt');
+    await projectWith(markerCli('ok', marker));
+    const file = join(registryDir, 'registry.json');
+    const registry = JSON.parse(readFileSync(file, 'utf8')) as { projects: Array<{ formerIds?: string[] }> };
+    registry.projects[0]!.formerIds = ['aaaaaaaa'];
+    writeFileSync(file, JSON.stringify(registry));
+    new DlqStore(join(configDir, 'dlq.ndjson')).append(dlqRow('r9', { subscriberId: 'aaaaaaaa/ok', meta: { cwd: projectDir, projectId: 'aaaaaaaa' } }));
+
+    expect(await service().commands['dlq-replay']({ id: 'r9' })).toEqual({ status: 'ok' });
+
+    await waitFor('the delivery to end (the subscriber runs in the project folder)', () => wal().some((entry) => entry.id === 'r9' && entry.status === 'acked'));
+    expect(existsSync(marker)).toBe(true);
   });
 });

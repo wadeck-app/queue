@@ -1,6 +1,5 @@
-import { findProjectIncludingDeleted } from '@wadeck-app/project-sdk';
 import { InvalidQueryError, UnknownProjectError } from '../shared/errors.js';
-import { assertProjectId } from './projects.js';
+import { assertProjectId, findProject } from './projects.js';
 
 export interface ProjectCwd {
   cwd: string;
@@ -14,7 +13,7 @@ export interface ProjectCwd {
  */
 export function resolveProjectCwd(registryDir: string, projectId: unknown): ProjectCwd {
   const id = assertProjectId(projectId);
-  const found = findProjectIncludingDeleted(registryDir, id);
+  const found = findProject(registryDir, id);
   if (found === undefined) {
     throw new UnknownProjectError(`No project with id ${id} in the registry; \`project list\` shows the registered ids`);
   }

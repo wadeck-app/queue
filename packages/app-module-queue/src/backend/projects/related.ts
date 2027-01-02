@@ -1,10 +1,9 @@
 import { readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { findProjectIncludingDeleted } from '@wadeck-app/project-sdk';
-import { HistoryReader, listDlqEntries, listInFlightEntries } from '@wadeck-app/queue-core';
+import { HistoryReader, isProjectIdIn, listDlqEntries, listInFlightEntries } from '@wadeck-app/queue-core';
 import type { HistoryEntry } from '@wadeck-app/queue-core';
 import { UnknownProjectError } from '../shared/errors.js';
-import { assertProjectId } from './projects.js';
+import { assertProjectId, findProject, projectFilterIds } from './projects.js';
 
 /** How many history entries the card lists. */
 export const RELATED_ITEMS_LIMIT = 10;
@@ -33,16 +32,16 @@ function historySignature(historyDir: string): string {
     .join('|');
 }
 
-function newestEntriesOf(historyDir: string, projectId: string): HistoryEntry[] {
+function newestEntriesOf(historyDir: string, projectIds: readonly string[]): HistoryEntry[] {
   const signature = historySignature(historyDir);
-  const key = `${historyDir}|${projectId}`;
+  const key = `${historyDir}|${projectIds.join(',')}`;
   const cached = newestCache.get(key);
   if (cached !== undefined && cached.signature === signature) {
     return cached.entries;
   }
   // Newest first; the event id breaks a tie so that the same files always give the same card
   const entries = new HistoryReader(historyDir)
-    .readProject(projectId)
+    .readProject(projectIds)
     .sort((a, b) => b.ts.localeCompare(a.ts) || b.eventId.localeCompare(a.eventId))
     .slice(0, RELATED_ITEMS_LIMIT);
   if (newestCache.size >= CACHE_MAX_PROJECTS) {
@@ -86,20 +85,22 @@ export type RelatedStatus = 'orphan' | 'dlq' | 'failed' | 'pending' | 'success' 
  */
 export function getRelatedForProject(configDir: string, registryDir: string, projectId: string, now: Date = new Date()): RelatedResponse {
   const id = assertProjectId(projectId);
-  if (findProjectIncludingDeleted(registryDir, id) === undefined) {
+  const found = findProject(registryDir, id);
+  if (found === undefined) {
     throw new UnknownProjectError(`No project with id ${id} in the registry (live or deleted); \`project list\` shows the registered ids`);
   }
 
-  const inFlight = listInFlightEntries(configDir).filter((entry) => entry.meta.projectId === id).length;
-  const given = listDlqEntries(configDir).filter((entry) => entry.meta.projectId === id).length;
+  const ids = projectFilterIds(registryDir, found.project.id);
+  const inFlight = listInFlightEntries(configDir).filter((entry) => isProjectIdIn(entry.meta.projectId, ids)).length;
+  const given = listDlqEntries(configDir).filter((entry) => isProjectIdIn(entry.meta.projectId, ids)).length;
 
-  const entries = newestEntriesOf(join(configDir, 'history'), id);
+  const entries = newestEntriesOf(join(configDir, 'history'), ids);
 
   const projectParam = `project=${encodeURIComponent(id)}`;
   const items: RelatedItem[] = entries.map((entry) => ({
     label: `${entry.event} ${statusOf(entry)}`,
     url: `/modules/queue/history?${projectParam}&event=${encodeURIComponent(entry.event)}`,
-    subtitle: subtitleOf(entry, id, now),
+    subtitle: subtitleOf(entry, ids, now),
   }));
   if (given > 0) {
     items.unshift({
@@ -137,9 +138,9 @@ export function statusOf(entry: HistoryEntry): RelatedStatus {
   return statuses.has('filtered') ? 'filtered' : 'no subscriber';
 }
 
-function subtitleOf(entry: HistoryEntry, projectId: string, now: Date): string {
+function subtitleOf(entry: HistoryEntry, projectIds: readonly string[], now: Date): string {
   // The subscribers of this project; an event only filed under it by its push (to-children) names the ones that ran
-  const own = entry.subscribers.filter((outcome) => outcome.projectId === projectId);
+  const own = entry.subscribers.filter((outcome) => isProjectIdIn(outcome.projectId, projectIds));
   const ids = [...new Set((own.length > 0 ? own : entry.subscribers).map((outcome) => outcome.subscriberId))];
   const time = relativeTime(entry.ts, now);
   if (ids.length === 0) {

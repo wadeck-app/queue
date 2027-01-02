@@ -99,8 +99,15 @@ export interface QueueService {
 type DlqEmitOutcome = 'emitted' | 'excluded' | 'skipped' | 'failed';
 
 /** The subscriber a WAL or DLQ entry was written for, by its id; none when it was renamed or removed (the caller reports "no longer exists"). */
-function findSubscriber(subscribers: ResolvedSubscriber[], entrySubscriberId: string): ResolvedSubscriber | undefined {
-  return subscribers.find((s) => s.subscriberId === entrySubscriberId);
+/** The id of a project subscriber is `<projectId>/<name>`: a stored entry may carry a former id of the project, which is read as the current one. */
+function findSubscriber(subscribers: ResolvedSubscriber[], entrySubscriberId: string, projectResolver: ProjectResolver | undefined): ResolvedSubscriber | undefined {
+  const exact = subscribers.find((s) => s.subscriberId === entrySubscriberId);
+  const slash = entrySubscriberId.indexOf('/');
+  if (exact !== undefined || slash === -1) {
+    return exact;
+  }
+  const owner = projectResolver?.lookupId(entrySubscriberId.slice(0, slash));
+  return owner?.kind === 'registered' ? subscribers.find((s) => s.subscriberId === owner.project.id + entrySubscriberId.slice(slash)) : undefined;
 }
 
 export function createQueueService(configDir: string, options: QueueServiceOptions = {}): QueueService {
@@ -981,7 +988,7 @@ export function createQueueService(configDir: string, options: QueueServiceOptio
         eventLogger.logDiagnostic({ source: 'QueueDaemon.retry', message: `config error for event ${entry.event}: ${reason}` });
         return { status: 'error', message: `WAL entry ${entry.id} was not retried: the configuration for event ${entry.event} does not load (${reason}). Fix: repair subscribers.yml, then retry again (queue retry --event ${entry.id}).` };
       }
-      const sub = findSubscriber(subscribers, entry.subscriberId);
+      const sub = findSubscriber(subscribers, entry.subscriberId, projectResolver);
       if (!sub) {
         eventLogger.logDiagnostic({
           source: 'QueueDaemon.retry',
@@ -1060,7 +1067,7 @@ export function createQueueService(configDir: string, options: QueueServiceOptio
         eventLogger.logDiagnostic({ source: 'QueueDaemon.dlq-replay', message: `config error for event ${entry.event}: ${reason}` });
         return { status: 'error', message: `The replay of DLQ entry ${entry.id} did not start: the configuration for event ${entry.event} does not load (${reason}). The entry is still in the dead-letter queue. Fix: repair subscribers.yml, then replay it again (queue dlq replay --id ${entry.id})` };
       }
-      const sub = findSubscriber(subscribers, entry.subscriberId);
+      const sub = findSubscriber(subscribers, entry.subscriberId, projectResolver);
       if (!sub) {
         eventLogger.logDiagnostic({ source: 'QueueDaemon.dlq-replay', message: `subscriber ${entry.subscriberId} no longer exists in subscribers.yml for event ${entry.event}; DLQ entry ${entry.id} was not replayed` });
         return { status: 'error', message: `The replay of DLQ entry ${entry.id} did not start: the subscriber ${entry.subscriberId} no longer exists in subscribers.yml for event ${entry.event}. The entry is still in the dead-letter queue. Fix: restore that subscriber and replay it again (queue dlq replay --id ${entry.id}), or drop the entry (queue dlq clear --id ${entry.id})` };

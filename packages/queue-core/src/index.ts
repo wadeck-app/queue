@@ -19,6 +19,7 @@ export type { QueueService, QueueServiceOptions } from './daemon/QueueService.js
 export { spawnDetachedProcess } from './daemon/spawnDetachedProcess.js';
 export type { SubscriberConfig } from './config/ConfigLoader.js';
 export { ProjectResolver } from './project/ProjectResolver.js';
+export { projectIdsOf, isProjectIdIn } from './project/projectIds.js';
 export type { ProjectLookup, EventProject } from './project/ProjectResolver.js';
 export { findUnknownKeys } from './config/unknownKeys.js';
 export type { UnknownKeyFinding } from './config/unknownKeys.js';

@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { addProject } from '@wadeck-app/project-sdk';
@@ -75,5 +75,18 @@ describe('ProjectResolver.lookupId (an explicit project id of a push)', () => {
   it('reports an unreadable registry as such', () => {
     writeFileSync(join(registryDir, 'registry.json'), '{ not json');
     expect(new ProjectResolver(registryDir).lookupId('deadbeef').kind).toBe('unavailable');
+  });
+});
+
+describe('ProjectResolver with a former id (ids aligned across machines)', () => {
+  it('resolves it to the project under its current id', async () => {
+    const project = await addProject(registryDir, { name: 'app', path: folder('app') });
+    const file = join(registryDir, 'registry.json');
+    const registry = JSON.parse(readFileSync(file, 'utf8')) as { projects: Array<{ formerIds?: string[] }> };
+    registry.projects[0]!.formerIds = ['aaaaaaaa'];
+    writeFileSync(file, JSON.stringify(registry));
+    const resolver = new ProjectResolver(registryDir);
+    expect(resolver.lookupId('aaaaaaaa')).toMatchObject({ kind: 'registered', project: { id: project.id } });
+    expect(resolver.configSource('aaaaaaaa')?.projectId).toBe(project.id);
   });
 });

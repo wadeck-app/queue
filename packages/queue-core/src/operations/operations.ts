@@ -1,3 +1,4 @@
+import { isProjectIdIn } from '#project/projectIds.js';
 import { join } from 'node:path';
 import { Wal } from '../storage/queues/Wal.js';
 import type { WalEntry } from '../storage/queues/Wal.js';
@@ -23,13 +24,13 @@ export interface QueueCounts {
 }
 
 /** `projectId`: count only the entries recorded for that project (meta.projectId); without it, all of them. */
-export function countQueue(wal: Wal, dlq: DlqStore, projectId?: string): QueueCounts {
+export function countQueue(wal: Wal, dlq: DlqStore, projectId?: string | readonly string[]): QueueCounts {
   if (projectId === undefined) {
     return { pendingCount: wal.pendingCount(), dlqCount: dlq.readAll().length };
   }
   return {
-    pendingCount: wal.readAll().filter((entry) => entry.status === 'pending' && entry.meta.projectId === projectId).length,
-    dlqCount: dlq.readAll().filter((entry) => entry.meta.projectId === projectId).length,
+    pendingCount: wal.readAll().filter((entry) => entry.status === 'pending' && isProjectIdIn(entry.meta.projectId, projectId)).length,
+    dlqCount: dlq.readAll().filter((entry) => isProjectIdIn(entry.meta.projectId, projectId)).length,
   };
 }
 
@@ -65,7 +66,7 @@ export function purgeWalOfDlqRows(wal: Wal, rows: readonly Pick<DlqEntry, 'id'>[
   wal.removeWhere((entry) => entry.status === 'dlq' && ids.has(entry.id));
 }
 
-export function readQueueCounts(configDir: string, projectId?: string): QueueCounts {
+export function readQueueCounts(configDir: string, projectId?: string | readonly string[]): QueueCounts {
   return countQueue(new Wal(join(configDir, 'wal.ndjson')), new DlqStore(join(configDir, 'dlq.ndjson')), projectId);
 }
 

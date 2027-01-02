@@ -21,7 +21,7 @@ import { getDaemonState } from './daemon/daemon.js';
 import { getRelayInfo } from './relay/relay.js';
 import { listWebhooks, listDeliveries } from './relay/relayWebhooks.js';
 import { listSubscribers } from './catalog/subscribers.js';
-import { listProjectOptions, assertProjectId } from './projects/projects.js';
+import { listProjectOptions, assertProjectId, projectFilterIds } from './projects/projects.js';
 import { getRelatedForProject } from './projects/related.js';
 import { getProjectScope } from './projects/projectScope.js';
 import { defaultRegistryDir } from '@wadeck-app/project-sdk';
@@ -143,7 +143,8 @@ export default function (ctx: ModuleContext): void {
     const query = (req as { query?: QueryParams }).query ?? {};
     try {
       const { filter, pagination } = parseHistoryQuery(query);
-      const page = listHistory(configDir, filter, pagination);
+      const projectId = typeof filter.projectId === 'string' ? projectFilterIds(defaultRegistryDir(process.env), filter.projectId) : filter.projectId;
+      const page = listHistory(configDir, { ...filter, projectId }, pagination);
       return reply.code(200).send(page);
     } catch (err) {
       if (err instanceof InvalidQueryError) {
@@ -384,7 +385,7 @@ export default function (ctx: ModuleContext): void {
   ctx.registerRoute('GET', '/dlq', (req, reply) => {
     try {
       const project = (req as { query?: QueryParams }).query?.['project'];
-      const entries = listDlq(configDir, project === undefined || project === '' ? undefined : assertProjectId(project));
+      const entries = listDlq(configDir, project === undefined || project === '' ? undefined : projectFilterIds(defaultRegistryDir(process.env), assertProjectId(project)));
       return reply.code(200).send({ entries });
     } catch (err) {
       return reply.code(err instanceof InvalidQueryError ? 400 : 500).send({ error: getErrorMessage(err) });

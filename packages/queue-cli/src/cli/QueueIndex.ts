@@ -590,7 +590,7 @@ async function queueHistoryCommand(configDir: string, args: string[]): Promise<v
       process.stderr.write(`[fail] ${project.message}\n`);
       process.exit(1);
     }
-    filter.projectId = project.id;
+    filter.projectId = project.ids;
   }
 
   const reader = new HistoryReader(pathJoin(configDir, 'history'));
@@ -1190,6 +1190,7 @@ async function main(): Promise<void> {
       process.exit(1);
     }
     let projectId: string | undefined;
+      let projectIds: string[] | undefined;
     if (projectFlag.value !== undefined) {
       const project = resolveProjectId(projectFlag.value, defaultRegistryDir(process.env));
       if (!project.ok) {
@@ -1197,6 +1198,7 @@ async function main(): Promise<void> {
         process.exit(1);
       }
       projectId = project.id;
+        projectIds = project.ids;
     }
     // Read from the history files, daemon or not; an unreadable history is said, never shown as zero
     let replayedCount: number | undefined;
@@ -1212,7 +1214,7 @@ async function main(): Promise<void> {
       // The queue files hold the counts whether or not a daemon runs: read them like the dashboard does, never a made-up zero
       let counts: ReturnType<typeof readQueueCounts>;
       try {
-        counts = readQueueCounts(configDir, projectId);
+        counts = readQueueCounts(configDir, projectIds);
       } catch (err) {
         process.stderr.write(`[fail] the daemon is not running and the queue files in ${configDir} could not be read: ${getErrorMessage(err)}. Fix: check that folder and its wal.ndjson / dlq.ndjson, or start the daemon (queue start).\n`);
         process.exit(1);
@@ -1243,7 +1245,7 @@ async function main(): Promise<void> {
       process.exit(1);
     }
     // the counts of one project come from the queue files (the daemon counts everything), read here like the dashboard does
-    const response = projectId === undefined ? daemonStatus : { ...daemonStatus, ...readQueueCounts(configDir, projectId) };
+    const response = projectId === undefined ? daemonStatus : { ...daemonStatus, ...readQueueCounts(configDir, projectIds) };
     const { execFileSync: execFS } = await import('node:child_process');
     let orchAvailable = false;
     try {
@@ -1323,6 +1325,7 @@ async function main(): Promise<void> {
         process.exit(1);
       }
       let projectId: string | undefined;
+      let projectIds: string[] | undefined;
       if (projectFlag.value !== undefined) {
         const project = resolveProjectId(projectFlag.value, defaultRegistryDir(process.env));
         if (!project.ok) {
@@ -1330,8 +1333,9 @@ async function main(): Promise<void> {
           process.exit(1);
         }
         projectId = project.id;
+        projectIds = project.ids;
       }
-      process.stdout.write(JSON.stringify(onlyProject(response.entries, projectId), null, 2) + '\n');
+      process.stdout.write(JSON.stringify(onlyProject(response.entries, projectIds), null, 2) + '\n');
       return;
     }
 

@@ -1,3 +1,4 @@
+import { isProjectIdIn } from '@wadeck-app/queue-core';
 import { listDlqEntries, clearDlqEntriesReturning } from '@wadeck-app/queue-core';
 import type { DlqEntry, DlqReplayResponse, DlqClearResponse } from '@wadeck-app/queue-core';
 import { ensureDaemonClient } from '../daemon/ensure.js';
@@ -6,9 +7,9 @@ import { shortId } from '../shared/ids.js';
 import { describeCount, eventNotSent, tryDaemon } from './dlqAnnounce.js';
 
 /** Lists dispatches that permanently failed (retries exhausted), awaiting human attention. Reads the DLQ file: no daemon needed. */
-export function listDlq(configDir: string, projectId?: string): Array<DlqEntry & { idShort: string }> {
+export function listDlq(configDir: string, projectId?: string | readonly string[]): Array<DlqEntry & { idShort: string }> {
   return listDlqEntries(configDir)
-    .filter((entry) => projectId === undefined || entry.meta.projectId === projectId)
+    .filter((entry) => projectId === undefined || isProjectIdIn(entry.meta.projectId, projectId))
     .map((entry) => ({ ...entry, idShort: shortId(entry.id) }));
 }
 

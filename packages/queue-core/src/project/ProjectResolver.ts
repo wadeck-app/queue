@@ -1,4 +1,4 @@
-import { findProjectForPath, getConfigLayers, getDescendants, loadRegistry } from '@wadeck-app/project-sdk';
+import { findProjectById, findProjectForPath, getConfigLayers, getDescendants, loadRegistry } from '@wadeck-app/project-sdk';
 import type { PushDirection } from '@wadeck-app/queue-sdk/protocol';
 import type { ProjectConfigLayer, ProjectConfigSource } from '../config/ConfigLoader.js';
 import { getErrorMessage } from '../util/errors.js';
@@ -40,7 +40,7 @@ export class ProjectResolver {
   /** Where the subscribers of a registered project are kept: the config folders of the project and its ancestors, root first, each with the main folder of its project (the default cwd of its subscribers). */
   configSource(projectId: string, directions: readonly PushDirection[] = ['to-parents']): ProjectConfigSource | undefined {
     const registry = loadRegistry(this.registryDir);
-    const project = registry.projects.find((candidate) => candidate.id === projectId);
+    const project = findProjectById(registry, projectId);
     if (project === undefined) {
       return undefined;
     }
@@ -60,7 +60,7 @@ export class ProjectResolver {
         }
       }
     }
-    return { projectId, layers };
+    return { projectId: project.id, layers };
   }
 
   /** The config source (default direction) of every registered project, for the checks that look at all subscribers.ymls at once. Throws when the registry cannot be read. */
@@ -80,7 +80,7 @@ export class ProjectResolver {
     } catch (err) {
       return { kind: 'unavailable', problem: `the project registry in ${this.registryDir} could not be read: ${getErrorMessage(err)}` };
     }
-    const project = registry.projects.find((candidate) => candidate.id === id);
+    const project = findProjectById(registry, id);
     if (project === undefined) {
       return { kind: 'unregistered', warning: `no registered project has the id '${id}'. Fix: project list shows the registered projects and their ids` };
     }
