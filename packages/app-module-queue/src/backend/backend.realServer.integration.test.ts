@@ -175,7 +175,8 @@ function startServerOn(builtModule: string, port: number): Promise<string> {
       SERVER_START_TIMEOUT_MS,
     );
     // node + the CLI file, no shell: child.kill() reaches the real server process
-    child = spawn(process.execPath, [cliEntry, 'dev', builtModule], {
+    // --no-tray: the tray is a separate exe, copied under XDG_CONFIG_HOME (inside workDir), and Windows cannot remove a running exe (EPERM in afterAll)
+    child = spawn(process.execPath, [cliEntry, 'dev', builtModule, '--no-tray'], {
       windowsHide: true,
       // A free port (freePort), never the developer's real app-core on 4850. QUEUE_CONFIG_DIR: the fixture history.
       env: { ...process.env, APP_CORE_PORT: String(port), QUEUE_CONFIG_DIR: configDir, XDG_CONFIG_HOME: join(workDir, 'xdg'), ...noUpdaterEnv(), ...failingQueueOnPath() },
